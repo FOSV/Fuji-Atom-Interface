@@ -10,6 +10,9 @@ This is an interface between a Fuji-Electric Indoor Unit (with 3-Wires Remote Co
 
 This interface was inspired by the project in the [Unreality's repo](https://github.com/unreality/FujiHK).
 
+**New:** this repository now includes a ready-to-use **native HomeKit firmware** for the Atom Lite,
+with a web control page and firmware updates from the browser. See [Firmware](#firmware).
+
 ### Curiosity
 [This](https://community.home-assistant.io/t/fujitsu-ac-heat-pump-integration-via-esphome-esp32/407610/80?u=fosv) is the first prototype I shared on [Home Assistant Community](https://community.home-assistant.io/).
 
@@ -26,6 +29,8 @@ There is also a new version, [AtomS3 Lite](https://shop.m5stack.com/products/ato
 ## Files usage
 
 ### Directory Tree:
+* **Firmware/** -> HomeKit firmware for the Atom (source code and documentation, see [Firmware](#firmware))
+
 * Fuji_HK_V1_Rev2.0.zip
   
 * **Fuji_HK_V1_Rev2.5.zip**
@@ -63,7 +68,7 @@ Then, the Fuji-Atom Interface will replace one of the two Remote Controllers.
 
 There are three possible configurations:
 * **Remote Controller = Master Unit --- & --- Atom = Slave Unit** (Suggested)  
-To do so, make sure the Atom is **set via firmware** to be a **Slave Unit** (If you use the [Unreality's firmware](https://github.com/unreality/FujiHK#secondary-mode), it will **automatically set itself as a Slave Unit**).  
+To do so, make sure the Atom is **set via firmware** to be a **Slave Unit** (the [included firmware](Firmware/README.md) is a **Slave Unit by default**; the [Unreality's firmware](https://github.com/unreality/FujiHK#secondary-mode) also **automatically sets itself as a Slave Unit**).  
 Also, make sure that **DIP-Switch 1-No.2** of the existing Remote Controller is set to **OFF** so that it assumes the role of the **Master Unit**.
 
 ```mermaid
@@ -98,6 +103,30 @@ Connect the wires in this way:
 * **Black (on Indoor Unit or Remote Controller)  ->  GND (on Fuji-Atom Interface)**
 
 Complete [Installation Manual of UTY-RNNUM Remote Controller (3-Wires)](https://manuals.plus/fujitsu/uty-rnnum-air-conditioner-remote-controller-manual#53_connection_of_remote_controller_cable)
+
+## Firmware
+
+The [`Firmware`](Firmware) folder contains a native HomeKit firmware for the Atom Lite, built on
+[HomeSpan](https://github.com/HomeSpan/HomeSpan) 2.x and the
+[FujiHeatPump](https://github.com/unreality/FujiHeatPump) library.
+
+<p align="center">
+  <img src="Firmware/docs/images/preview.png" alt="Fuji-Atom web interface" width="800">
+</p>
+
+* **HomeKit**: thermostat (Off / Heat / Cool / Auto), fan speed with Auto, Fan only, Dry and Economy, synced with the wired remote
+* **Web interface**: control page for any browser, installable as a web app on iPhone, status page with event log
+* **Updates from the browser**: no PlatformIO or Arduino IDE needed after the first installation
+* **Italian and English**
+
+**Quick start**
+
+1. Download `firmware.factory.bin` from the [Releases](https://github.com/FOSV/Fuji-Atom-Interface/releases) page.
+2. Flash it at address `0x0` with the [Espressif web flasher](https://espressif.github.io/esptool-js/) (Chrome or Edge).
+3. Set WiFi and pairing code from the serial monitor (`W`, `S 11122333`) or from the `FujiAtom-XXXX` access point.
+4. Connect the interface to the indoor unit (see [Connection](#connection)) and add the accessory in the Home app.
+
+Full instructions, HomeKit behaviour, web interface and troubleshooting: **[Firmware/README.md](Firmware/README.md)**.
 
 ## Components availability
 
