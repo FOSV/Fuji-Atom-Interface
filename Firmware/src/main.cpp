@@ -9,15 +9,21 @@
 
 #include <Arduino.h>
 #include <HomeSpan.h>
+#include <sodium.h>
+#include "HAP.h"           // HomeSpan internals: paired controllers
+#include <qrcode.h>        // ESP-IDF QR code generator
 #include <FujiHeatPump.h>
 #include <WebServer.h>
 #include <Update.h>
 #include <Preferences.h>
+#include <WiFi.h>
+#include <lwip/sockets.h>
+#include <esp_system.h>
 #include "config.h"
 #include "web_pages.h"
 #include "web_icons.h"
 
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.2.0"
 
 // ------------------------------------------------------------------
 // Language (it/en) of HomeKit names and web pages, stored in NVS
@@ -88,12 +94,126 @@ static bool readShared(AcState &out) {
 static bool inHoldoff() { return millis() - lastHkWrite < HK_HOLDOFF_MS; }
 
 // ------------------------------------------------------------------
+// Optional features (not every indoor unit supports them)
+//
+// Each feature can be enabled by hand. When auto-detection is on, the
+// firmware watches the bus passively: if the wired remote or the unit
+// uses a feature that is not enabled, it is marked as "detected" and the
+// web page offers to enable it. Nothing is ever sent to test the unit.
+// Enabling or disabling a feature restarts the Atom, because HomeKit
+// services are created at boot.
+// ------------------------------------------------------------------
+
+enum FeatureId { F_SWING = 0, F_LOUVER, F_COUNT };
+
+struct Feature {
+  const char *key;        // NVS / API key
+  const char *nameIt;
+  const char *nameEn;
+  bool enabled;           // enabled by the user
+  bool detected;          // seen on the bus
+  bool dismissed;         // suggestion dismissed by the user
+};
+
+static Feature features[F_COUNT] = {
+  {"swing",  "Oscillazione alette", "Louver swing", false, false, false},
+  {"louver", "Sposta alette",       "Louver step",  false, false, false},
+};
+
+static bool autoDetect = true;
+static bool diagLog    = false;
+static volatile bool detectFlag[F_COUNT] = {false};   // set by the bus task
+
+static bool featOn(int i) { return features[i].enabled; }
+
+static void loadFeatures() {
+  Preferences pr;
+  pr.begin("fujiatom", true);
+  autoDetect = pr.getBool("autodet", true);
+  diagLog    = pr.getBool("diag", false);
+  for (auto &f : features) {
+    f.enabled   = pr.getBool((String("fe_") + f.key).c_str(), false);
+    f.detected  = pr.getBool((String("fd_") + f.key).c_str(), false);
+    f.dismissed = pr.getBool((String("fx_") + f.key).c_str(), false);
+  }
+  pr.end();
+}
+
+static void saveFeatures() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  pr.putBool("autodet", autoDetect);
+  pr.putBool("diag", diagLog);
+  for (auto &f : features) {
+    pr.putBool((String("fe_") + f.key).c_str(), f.enabled);
+    pr.putBool((String("fd_") + f.key).c_str(), f.detected);
+    pr.putBool((String("fx_") + f.key).c_str(), f.dismissed);
+  }
+  pr.end();
+}
+
+static int featIndex(const String &k) {
+  for (int i = 0; i < F_COUNT; i++) if (k == features[i].key) return i;
+  return -1;
+}
+
+// ---- Diagnostic log of unknown bits ----
+// Bits of the 8-byte frame whose meaning is not known yet.
+static const uint8_t UNKNOWN_MASK[8] = {0x00, 0x00, 0xC7, 0x00, 0x00, 0x09, 0x80, 0xFF};
+
+struct DiagEvent { uint8_t raw[8]; };
+static DiagEvent    diagQueue[8];
+static volatile int diagHead = 0, diagTail = 0;
+static portMUX_TYPE diagMux = portMUX_INITIALIZER_UNLOCKED;
+
+// Called by the bus task for every frame (see lib/FujiHeatPump)
+static void onBusFrame(const byte raw[8], const FujiFrame &ff) {
+  if (ff.messageType != static_cast<byte>(FujiMessageType::STATUS)) return;
+
+  if (autoDetect) {
+    if (ff.swingMode && !features[F_SWING].enabled)  detectFlag[F_SWING]  = true;
+    if (ff.swingStep && !features[F_LOUVER].enabled) detectFlag[F_LOUVER] = true;
+  }
+
+  if (diagLog) {
+    // remember the unknown bits per source/destination pair, queue changes
+    static uint8_t  keys[8][2];
+    static uint32_t last[8][2];
+    static int      used = 0;
+    uint32_t a = 0, b = 0;
+    for (int i = 0; i < 4; i++) a = (a << 8) | (raw[i] & UNKNOWN_MASK[i]);
+    for (int i = 4; i < 8; i++) b = (b << 8) | (raw[i] & UNKNOWN_MASK[i]);
+    int k = -1;
+    for (int i = 0; i < used; i++) if (keys[i][0] == raw[0] && keys[i][1] == ff.messageDest) { k = i; break; }
+    bool changed = false;
+    if (k < 0 && used < 8) {
+      k = used++;
+      keys[k][0] = raw[0]; keys[k][1] = ff.messageDest;
+      changed = true;
+    } else if (k >= 0 && (last[k][0] != a || last[k][1] != b)) {
+      changed = true;
+    }
+    if (k >= 0 && changed) {
+      last[k][0] = a; last[k][1] = b;
+      portENTER_CRITICAL(&diagMux);
+      int next = (diagHead + 1) % 8;
+      if (next != diagTail) {
+        memcpy(diagQueue[diagHead].raw, raw, 8);
+        diagHead = next;
+      }
+      portEXIT_CRITICAL(&diagMux);
+    }
+  }
+}
+
+// ------------------------------------------------------------------
 // Fuji bus task
 // ------------------------------------------------------------------
 
 static void fujiTask(void *) {
   FujiHeatPump hp;
   hp.debugPrint = FUJI_DEBUG;
+  hp.onFrame = onBusFrame;
   hp.connect(&Serial2, FUJI_SECONDARY, RX_PIN, TX_PIN);
   LOG0("Fuji bus started (%s) RX=%d TX=%d\n", FUJI_SECONDARY ? "SLAVE" : "MASTER", RX_PIN, TX_PIN);
 
@@ -118,6 +238,7 @@ static void fujiTask(void *) {
     if (mask & kFanModeUpdateMask)     hp.setFanMode(req.fan);
     if (mask & kEconomyModeUpdateMask) hp.setEconomyMode(req.economy ? 1 : 0);
     if (mask & kSwingModeUpdateMask)   hp.setSwingMode(req.swing ? 1 : 0);
+    if (mask & kSwingStepUpdateMask)   hp.setSwingStep(1);
 
     if (hp.waitForFrame()) {
       delay(60);
@@ -269,6 +390,7 @@ struct FujiThermostat : Service::Thermostat {
 
 struct FujiFan : Service::Fan {
   SpanCharacteristic *active, *speed;
+  SpanCharacteristic *swing = nullptr;    // only with the "swing" feature
   uint32_t lastSync = 0;
 
   FujiFan() : Service::Fan() {
@@ -276,6 +398,7 @@ struct FujiFan : Service::Fan {
     active = new Characteristic::Active(0);
     speed  = new Characteristic::RotationSpeed(100);
     speed->setRange(0, 100, 20);
+    if (featOn(F_SWING)) swing = new Characteristic::SwingMode(0);
   }
 
   boolean update() override {
@@ -305,6 +428,12 @@ struct FujiFan : Service::Fan {
       sent = true;
     }
 
+    if (swing && swing->updated()) {
+      bool v = swing->getNewVal();
+      queueCmd(kSwingModeUpdateMask, [&](AcState &s) { s.swing = v; });
+      sent = true;
+    }
+
     if (!sent) lastSync = 0;   // command ignored: resync right away
     return true;
   }
@@ -318,6 +447,37 @@ struct FujiFan : Service::Fan {
     if (active->getVal() != (int)st.on) active->setVal(st.on ? 1 : 0);
     int fs = fanToSpeed(st.fan);
     if (speed->getVal() != fs) speed->setVal(fs);
+    if (swing && swing->getVal() != (int)st.swing) swing->setVal(st.swing ? 1 : 0);
+  }
+};
+
+// ------------------------------------------------------------------
+// Louver step: momentary switch, sends one step and turns itself off
+// (the bus has no absolute louver position). Only with the "louver" feature.
+// ------------------------------------------------------------------
+
+struct LouverStepSwitch : Service::Switch {
+  SpanCharacteristic *on;
+  uint32_t onSince = 0;
+
+  LouverStepSwitch() : Service::Switch() {
+    new Characteristic::ConfiguredName(TR("Sposta alette", "Louver step"));
+    on = new Characteristic::On(0);
+  }
+
+  boolean update() override {
+    if (on->getNewVal()) {
+      queueCmd(kSwingStepUpdateMask, [](AcState &) {});
+      onSince = millis();
+    }
+    return true;
+  }
+
+  void loop() override {
+    if (onSince && millis() - onSince > 1000) {
+      onSince = 0;
+      on->setVal(0);
+    }
   }
 };
 
@@ -433,6 +593,188 @@ static int valOf(const KeyMap (&m)[N], const String &k) {
 }
 
 // ------------------------------------------------------------------
+// Health: connection housekeeping and self-recovery
+//
+// The ESP32 has 16 sockets. HomeSpan keeps HomeKit connections open and has
+// no way to notice a peer that vanished without closing (phone or hub that
+// left the network): those sockets would stay open forever and, after hours,
+// no new connection could be accepted on any port. To prevent it:
+//  - TCP keepalive is enabled on every open socket, so dead peers are
+//    detected and closed within about 2 minutes;
+//  - if the sockets stay (almost) all in use for 1 minute, it restarts;
+//  - it restarts if free memory gets critically low;
+//  - the HomeSpan watchdog restarts the Atom if the main loop hangs.
+// The reason of the last restart is shown on the status page.
+// ------------------------------------------------------------------
+
+static String   lastRestart;          // reason of the previous restart
+static uint32_t bootCount = 0;
+static int      socketsOpen = 0, socketsMax = 0;
+static int      hapConnections = 0;     // established TCP connections on port 80 (HomeKit)
+static int      socketsFullCount = 0;
+
+static void restartWithReason(const char *why) {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  pr.putString("rreason", why);
+  pr.end();
+  WEBLOG("%s: %s", TR("Riavvio automatico", "Automatic restart"), why);
+  LOG0("*** Automatic restart: %s\n", why);
+  delay(300);
+  ESP.restart();
+}
+
+static const char *resetReasonText(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON:  return TR("accensione", "power on");
+    case ESP_RST_SW:       return TR("riavvio software", "software restart");
+    case ESP_RST_PANIC:    return TR("errore del firmware", "firmware crash");
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:      return TR("watchdog (firmware bloccato)", "watchdog (firmware hung)");
+    case ESP_RST_BROWNOUT: return TR("calo di tensione", "brownout");
+    default:               return TR("altro", "other");
+  }
+}
+
+static void loadRestartInfo() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  String saved = pr.getString("rreason", "");
+  pr.remove("rreason");
+  bootCount = pr.getUInt("boots", 0) + 1;
+  pr.putUInt("boots", bootCount);
+  pr.end();
+  esp_reset_reason_t r = esp_reset_reason();
+  lastRestart = (r == ESP_RST_SW && saved.length()) ? saved : String(resetReasonText(r));
+}
+
+// Enable TCP keepalive on all open sockets and count them
+static void socketHousekeeping() {
+  int open = 0, hap = 0;
+  for (int fd = LWIP_SOCKET_OFFSET; fd < LWIP_SOCKET_OFFSET + CONFIG_LWIP_MAX_SOCKETS; fd++) {
+    int type = 0;
+    socklen_t len = sizeof(type);
+    if (lwip_getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &len) != 0) continue;
+    open++;
+    if (type != SOCK_STREAM) continue;
+    sockaddr_in local, peer;
+    socklen_t ll = sizeof(local), pl = sizeof(peer);
+    if (lwip_getsockname(fd, (sockaddr *)&local, &ll) == 0 && ntohs(local.sin_port) == 80 &&
+        lwip_getpeername(fd, (sockaddr *)&peer, &pl) == 0) hap++;
+    int on = 1, idle = 60, intvl = 10, cnt = 3;
+    lwip_setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+    lwip_setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+    lwip_setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+    lwip_setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+  }
+  socketsOpen = open;
+  hapConnections = hap;
+  if (open > socketsMax) socketsMax = open;
+}
+
+static void healthCheck() {
+  static uint32_t lastSock = 0, lastMem = 0;
+  uint32_t now = millis();
+
+  if (now - lastSock > 10000) {
+    lastSock = now;
+    socketHousekeeping();
+    // no free socket for new connections for 6 checks in a row (1 minute)
+    if (socketsOpen >= CONFIG_LWIP_MAX_SOCKETS - 1) {
+      if (++socketsFullCount == 1)
+        WEBLOG("%s (%d/%d)", TR("Socket quasi esauriti", "Sockets almost exhausted"), socketsOpen, CONFIG_LWIP_MAX_SOCKETS);
+      if (socketsFullCount >= 6) restartWithReason(TR("socket esauriti", "sockets exhausted"));
+    } else {
+      socketsFullCount = 0;
+    }
+  }
+
+  if (now - lastMem > 5000) {
+    lastMem = now;
+    if (ESP.getFreeHeap() < 15000) restartWithReason(TR("memoria esaurita", "out of memory"));
+  }
+
+}
+
+static String uptimeText() {
+  uint32_t s = millis() / 1000;
+  char b[32];
+  snprintf(b, sizeof(b), "%lud %02lu:%02lu:%02lu", (unsigned long)(s / 86400), (unsigned long)(s / 3600 % 24),
+           (unsigned long)(s / 60 % 60), (unsigned long)(s % 60));
+  return b;
+}
+
+// ------------------------------------------------------------------
+// HomeKit pairing: status, code, QR code, unpair (web Settings page)
+//
+// HomeSpan stores only a verifier of the setup code, not the code itself,
+// so the web page can show only a code that was set from the web page
+// (kept in NVS). A code set from the serial monitor is "unknown".
+// ------------------------------------------------------------------
+
+#define HK_SETUP_ID   "FUJI"     // must match homeSpan.setQRID()
+
+static String pairCode;          // 8 digits, or "" if unknown
+
+static void loadPairCode() {
+  Preferences pr;
+  pr.begin("fujiatom", true);
+  pairCode = pr.getString("pcode", "");
+  pr.end();
+}
+
+static bool codeAllowed(const String &c) {
+  if (c.length() != 8) return false;
+  for (char ch : c) if (ch < '0' || ch > '9') return false;
+  const char *bad[] = {"00000000", "11111111", "22222222", "33333333", "44444444", "55555555",
+                       "66666666", "77777777", "88888888", "99999999", "12345678", "87654321"};
+  for (auto b : bad) if (c == b) return false;
+  return true;
+}
+
+static bool setPairCode(const String &c) {
+  if (!codeAllowed(c)) return false;
+  String cmd = "S " + c;
+  homeSpan.processSerialCommand(cmd.c_str());
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  pr.putString("pcode", c);
+  pr.end();
+  pairCode = c;
+  WEBLOG("%s", TR("Codice di abbinamento cambiato", "Pairing code changed"));
+  return true;
+}
+
+static int pairedControllers() { return HAPClient::controllerList.size(); }
+static bool isPaired()         { return HAPClient::nAdminControllers() > 0; }
+
+static String setupPayload() {
+  if (pairCode.isEmpty()) return "";
+  HapQR qr;
+  return String(qr.get(pairCode.toInt(), HK_SETUP_ID, static_cast<uint8_t>(Category::AirConditioners)));
+}
+
+static String qrSvg;
+static void qrToSvg(esp_qrcode_handle_t q) {
+  int n = esp_qrcode_get_size(q);
+  qrSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-4 -4 " + String(n + 8) + " " + String(n + 8) +
+          "\" shape-rendering=\"crispEdges\"><rect x=\"-4\" y=\"-4\" width=\"" + String(n + 8) + "\" height=\"" +
+          String(n + 8) + "\" fill=\"#fff\"/><path fill=\"#000\" d=\"";
+  for (int y = 0; y < n; y++)
+    for (int x = 0; x < n; x++)
+      if (esp_qrcode_get_module(q, x, y)) { qrSvg += "M"; qrSvg += x; qrSvg += " "; qrSvg += y; qrSvg += "h1v1h-1z"; }
+  qrSvg += "\"/></svg>";
+}
+
+static String makeQrSvg(const String &text) {
+  qrSvg = "";
+  esp_qrcode_config_t cfg = {qrToSvg, 4, ESP_QRCODE_ECC_MED};
+  esp_qrcode_generate(&cfg, text.c_str());
+  return qrSvg;
+}
+
+// ------------------------------------------------------------------
 // Extra rows in the HomeSpan status page (http://IP/status)
 // ------------------------------------------------------------------
 
@@ -442,6 +784,13 @@ static void webStatus(String &r) {
   auto row = [&](const char *k, const String &v) {
     r += "<tr><td>"; r += k; r += "</td><td>"; r += v; r += "</td></tr>\n";
   };
+  r += "<tr><td colspan=2><b>Fuji-Atom " FW_VERSION "</b></td></tr>\n";
+  row(TR("Acceso da:", "Uptime:"), uptimeText());
+  row(TR("Ultimo riavvio:", "Last restart:"), lastRestart + " (#" + String(bootCount) + ")");
+  row(TR("Memoria libera:", "Free memory:"), String(ESP.getFreeHeap() / 1024) + " KB (min " + String(ESP.getMinFreeHeap() / 1024) + " KB)");
+  row("HomeKit:", isPaired() ? String(TR("abbinato", "paired")) + " (" + pairedControllers() + " " + TR("dispositivi", "controllers") + ", " + hapConnections + " " + TR("connessioni", "connections") + ")"
+                             : String(TR("NON abbinato", "NOT paired")));
+  row(TR("Socket aperti:", "Open sockets:"), String(socketsOpen) + " / " + String(CONFIG_LWIP_MAX_SOCKETS) + " (max " + String(socketsMax) + ")");
   r += "<tr><td colspan=2><b>"; r += TR("Condizionatore", "Air conditioner"); r += "</b></td></tr>\n";
   row(TR("Bus Fuji:", "Fuji bus:"),
       st.bound ? String(TR("collegato", "connected")) + " (" + (FUJI_SECONDARY ? "slave" : "master") + ")"
@@ -453,6 +802,7 @@ static void webStatus(String &r) {
   row(TR("Temperatura ambiente:", "Room temperature:"), String(st.roomTemp) + " &deg;C");
   row(TR("Ventola:", "Fan:"), fanName(st.fan));
   row("Economy:", st.economy ? TR("S&igrave;", "Yes") : "No");
+  if (featOn(F_SWING)) row("Swing:", st.swing ? "ON" : "OFF");
   row(TR("Errore unit&agrave;:", "Unit error:"),
       st.error ? String("<b>") + st.error + "</b>" : String(TR("Nessuno", "None")));
 }
@@ -474,6 +824,7 @@ static void logChanges() {
     if (st.temp != prev.temp)       WEBLOG("Setpoint: %d \u00b0C", st.temp);
     if (st.fan != prev.fan)         WEBLOG("%s: %s", TR("Ventola", "Fan"), fanName(st.fan));
     if (st.economy != prev.economy) WEBLOG("Economy: %s", st.economy ? "ON" : "OFF");
+    if (st.swing != prev.swing && featOn(F_SWING)) WEBLOG("Swing: %s", st.swing ? "ON" : "OFF");
     if (st.error != prev.error && st.error) WEBLOG("%s: %d", TR("ERRORE unit\u00e0", "UNIT ERROR"), st.error);
   }
   prev = st;
@@ -524,6 +875,38 @@ static void cmdSetLang(const char *buf) {
   Serial.printf("\n*** Language: %s. Restarting to apply it to HomeKit names...\n\n", langEn ? "English" : "Italiano");
   delay(500);
   ESP.restart();
+}
+
+// Serial command:  @F                 show optional features
+//                  @F swing 1|0       enable/disable a feature (restarts)
+//                  @F auto 1|0        auto-detection
+//                  @F diag 1|0        diagnostic log of unknown bits
+static void cmdFeatures(const char *buf) {
+  String a = String(buf + 1);
+  a.trim();
+  int sp = a.indexOf(' ');
+  String k = sp > 0 ? a.substring(0, sp) : a;
+  String v = sp > 0 ? a.substring(sp + 1) : "";
+  v.trim();
+  bool on = (v == "1" || v == "on");
+  if (k == "auto" && v.length()) { autoDetect = on; saveFeatures(); }
+  else if (k == "diag" && v.length()) { diagLog = on; saveFeatures(); }
+  else if (featIndex(k) >= 0 && v.length()) {
+    Feature &f = features[featIndex(k)];
+    bool changed = (f.enabled != on);
+    f.enabled = on;
+    if (on) f.dismissed = false;
+    saveFeatures();
+    if (changed) {
+      Serial.printf("\n*** %s %s. Restarting...\n\n", f.nameEn, on ? "enabled" : "disabled");
+      delay(500);
+      ESP.restart();
+    }
+  }
+  Serial.printf("\n*** Auto-detection: %s   Diagnostic log: %s\n", autoDetect ? "ON" : "OFF", diagLog ? "ON" : "OFF");
+  for (auto &f : features)
+    Serial.printf("    %-7s %-14s enabled=%s detected=%s\n", f.key, f.nameEn, f.enabled ? "yes" : "no", f.detected ? "yes" : "no");
+  Serial.printf("\n");
 }
 
 static void sendPage(const char *tpl);
@@ -631,13 +1014,27 @@ static void handleState() {
   if (!authApi()) return;
   AcState st;
   if (!readShared(st)) { web.send(503); return; }
-  char j[200];
+  char j[256];
   snprintf(j, sizeof(j),
-    "{\"bound\":%s,\"on\":%s,\"mode\":\"%s\",\"temp\":%d,\"room\":%d,\"fan\":\"%s\",\"eco\":%s,\"error\":%d}",
+    "{\"bound\":%s,\"on\":%s,\"mode\":\"%s\",\"temp\":%d,\"room\":%d,\"fan\":\"%s\",\"eco\":%s,\"swing\":%s,\"error\":%d,",
     st.bound ? "true" : "false", st.on ? "true" : "false", keyOf(MODE_KEYS, st.mode), st.temp,
-    st.roomTemp, keyOf(FAN_KEYS, st.fan), st.economy ? "true" : "false", st.error);
+    st.roomTemp, keyOf(FAN_KEYS, st.fan), st.economy ? "true" : "false", st.swing ? "true" : "false", st.error);
+  String out = j;
+  out += "\"autodet\":"; out += autoDetect ? "true" : "false";
+  out += ",\"diag\":";   out += diagLog ? "true" : "false";
+  out += ",\"feat\":{";
+  for (int i = 0; i < F_COUNT; i++) {
+    const Feature &f = features[i];
+    if (i) out += ",";
+    out += "\""; out += f.key; out += "\":{\"name\":\""; out += TR(f.nameIt, f.nameEn);
+    out += "\",\"on\":";  out += f.enabled ? "true" : "false";
+    out += ",\"det\":";    out += f.detected ? "true" : "false";
+    out += ",\"dis\":";    out += f.dismissed ? "true" : "false";
+    out += "}";
+  }
+  out += "}}";
   web.sendHeader("Cache-Control", "no-store");
-  web.send(200, "application/json", j);
+  web.send(200, "application/json", out);
 }
 
 static void handleSet() {
@@ -666,6 +1063,95 @@ static void handleSet() {
     bool e = web.arg("eco") == "1";
     queueCmd(kEconomyModeUpdateMask, [&](AcState &s) { s.economy = e; });
   }
+  if (web.hasArg("swing") && featOn(F_SWING)) {
+    bool v = web.arg("swing") == "1";
+    queueCmd(kSwingModeUpdateMask, [&](AcState &s) { s.swing = v; });
+  }
+  if (web.hasArg("step") && featOn(F_LOUVER)) {
+    queueCmd(kSwingStepUpdateMask, [](AcState &) {});
+  }
+  web.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void restartSoon() {
+  WEBLOG("%s", TR("Riavvio per applicare le impostazioni", "Restarting to apply settings"));
+  delay(500);
+  ESP.restart();
+}
+
+// POST /api/feature  f=<key> & on=0|1   or   f=<key> & dismiss=1
+static void handleFeature() {
+  if (!authApi()) return;
+  int i = featIndex(web.arg("f"));
+  if (i < 0) { web.send(400, "text/plain", "E_FEATURE"); return; }
+  Feature &f = features[i];
+  if (web.hasArg("dismiss")) {
+    f.dismissed = true;
+    saveFeatures();
+    web.send(200, "application/json", "{\"ok\":true,\"restart\":false}");
+    return;
+  }
+  bool on = web.arg("on") == "1";
+  bool changed = (on != f.enabled);
+  f.enabled = on;
+  if (on) f.dismissed = false;
+  saveFeatures();
+  WEBLOG("%s: %s %s", TR("Funzione", "Feature"), TR(f.nameIt, f.nameEn), on ? "ON" : "OFF");
+  web.send(200, "application/json", changed ? "{\"ok\":true,\"restart\":true}" : "{\"ok\":true,\"restart\":false}");
+  if (changed) restartSoon();
+}
+
+// GET /api/pairing
+static void handlePairingGet() {
+  if (!authApi()) return;
+  String j = "{\"paired\":";
+  j += isPaired() ? "true" : "false";
+  j += ",\"controllers\":"; j += pairedControllers();
+  j += ",\"connections\":"; j += hapConnections;
+  j += ",\"code\":";
+  j += pairCode.isEmpty() ? String("null") : "\"" + pairCode + "\"";
+  j += ",\"payload\":";
+  String pl = setupPayload();
+  j += pl.isEmpty() ? String("null") : "\"" + pl + "\"";
+  j += "}";
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "application/json", j);
+}
+
+// POST /api/pairing  code=<8 digits>   or   unpair=1
+static void handlePairingPost() {
+  if (!authApi()) return;
+  if (web.hasArg("code")) {
+    String c = web.arg("code");
+    c.replace("-", ""); c.replace(" ", "");
+    if (!setPairCode(c)) { web.send(400, "text/plain", "E_CODE"); return; }
+  }
+  if (web.hasArg("unpair")) {
+    WEBLOG("%s", TR("Abbinamento HomeKit rimosso dalla pagina web", "HomeKit pairing removed from the web page"));
+    homeSpan.processSerialCommand("U");
+  }
+  web.send(200, "application/json", "{\"ok\":true}");
+}
+
+// GET /api/qr.svg  QR code of the current setup payload
+static void handleQr() {
+  if (!authApi()) return;
+  String pl = setupPayload();
+  if (pl.isEmpty()) { web.send(404, "text/plain", "E_CODE"); return; }
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "image/svg+xml", makeQrSvg(pl));
+}
+
+// POST /api/settings  autodet=0|1  diag=0|1  reset=1
+static void handleSettings() {
+  if (!authApi()) return;
+  if (web.hasArg("autodet")) autoDetect = web.arg("autodet") == "1";
+  if (web.hasArg("diag"))    diagLog    = web.arg("diag") == "1";
+  if (web.hasArg("reset")) {
+    for (auto &f : features) { f.detected = false; f.dismissed = false; }
+    for (int i = 0; i < F_COUNT; i++) detectFlag[i] = false;
+  }
+  saveFeatures();
   web.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -675,6 +1161,7 @@ static String updError;
 static bool   updAuthOk = false;
 
 static void handleUpdateUpload() {
+  homeSpan.resetWatchdog();          // an upload can take longer than the watchdog timeout
   HTTPUpload &up = web.upload();
   switch (up.status) {
     case UPLOAD_FILE_START:
@@ -742,6 +1229,12 @@ static void onConnect(int count) {
   web.on("/lang",      HTTP_GET,  handleLang);
   web.on("/update",    HTTP_GET,  handleUpdatePage);
   web.on("/update",    HTTP_POST, handleUpdateDone, handleUpdateUpload);
+  web.on("/settings",  HTTP_GET,  []() { if (auth()) sendPage(SETTINGS_PAGE); });
+  web.on("/api/feature",  HTTP_POST, handleFeature);
+  web.on("/api/settings", HTTP_POST, handleSettings);
+  web.on("/api/pairing",  HTTP_GET,  handlePairingGet);
+  web.on("/api/pairing",  HTTP_POST, handlePairingPost);
+  web.on("/api/qr.svg",   HTTP_GET,  handleQr);
   web.begin();
   webStarted = true;
   WEBLOG("%s %d", TR("Pagine web attive sulla porta", "Web pages active on port"), WEB_PORT);
@@ -755,6 +1248,9 @@ void setup() {
 
   mtx = xSemaphoreCreateMutex();
   loadLang();
+  loadFeatures();
+  loadRestartInfo();
+  loadPairCode();
 
   snprintf(serialNo, sizeof(serialNo), "%08X", (uint32_t)ESP.getEfuseMac());
   snprintf(apName, sizeof(apName), "FujiAtom-%s", serialNo + 4);
@@ -772,15 +1268,16 @@ void setup() {
           .setStatusPixel(LED_PIN, 180, 100, 30)
           .setStatusAutoOff(60)
           .setApSSID(apName)
-          .setQRID("FUJI")
+          .setQRID(HK_SETUP_ID)
           .setSketchVersion(FW_VERSION)
           .setLogLevel(1);
-  homeSpan.enableOTA();
+  homeSpan.enableWatchdog(30);   // restart if the main loop hangs for 30 s
   homeSpan.enableWebLog(50, "pool.ntp.org", TIMEZONE, "status")
           .setWebLogCallback(webStatus);
   homeSpan.setConnectionCallback(onConnect);
   new SpanUserCommand('P', "<password> - set the web pages password", cmdSetPass);
   new SpanUserCommand('L', "<it|en> - set the language of HomeKit names and web pages", cmdSetLang);
+  new SpanUserCommand('F', "[swing|louver|auto|diag 1|0] - optional features, auto-detection, diagnostic log", cmdFeatures);
 
   homeSpan.begin(Category::AirConditioners, accName(), "FujiAtom", "Fuji-Atom HK");
 
@@ -795,11 +1292,48 @@ void setup() {
     new FujiThermostat();
     new FujiFan();
     new DrySwitch();
+    if (featOn(F_LOUVER)) new LouverStepSwitch();
     new EconomySwitch();
+}
+
+// Persist detections and write diagnostic events (main loop, not bus task)
+static void processDetection() {
+  static uint32_t last = 0;
+  if (millis() - last < 1000) return;
+  last = millis();
+
+  bool dirty = false;
+  for (int i = 0; i < F_COUNT; i++) {
+    if (detectFlag[i]) {
+      detectFlag[i] = false;
+      Feature &f = features[i];
+      if (!f.detected && !f.enabled) {
+        f.detected = true;
+        dirty = true;
+        WEBLOG("%s: %s", TR("Rilevata funzione", "Feature detected"), TR(f.nameIt, f.nameEn));
+        LOG0("*** Feature detected on the bus: %s (enable it from the web page or with @F %s 1)\n", f.nameEn, f.key);
+      }
+    }
+  }
+  if (dirty) saveFeatures();
+
+  while (diagTail != diagHead) {
+    DiagEvent e;
+    portENTER_CRITICAL(&diagMux);
+    e = diagQueue[diagTail];
+    diagTail = (diagTail + 1) % 8;
+    portEXIT_CRITICAL(&diagMux);
+    WEBLOG("Diag %02X>%02X: %02X %02X %02X %02X %02X %02X %02X %02X", e.raw[0], e.raw[1] & 0x7F,
+           e.raw[0], e.raw[1], e.raw[2], e.raw[3], e.raw[4], e.raw[5], e.raw[6], e.raw[7]);
+    LOG0("Diag frame: %02X %02X %02X %02X %02X %02X %02X %02X\n",
+         e.raw[0], e.raw[1], e.raw[2], e.raw[3], e.raw[4], e.raw[5], e.raw[6], e.raw[7]);
+  }
 }
 
 void loop() {
   homeSpan.poll();
   logChanges();
+  processDetection();
+  healthCheck();
   if (webStarted) web.handleClient();
 }

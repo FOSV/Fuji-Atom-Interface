@@ -58,7 +58,14 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .sw.on{background:#34c759}.sw.on::after{left:22px}
 .dis{opacity:.45;pointer-events:none}
 #status{font-size:13px;margin-top:8px;min-height:18px}
-@media(prefers-color-scheme:dark){.pwr,.set button,.seg button,.sw{background:#2c2c2e}}
+.hide{display:none}
+.banner{border:2px solid #007aff}
+.banner p{margin:0 0 12px;font-size:15px}
+.btns{display:flex;gap:8px}
+.btns button,.act{flex:1;border:0;border-radius:10px;padding:10px;font-size:15px;background:#e5e5ea;color:inherit}
+.btns .pri{background:#007aff;color:#fff}
+.act{width:100%;margin-top:12px;color:#007aff}
+@media(prefers-color-scheme:dark){.pwr,.set button,.seg button,.sw,.btns button,.act{background:#2c2c2e}.btns .pri{background:#0a84ff}}
 </style></head><body>
 
 <div class="card">
@@ -67,6 +74,11 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
     <button class="pwr" id="pwr" aria-label="power">&#x23FB;</button>
   </div>
   <div id="status"></div>
+</div>
+
+<div class="card banner hide" id="cNew">
+  <p id="newTxt"></p>
+  <div class="btns"><button class="pri" id="newYes"></button><button id="newNo"></button></div>
 </div>
 
 <div class="card" id="cTemp">
@@ -90,8 +102,14 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
   <div class="row"><span data-t="eco"></span><button class="sw" id="eco"></button></div>
 </div>
 
+<div class="card hide" id="cLouver">
+  <p class="lbl" data-t="louvers"></p>
+  <div class="row hide" id="rSwing"><span data-t="swing"></span><button class="sw" id="swing"></button></div>
+  <button class="act hide" id="step" data-t="step"></button>
+</div>
+
 <div class="foot">
-  <span><a id="lst" href="#">Status</a> &middot; <a href="/update" data-t="update"></a> &middot; <a href="/logout" data-t="logout"></a></span>
+  <a href="/settings" data-t="settings"></a>
   <a href="#" id="lang"></a>
 </div>
 
@@ -99,11 +117,15 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 const LANG='%LANG%',TMIN=%TMIN%,TMAX=%TMAX%;
 const TX={
  it:{on:'Acceso',off:'Spento',setpoint:'Temperatura',mode:'Modalità',fan:'Ventola',eco:'Economy',
+  settings:'Impostazioni',louvers:'Alette',swing:'Oscillazione',step:'Sposta alette',
+  newf:'Rilevata una nuova funzione: ',newq:'. Vuoi abilitarla? L\'Atom si riavvierà.',yes:'Abilita',no:'Non ora',restarting:'Riavvio in corso…',
   update:'Aggiornamento',logout:'Esci',room:'Ambiente',nobus:'Unità non collegata al bus',neterr:'Connessione persa',
   err:'Errore unità',other:'English',
   modes:{auto:'Auto',cool:'Freddo',heat:'Caldo',dry:'Deum.',fan:'Ventola'},
   fans:{auto:'Auto',quiet:'Silenz.',low:'Bassa',med:'Media',high:'Alta'}},
  en:{on:'On',off:'Off',setpoint:'Temperature',mode:'Mode',fan:'Fan',eco:'Economy',
+  settings:'Settings',louvers:'Louvers',swing:'Swing',step:'Move louvers',
+  newf:'New feature detected: ',newq:'. Enable it? The Atom will restart.',yes:'Enable',no:'Not now',restarting:'Restarting…',
   update:'Update',logout:'Log out',room:'Room',nobus:'Unit not connected to the bus',neterr:'Connection lost',
   err:'Unit error',other:'Italiano',
   modes:{auto:'Auto',cool:'Cool',heat:'Heat',dry:'Dry',fan:'Fan'},
@@ -111,9 +133,9 @@ const TX={
 }[LANG];
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
+$('newYes').textContent=TX.yes;$('newNo').textContent=TX.no;
 $('lang').textContent=TX.other;
 $('lang').onclick=e=>{e.preventDefault();location='/lang?l='+(LANG=='it'?'en':'it')+'&r=/'};
-$('lst').href='http://'+location.hostname+'/status';
 
 const MODES=['auto','cool','heat','dry','fan'],FANS=['auto','quiet','low','med','high'];
 function seg(id,keys,names,key){const c=$(id);keys.forEach(k=>{const b=document.createElement('button');
@@ -136,6 +158,14 @@ function render(){
  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('sel',!!on&&b.dataset.k==mode));
  document.querySelectorAll('#fan button').forEach(b=>b.classList.toggle('sel',b.dataset.k==fan));
  $('eco').classList.toggle('on',!!eco);
+ const F=st.feat||{},sw=val('swing');
+ $('cLouver').classList.toggle('hide',!(F.swing&&F.swing.on)&&!(F.louver&&F.louver.on));
+ $('rSwing').classList.toggle('hide',!(F.swing&&F.swing.on));
+ $('step').classList.toggle('hide',!(F.louver&&F.louver.on));
+ $('swing').classList.toggle('on',!!sw);
+ const nf=Object.keys(F).find(k=>F[k].det&&!F[k].on&&!F[k].dis);
+ $('cNew').classList.toggle('hide',!nf);
+ if(nf){$('newTxt').textContent=TX.newf+F[nf].name+TX.newq;$('cNew').dataset.f=nf}
  const tOk=on&&(mode=='auto'||mode=='cool'||mode=='heat');
  $('cTemp').classList.toggle('dis',!st.bound||!tOk);
  ['cMode','cFan','cEco'].forEach(c=>$(c).classList.toggle('dis',!st.bound));
@@ -151,6 +181,8 @@ async function send(p){
   if(k=='power')pend.on={v:p[k]==1,t};
   else if(k=='mode'){pend.mode={v:p[k],t};pend.on={v:true,t}}
   else if(k=='eco')pend.eco={v:p[k]==1,t};
+  else if(k=='swing')pend.swing={v:p[k]==1,t};
+  else if(k=='step')continue;
   else if(k=='temp')pend.temp={v:+p[k],t};
   else pend[k]={v:p[k],t};
  }
@@ -161,7 +193,15 @@ $('pwr').onclick=()=>send({power:val('on')?0:1});
 $('tm').onclick=()=>{const v=val('temp');if(v>TMIN)send({temp:v-1})};
 $('tp').onclick=()=>{const v=val('temp');if(v<TMAX)send({temp:v+1})};
 $('eco').onclick=()=>send({eco:val('eco')?0:1});
-load();setInterval(load,2000);
+$('swing').onclick=()=>send({swing:val('swing')?0:1});
+$('step').onclick=()=>send({step:1});
+async function feat(p){try{const r=await fetch('/api/feature',{method:'POST',body:new URLSearchParams(p)});return await r.json()}catch(e){return{}}}
+$('newYes').onclick=async()=>{const f=$('cNew').dataset.f;$('newTxt').textContent=TX.restarting;
+ document.querySelectorAll('#cNew button').forEach(b=>b.disabled=true);
+ await feat({f,on:1});setTimeout(()=>location.reload(),12000)};
+$('newNo').onclick=async()=>{const f=$('cNew').dataset.f;$('cNew').classList.add('hide');await feat({f,dismiss:1});load()};
+load();setInterval(()=>{if(!document.hidden)load()},2000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 </script></body></html>)HTML";
 
 // ------------------------------------------------------------------
@@ -252,4 +292,171 @@ $('p').placeholder=TX.ph;$('r').value=q.get('r')||'/';
 if(q.get('e'))$('msg').textContent=TX.bad;
 $('lang').textContent=TX.other;
 $('lang').onclick=e=>{e.preventDefault();location='/lang?l='+(LANG=='it'?'en':'it')+'&r='+encodeURIComponent('/login'+location.search)};
+</script></body></html>)HTML";
+
+// ------------------------------------------------------------------
+// Settings page
+// ------------------------------------------------------------------
+static const char SETTINGS_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #e5e5ea}
+.row:first-of-type{border-top:0}
+.row .t{font-size:16px}.row .d{font-size:13px;color:#8e8e93;margin-top:2px}
+.sw{flex:none;width:51px;height:31px;border-radius:16px;border:0;background:#e5e5ea;position:relative}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw.on{background:#34c759}.sw.on::after{left:22px}
+.tag{display:inline-block;font-size:11px;padding:2px 6px;border-radius:6px;background:#e5e5ea;color:#8e8e93;margin-left:6px;vertical-align:middle}
+.tag.det{background:#ff9f0a;color:#fff}
+.note{font-size:12px;color:#8e8e93;margin-top:8px}
+.link{display:block;padding:10px 0;border-top:1px solid #e5e5ea}.link:first-of-type{border-top:0}
+.act{width:100%;border:0;border-radius:10px;padding:10px;font-size:15px;background:#e5e5ea;color:#007aff;margin-top:8px}
+#msg{font-size:14px;min-height:18px;text-align:center;margin-bottom:10px}
+.hstat{display:flex;align-items:center;gap:8px;font-size:16px}
+.dot{width:10px;height:10px;border-radius:50%;background:#8e8e93;flex:none}.dot.ok{background:#34c759}.dot.no{background:#ff9f0a}
+.qr{display:block;width:180px;height:180px;margin:16px auto 8px;border-radius:8px;background:#fff}
+.code{text-align:center;font:600 22px ui-monospace,Menlo,monospace;letter-spacing:2px;margin:4px 0 12px}
+.pri{display:block;text-align:center;padding:12px;border-radius:10px;background:#007aff;color:#fff!important;font-size:16px;margin-top:8px}
+.inrow{display:flex;gap:8px;margin-top:8px}
+.inrow input{flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid #d1d1d6;font:16px ui-monospace,Menlo,monospace;background:transparent;color:inherit}
+.inrow button{border:0;border-radius:10px;padding:10px 12px;font-size:15px;background:#e5e5ea;color:#007aff}
+.danger{color:#ff3b30!important}
+.hide{display:none}
+@media(prefers-color-scheme:dark){.sw,.act,.tag,.inrow button{background:#2c2c2e}.row,.link{border-color:#38383a}.inrow input{border-color:#38383a}}
+</style></head><body>
+<div class="card"><h1 data-t="title"></h1><div class="sub">%NAME% &middot; %VER%</div></div>
+<div id="msg"></div>
+
+<div class="card">
+  <p class="lbl">HomeKit</p>
+  <div class="hstat"><span class="dot" id="hdot"></span><span id="hstat">…</span></div>
+  <div class="d note" id="hsub"></div>
+  <div id="pairBox" class="hide">
+    <img class="qr hide" id="qr" alt="QR">
+    <div class="code" id="code"></div>
+    <a class="pri hide" id="addHome" href="#" data-t="addHome"></a>
+    <div class="note" id="pairNote"></div>
+  </div>
+  <div class="row" style="border-top:1px solid #e5e5ea;margin-top:12px;display:block">
+    <div class="t" data-t="newCode"></div>
+    <div class="d" data-t="newCodeD"></div>
+    <div class="inrow"><input id="codeIn" inputmode="numeric" maxlength="10" placeholder="123-45-678">
+      <button id="rnd" data-t="random"></button><button id="saveCode" data-t="save"></button></div>
+  </div>
+  <button class="act danger" id="unpair" data-t="unpair"></button>
+</div>
+
+<div class="card">
+  <p class="lbl" data-t="features"></p>
+  <div id="feats"></div>
+  <div class="note" data-t="featNote"></div>
+</div>
+
+<div class="card">
+  <p class="lbl" data-t="detection"></p>
+  <div class="row"><div><div class="t" data-t="auto"></div><div class="d" data-t="autoD"></div></div><button class="sw" id="autodet"></button></div>
+  <button class="act" id="reset" data-t="reset"></button>
+</div>
+
+<div class="card">
+  <p class="lbl" data-t="diagnostics"></p>
+  <div class="row"><div><div class="t" data-t="diag"></div><div class="d" data-t="diagD"></div></div><button class="sw" id="diag"></button></div>
+</div>
+
+<div class="card">
+  <a class="link" id="lst" href="#" data-t="status"></a>
+  <a class="link" href="/update" data-t="update"></a>
+  <a class="link" href="#" id="lang"></a>
+  <a class="link" href="/logout" data-t="logout"></a>
+</div>
+<div class="foot"><a href="/" data-t="back"></a></div>
+
+<script>
+const LANG='%LANG%';
+const TX={
+ it:{title:'Impostazioni',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
+  featNote:'Attiva solo le funzioni che la tua unità supporta. Attivare o disattivare una funzione riavvia l\'Atom (circa 10 s).',
+  auto:'Riconoscimento automatico',autoD:'Osserva il bus senza inviare nulla: se il comando a filo usa una funzione non attiva, ti propone di abilitarla.',
+  reset:'Azzera i rilevamenti',diag:'Registra i bit sconosciuti',diagD:'Scrive nella pagina di stato i frame del bus quando cambiano bit non ancora decodificati. Utile per scoprire nuove funzioni.',
+  status:'Pagina di stato e registro eventi',update:'Aggiornamento firmware',logout:'Esci',back:'‹ Comandi',other:'English',
+  detected:'rilevata',notdet:'non rilevata',restarting:'Riavvio in corso…',saved:'Salvato',resetok:'Rilevamenti azzerati',
+  paired:'Abbinato a Casa',notPaired:'Non abbinato',devices:'dispositivi Apple abbinati',conns:'connessioni attive',
+  pairedNote:'Per abbinarlo a un\'altra casa, rimuovi prima l\'abbinamento.',
+  scan:'Inquadra il QR con la fotocamera dell\'iPhone, oppure in Casa scegli Aggiungi accessorio e inserisci il codice.',
+  unknown:'Codice sconosciuto: è stato impostato dal monitor seriale. Se non l\'hai mai cambiato è 466-37-726. Puoi impostarne uno nuovo qui sotto.',
+  addHome:'Aggiungi a Casa',newCode:'Codice di abbinamento',newCodeD:'8 cifre. Serve per i nuovi abbinamenti, quelli esistenti restano validi.',
+  random:'Casuale',save:'Salva',unpair:'Rimuovi abbinamento HomeKit',codeOk:'Codice salvato',codeBad:'Codice non valido: 8 cifre, non banali',
+  confirmUnpair:'Rimuovere l\'abbinamento con Casa? L\'accessorio dovrà essere aggiunto di nuovo e stanza, scene e automazioni andranno rifatte.',
+  unpaired:'Abbinamento rimosso. In Casa elimina l\'accessorio rimasto, poi aggiungilo di nuovo.',
+  desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
+ en:{title:'Settings',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
+  featNote:'Enable only the features your unit supports. Enabling or disabling a feature restarts the Atom (about 10 s).',
+  auto:'Auto-detection',autoD:'Watches the bus without sending anything: if the wired remote uses a feature that is not enabled, you are offered to enable it.',
+  reset:'Reset detections',diag:'Log unknown bits',diagD:'Writes bus frames to the status page when bits that are not decoded yet change. Useful to discover new features.',
+  status:'Status page and event log',update:'Firmware update',logout:'Log out',back:'‹ Controls',other:'Italiano',
+  detected:'detected',notdet:'not detected',restarting:'Restarting…',saved:'Saved',resetok:'Detections reset',
+  paired:'Paired with Home',notPaired:'Not paired',devices:'paired Apple devices',conns:'active connections',
+  pairedNote:'To pair it with another home, remove the pairing first.',
+  scan:'Scan the QR code with the iPhone camera, or in Home choose Add Accessory and enter the code.',
+  unknown:'Unknown code: it was set from the serial monitor. If you never changed it, it is 466-37-726. You can set a new one below.',
+  addHome:'Add to Home',newCode:'Pairing code',newCodeD:'8 digits. Used for new pairings, existing ones stay valid.',
+  random:'Random',save:'Save',unpair:'Remove HomeKit pairing',codeOk:'Code saved',codeBad:'Invalid code: 8 digits, not trivial',
+  confirmUnpair:'Remove the pairing with Home? The accessory must be added again, and rooms, scenes and automations set up again.',
+  unpaired:'Pairing removed. In Home delete the leftover accessory, then add it again.',
+  desc:{swing:'Continuous louver swing',louver:'Moves the louvers one step, like the button on the wired remote'}}
+}[LANG];
+const $=id=>document.getElementById(id);
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
+$('lst').href='http://'+location.hostname+'/status';
+$('lang').textContent=TX.other;
+$('lang').onclick=e=>{e.preventDefault();location='/lang?l='+(LANG=='it'?'en':'it')+'&r=/settings'};
+function say(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent==t)$('msg').textContent=''},3000)}
+async function post(u,p){const r=await fetch(u,{method:'POST',body:new URLSearchParams(p)});
+ if(r.status==401){location='/login?r=/settings';return{}}return r.json()}
+let st=null;
+function render(){
+ $('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
+ const box=$('feats');box.innerHTML='';
+ for(const k in st.feat){const f=st.feat[k];
+  const row=document.createElement('div');row.className='row';
+  row.innerHTML='<div><div class="t"></div><div class="d"></div></div><button class="sw"></button>';
+  row.querySelector('.t').textContent=f.name;
+  const tag=document.createElement('span');tag.className='tag'+(f.det?' det':'');tag.textContent=f.det?TX.detected:TX.notdet;
+  row.querySelector('.t').appendChild(tag);
+  row.querySelector('.d').textContent=TX.desc[k]||'';
+  const b=row.querySelector('.sw');b.classList.toggle('on',f.on);
+  b.onclick=async()=>{document.querySelectorAll('.sw').forEach(x=>x.disabled=true);$('msg').textContent=TX.restarting;
+   await post('/api/feature',{f:k,on:f.on?0:1});setTimeout(()=>location.reload(),12000)};
+  box.appendChild(row)}
+}
+async function load(){const r=await fetch('/api/state',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
+ st=await r.json();render()}
+$('autodet').onclick=async()=>{st.autodet=!st.autodet;render();await post('/api/settings',{autodet:st.autodet?1:0});say(TX.saved)};
+$('diag').onclick=async()=>{st.diag=!st.diag;render();await post('/api/settings',{diag:st.diag?1:0});say(TX.saved)};
+$('reset').onclick=async()=>{await post('/api/settings',{reset:1});say(TX.resetok);load()};
+
+const fmt=c=>c?c.slice(0,3)+'-'+c.slice(3,5)+'-'+c.slice(5):'';
+async function loadPair(){
+ const r=await fetch('/api/pairing',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
+ const p=await r.json();
+ $('hdot').className='dot '+(p.paired?'ok':'no');
+ $('hstat').textContent=p.paired?TX.paired:TX.notPaired;
+ $('hsub').textContent=p.paired?(p.controllers+' '+TX.devices+' · '+p.connections+' '+TX.conns):'';
+ $('pairBox').classList.remove('hide');
+ $('unpair').classList.toggle('hide',!p.paired);
+ const showQr=!p.paired&&p.payload;
+ $('qr').classList.toggle('hide',!showQr);
+ if(showQr)$('qr').src='/api/qr.svg?'+Date.now();
+ $('addHome').classList.toggle('hide',!showQr);
+ if(showQr)$('addHome').href=p.payload;
+ $('code').textContent=p.code?fmt(p.code):'';
+ $('pairNote').textContent=p.paired?TX.pairedNote:(p.code?TX.scan:TX.unknown);
+}
+$('rnd').onclick=()=>{const bad=['00000000','11111111','22222222','33333333','44444444','55555555','66666666','77777777','88888888','99999999','12345678','87654321'];
+ let c;do{c=String(Math.floor(Math.random()*1e8)).padStart(8,'0')}while(bad.includes(c));$('codeIn').value=fmt(c)};
+$('saveCode').onclick=async()=>{const c=$('codeIn').value.replace(/[^0-9]/g,'');
+ if(c.length!=8){say(TX.codeBad);return}
+ const r=await fetch('/api/pairing',{method:'POST',body:new URLSearchParams({code:c})});
+ if(r.ok){say(TX.codeOk);$('codeIn').value='';loadPair()}else say(TX.codeBad)};
+$('unpair').onclick=async()=>{if(!confirm(TX.confirmUnpair))return;
+ await post('/api/pairing',{unpair:1});say(TX.unpaired);setTimeout(loadPair,1000)};
+load();loadPair();setInterval(()=>{if(!document.hidden)loadPair()},10000);
 </script></body></html>)HTML";

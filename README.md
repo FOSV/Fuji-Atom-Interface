@@ -117,6 +117,8 @@ The [`Firmware`](Firmware) folder contains a native HomeKit firmware for the Ato
 * **HomeKit**: thermostat (Off / Heat / Cool / Auto), fan speed with Auto, Fan only, Dry and Economy, synced with the wired remote
 * **Web interface**: control page for any browser, installable as a web app on iPhone, status page with event log
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed after the first installation
+* **HomeKit pairing from the web page**: status, QR code, pairing code, unpair
+* **Optional louver controls** (swing, louver step) for units that support them, enabled by hand or suggested by passive auto-detection (experimental)
 * **Italian and English**
 
 **Quick start**

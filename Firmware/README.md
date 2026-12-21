@@ -17,6 +17,9 @@ offers a web page that works from any browser.
 - Status page with an event log
 - Italian and English for HomeKit names and web pages
 - Two-way sync: changes made from the wired remote show up in HomeKit and on the web page
+- HomeKit pairing from the web page: status, QR code, pairing code, unpair
+- Optional louver controls (swing, louver step) for units that support them, enabled by hand or
+  suggested by passive auto-detection (experimental)
 
 > **Tested** on Atom Lite with the Fuji-Atom Interface V2_Rev1.5.
 > The AtomS3 Lite build compiles but has **not** been tested on the interface.
@@ -123,6 +126,14 @@ To check that the bus works, open `http://<atom-ip>/status`: the **Fuji bus** ro
 
 ## 4. Add it to the Home app
 
+**Easiest way, from the web page:** open `http://<atom-ip>:8080/settings` and look at the **HomeKit** section.
+If you set or generate the pairing code there, it shows a **QR code**: scan it with the iPhone camera,
+or, if the page is open on the iPhone itself, tap **Add to Home**.
+
+<p align="center"><img src="docs/images/web-pairing.png" width="300" alt="HomeKit pairing in the Settings page"></p>
+
+**Manually:**
+
 1. Open the Home app → **+** → **Add Accessory** → **More options…**
 2. Select **Air Conditioner** (or *Condizionatore* in Italian).
 3. Enter the pairing code you set (or `466-37-726`). The Home app warns that the accessory is not certified: tap *Add Anyway*.
@@ -162,7 +173,62 @@ spread over a few controls with **one simple rule: each mode is turned off from 
 - **Hold-off after a command.** The indoor unit applies a change a few seconds after receiving it.
   For 6 seconds after a command from HomeKit or the web page, the state read from the bus is ignored,
   otherwise the controls would jump back to the old value (`HK_HOLDOFF_MS` in `config.h`).
-- **No swing control.** It is not exposed because the tested unit is a ducted one.
+- **Louvers are optional.** The tested unit is a ducted one without louvers, so louver controls
+  are off by default: see the next section.
+
+### Optional louver features (experimental)
+
+Not every indoor unit has movable louvers, and the 3-wire bus does not tell which functions a unit
+supports (the DIP-Switches of the wired remote are not sent on the bus either). For this reason the
+louver controls are **optional features**, off by default:
+
+| Feature | Home app | Web page | What it does |
+|---|---|---|---|
+| **Louver swing** | *Oscillate* in the Fan tile | *Swing* switch | Continuous louver swing on/off (state is read back from the bus) |
+| **Louver step** | *Louver step* switch | *Move louvers* button | Moves the louvers one step, like the button on the wired remote. The switch turns itself off after one second |
+
+The bus only offers *swing on/off* and *one step*: there is no absolute louver position and the
+current position is not reported, so it cannot be shown. Only one swing bit is known, so units with
+separate vertical and horizontal swing may only react on one axis.
+
+There are two ways to turn them on, and you can use both:
+
+- **By hand**: in *Settings → Optional features* (or with the serial command `@F swing 1`, `@F louver 1`).
+- **Auto-detection** (on by default): the firmware **only listens** to the bus and never sends anything
+  to test the unit. When it sees the wired remote or the unit use a feature that is not enabled
+  (for example you press the swing button on the remote), the feature is marked as *detected* and the
+  web page shows a banner offering to enable it. You choose **Enable** or **Not now**; nothing is
+  enabled without your confirmation.
+
+<p align="center">
+  <img src="docs/images/web-feature-detected.png" width="300" alt="New feature detected banner">
+</p>
+
+Enabling or disabling a feature restarts the Atom (about 10 seconds), because HomeKit services are
+created at boot. The Home app then shows the new controls; if it does not, remove the accessory and
+add it again.
+
+> These features could not be tested on a unit with louvers. If you try them, please open an issue
+> with the result.
+
+### Help decode more features
+
+Several bits of the bus frames are still unknown. Turn on *Settings → Diagnostics → Log unknown bits*
+(or `@F diag 1`), then use the wired remote (for example the horizontal louver button). Every time an
+unknown bit changes, the full frame is written to the event log on `http://<atom-ip>/status` and to the
+serial monitor. Sharing that log in an issue helps adding new features.
+
+### Pairing code
+
+HomeSpan does not store the pairing code in clear, only a verifier. The web page can therefore show the
+code and the QR code only when the code was set from the web page; a code set from the serial monitor
+is shown as *unknown* (if you never changed it, it is `466-37-726`). Changing the code affects new
+pairings only: the existing pairing keeps working.
+
+### When pairing again is needed
+
+Only after *Remove HomeKit pairing*, the serial commands `U`, `F`, `E`, a 10-second button press,
+or a USB flash with *Erase Flash*. A firmware update keeps the pairing.
 
 ### Language of the names
 
@@ -174,6 +240,7 @@ HomeKit names follow the language setting (`@L it` / `@L en`, or the link on the
 | Fan | Ventola |
 | Dry | Deumidificazione |
 | Economy | Economy |
+| Louver step | Sposta alette |
 
 The serial command `@L` restarts the Atom and applies the new names right away. Changing the language
 from the web page applies to the web pages immediately and to HomeKit names at the next restart.
@@ -187,6 +254,7 @@ The Atom serves two sets of pages:
 | Address | Content | Access |
 |---|---|---|
 | `http://<atom-ip>:8080/` | **Controls** | password |
+| `http://<atom-ip>:8080/settings` | **Settings**: optional features, auto-detection, diagnostics, language | password |
 | `http://<atom-ip>:8080/update` | **Firmware update** | password |
 | `http://<atom-ip>/status` | HomeSpan **status page** and event log | open (read only) |
 
@@ -200,7 +268,7 @@ The Atom serves two sets of pages:
 
 The first time, a login page asks for the web password (default `fujiatom`, change it with `@P`).
 The device stays signed in for one year. Changing the password signs out every device.
-**Log out** is at the bottom of the control page.
+**Log out** is in the Settings page.
 Wrong passwords are slowed down by one second per attempt.
 
 ### Control page
@@ -210,10 +278,24 @@ Wrong passwords are slowed down by one second per attempt.
 - **All five modes** in one row (Auto, Cool, Heat, Dry, Fan): the web page has none of the Home app limits
 - Fan speed: Auto, Quiet, Low, Medium, High
 - Economy switch
+- Louvers card (swing, move louvers), only when the optional features are enabled
+- Banner offering to enable a feature found by auto-detection
 - Warnings when the bus is not connected or the unit reports an error
 - Refreshes every 2 seconds, so changes from HomeKit or the wired remote are shown too
 - Follows the light/dark theme of the device
 - The link at the bottom right switches between **English and Italian**; the choice is saved on the Atom
+- **Settings** at the bottom left
+
+### Settings page
+
+<p align="center"><img src="docs/images/web-settings.png" width="280" alt="Settings page"></p>
+
+- **HomeKit**: pairing status (paired Apple devices and active connections), QR code and pairing code,
+  *Add to Home* button, change the pairing code (or generate a random one), *Remove HomeKit pairing*
+- **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
+- **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
+- **Diagnostics**: log of unknown bits
+- Links to the status page and firmware update, language, log out
 
 ### Install it as an app on iPhone
 
@@ -255,6 +337,15 @@ curl -b cookie.txt -d "mode=cool&temp=25&fan=quiet" http://<atom-ip>:8080/api/se
 | `temp` | 16–30 |
 | `fan` | `auto`, `quiet`, `low`, `med`, `high` |
 | `eco` | `0`, `1` |
+| `swing` | `0`, `1` (only with the *Louver swing* feature) |
+| `step` | `1` (only with the *Louver step* feature) |
+
+Pairing endpoints (same cookie): `GET /api/pairing` (status, code, setup payload), `GET /api/qr.svg`,
+`POST /api/pairing` with `code=12345678` or `unpair=1`.
+
+Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
+or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`.
+`/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state.
 
 > The web pages use plain HTTP on your local network. Do not expose port 8080 to the internet;
 > for remote access use a VPN such as Tailscale or WireGuard.
@@ -266,17 +357,23 @@ curl -b cookie.txt -d "mode=cool&temp=25&fan=quiet" http://<atom-ip>:8080/api/se
 ### From the browser (recommended)
 
 1. Download `firmware.bin` from the [Releases](https://github.com/FOSV/Fuji-Atom-Interface/releases) page.
-2. Open `http://<atom-ip>:8080/update` (or tap **Update** at the bottom of the control page).
+2. Open `http://<atom-ip>:8080/update` (or **Settings → Firmware update**).
 3. Choose `firmware.bin` and tap **Update firmware**.
 4. The Atom restarts by itself; after about 15 seconds the page reloads and shows the new version.
 
-WiFi, HomeKit pairing, password and language are kept. The page refuses `firmware.factory.bin` and files
+WiFi, HomeKit pairing, password, language and feature settings are kept.
+
+**An update never requires pairing again.** While the Atom restarts and the home hub (HomePod or
+Apple TV) reconnects, the Home app can show *No Response* for 1–2 minutes: this is normal,
+**do not remove the accessory**, or rooms, scenes and automations are lost. If it lasts longer, close
+and reopen the Home app, then check the HomeKit section of the Settings page. The page refuses `firmware.factory.bin` and files
 that are not ESP32 firmware. If the upload fails, the Atom keeps running the previous firmware.
 
-### Other ways
+### Other way
 
 - **USB**: flash `firmware.factory.bin` at `0x0` as in step 1, **without** *Erase Flash* to keep the settings.
-- **HomeSpan OTA** from Arduino IDE or PlatformIO (`upload_protocol = espota`), password `homespan-ota`, change it with the serial command `O`.
+
+HomeSpan's own OTA (Arduino IDE / espota) is disabled since v2.1.1 to save resources: use the web page.
 
 ---
 
@@ -287,14 +384,16 @@ that are not ESP32 firmware. If the upload fails, the Atom keeps running the pre
 | Command | Action |
 |---|---|
 | `W` | Set WiFi credentials |
-| `S <8 digits>` | Set the HomeKit pairing code |
+| `S <8 digits>` | Set the HomeKit pairing code (the web page cannot show a code set this way) |
 | `@P <password>` | Set the web pages password (min 6 characters) and sign out every device |
 | `@L it` / `@L en` | Set the language of HomeKit names and web pages (restarts) |
-| `O` | Set the HomeSpan OTA password |
+| `@F` | Show optional features, auto-detection and diagnostics |
+| `@F swing 1` / `@F louver 0` | Enable/disable an optional feature (restarts) |
+| `@F auto 1` / `@F diag 0` | Auto-detection / diagnostic log of unknown bits on or off |
 | `U` | Unpair from HomeKit |
 | `R` | Restart |
 | `F` | Factory reset: erase WiFi and HomeKit pairing |
-| `E` | Erase **all** stored data (also web password and language) |
+| `E` | Erase **all** stored data (also web password, language and features) |
 | `?` | List all commands |
 
 ### Button (Command Mode)
@@ -368,8 +467,10 @@ Firmware/
 │   ├── config.h        build options
 │   ├── web_pages.h     HTML/CSS/JS of the web pages
 │   └── web_icons.h     web app icons (generated)
+├── lib/
+│   └── FujiHeatPump/   bus protocol library (bundled, with a frame hook)
 ├── src/
-│   └── main.cpp        bus task, HomeKit services, web server
+│   └── main.cpp        bus task, HomeKit services, optional features, web server
 ├── tools/
 │   └── icon_draw.py    draws the icon and regenerates web_icons.h
 └── docs/images/        screenshots
@@ -384,7 +485,25 @@ Firmware/
   every 500 ms, updates its characteristics from the latest bus state (only when a value changes).
 - The web server (port 8080) uses the same command queue and state, so HomeKit, the web page and
   the wired remote always agree.
-- Language, web password and session token are stored in NVS and survive firmware updates.
+- A hook in the bundled FujiHeatPump library passes every bus frame to the firmware, which uses it
+  for feature auto-detection and for the diagnostic log. Detection only reads frames, it never sends.
+- Language, web password, session token and feature settings are stored in NVS and survive firmware updates.
+
+### Self-recovery
+
+The ESP32 can keep only 16 network sockets open. HomeKit hubs and iPhones keep connections open,
+and a device that leaves the network without closing them would leave sockets occupied forever:
+after some hours no new connection could be accepted, so the web pages and HomeKit stop answering
+while the Atom still replies to ping. The firmware prevents and recovers from this:
+
+- **TCP keepalive** on every socket: connections to devices that disappeared are closed within about 2 minutes.
+- **Socket check** every 10 seconds: if (almost) all sockets stay in use for one minute, the Atom restarts.
+- **Memory check**: restart if free memory gets critically low.
+- **Watchdog**: restart if the main loop hangs for 30 seconds.
+- The web page polls the state only while it is visible.
+
+The status page shows uptime, **reason of the last restart**, free memory and open sockets, so a
+problem can be diagnosed afterwards.
 
 ---
 
@@ -392,12 +511,15 @@ Firmware/
 
 | Problem | What to check |
 |---|---|
+| Web pages and HomeKit stop answering but ping works | Fixed in v2.1.2 (see [Self-recovery](#self-recovery)). If it still happens, check *Last restart* and *Open sockets* on the status page and open an issue |
 | *Fuji bus: NOT connected* on the status page | Wiring (red/white/black), unit powered, Master/Slave setting vs. the remote's DIP-Switch. Set `FUJI_DEBUG true` and look for `<--` / `-->` frames on the serial monitor |
+| *No Response* in the Home app right after an update | Normal for 1–2 minutes while the Atom restarts: do not remove the accessory. Then check the HomeKit section of the Settings page |
 | The Home app rejects the pairing code | The Atom may still be paired with an old home: send `U` on the serial monitor, or remove the accessory from the Home app first |
 | The Home app still shows old controls after an update | Remove the accessory from the Home app and add it again |
 | The web page keeps asking for the password | The password was changed with `@P`: sign in again |
 | `E (xxx) gpio: ... input-only pad has no internal PU` at boot | Harmless: GPIO39 has no internal pull-up, the Atom has an external one |
 | Forgot the web password | Set a new one with `@P` on the serial monitor |
+| A louver control does nothing | Your unit may not support it, or uses a different bit: disable the feature in Settings and, if you can, share a diagnostic log |
 | Web app icon stops working | The Atom got a new IP address: reserve a fixed IP in the router and add the web app again |
 
 ---
@@ -406,5 +528,6 @@ Firmware/
 
 - [HomeSpan](https://github.com/HomeSpan/HomeSpan) by Gregg E. Berman, MIT License
 - [FujiHeatPump](https://github.com/unreality/FujiHeatPump) and [FujiHK](https://github.com/unreality/FujiHK) by Raal Goff, MIT License.
+  FujiHeatPump is bundled in `lib/` with a small addition (frame hook), see its README.
   This firmware is inspired by FujiHK and rewritten for HomeSpan 2.x.
 - Firmware for the [Fuji-Atom Interface](../README.md) by FOSV.
