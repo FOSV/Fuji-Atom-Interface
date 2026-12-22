@@ -39,6 +39,10 @@ There is also a new version, [AtomS3 Lite](https://shop.m5stack.com/products/ato
 
 When the JLCPCB site prompts you to upload Gerber files, directly upload the "Fuji_HK_V***X***_Rev***X.X***.zip" archive you have chosen.
 
+The **V1_Rev2.5** archive also contains the schematic in PDF, the BOM, the pick and place file, a STEP model and,
+in the `JLCPCB` folder, the BOM and placement (CPL) files ready for JLCPCB's SMT assembly service.
+When using the assembly service, check the parts and the rotation of each component in JLCPCB's preview.
+
 There are three versions of the circuit:
 * **V1_Rev2.0 ->** powers the Atom @3.3V on the appropriate pin
 * **V1_Rev2.5 ->** powers the Atom @3.3V on the appropriate pin and has new LIN Transciever
