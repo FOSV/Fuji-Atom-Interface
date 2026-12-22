@@ -147,7 +147,7 @@ As for the capacitors, do not get stuck on the choice of temperature coefficient
 choose from these nine values: X5S X5R X5P X6S X6R X6P X7S X7R X7P.  
 (The scale is: from the "worst" X5S, to the best X7P).  
 
-**🚫 Be careful, the two ICs (IC1 and U1) cannot be replaced because of different pins layout 🚫**
+**🚫 Be careful, the two ICs cannot be replaced because of different pins layout: IC1 and U1 on V1_Rev2.0 / V2_Rev1.5, U1 and U2 on V1_Rev2.5 🚫**
 
 ## Assembly
 Since the PCB is designed for **SMT** (Surface-Mount Technology), **you need** to ask the PCB manufacturer to provide you with the **solder paste stencil**, you can find it under "SMT-Stencil".
@@ -168,6 +168,29 @@ Here's a [cheap Heating Plate on AliExpress](https://it.aliexpress.com/item/1005
 
 ## Bill of Materials
 
+### V1_Rev2.5
+
+| Manufacturer Code | Description | Designator | LCSC | Notes | Replaceable |
+| ----------------- | ----------- | ---------- | ---- | ----- | ----------- |
+| TJA1028TK/3V3/20/J | LIN transceiver with 3.3V regulator, HVSON8 | U2 | C3229276 | Replaces the MCP2025 (EOL) | N |
+| TPS82140SILR | DC DC converter module 0.9-6V 2A | U1 | C544385 | | N |
+| C2012X5R1C106M125AC | Capacitor 10UF 16V X5R 0805 | C1, C3 | C95841 | | Y |
+| 0805YD226MAT2A | Capacitor 22UF 16V X5R 0805 | C2 | C3039691 | | Y |
+| CPF0805B133KE | Resistor SMD 133K OHM 0.1% 0805 | R1 | C723662 | Output voltage divider | Y |
+| CPF0805B42K2E1 | Resistor SMD 42.2K OHM 0.1% 0805 | R2 | | Output voltage divider (3.3V) | Y |
+| CPF0805B10K7E1 | Resistor SMD 10.7K OHM 0.1% 0805 | R3 | C110775 | | Y |
+| 0805W8F6801T5E | Resistor SMD 6.8K OHM 1% 125mW 0805 | R4 | C17772 | Power good LED / PG pull-up, keep it ≥ 6 kΩ (see note) | Y |
+| 150080VS75000 | LED GREEN CLEAR 0805 SMD | L1 | | | Y |
+| TSM-105-01-F-SV | Connector HEADER SMD 5POS 2.54MM | J1 | C2883762 | | Y |
+| TSM-104-01-F-SV | Connector HEADER SMD 4POS 2.54MM | J2 | C2883761 | | Y |
+| S3B-ZR-SM4A-TF(LF)(SN) | Connector HEADER SMD R/A 3POS 1.5MM | J3 | C72591 | | Y |
+
+> **Note on R4.** R4 feeds the power good LED from 12 V and is also the pull-up of the open-drain PG pin of the TPS82140.
+> When PG is low (at every power-up, shutdown or fault) the pin sinks 12 V / R4. The datasheet allows 10 mA absolute maximum
+> and specifies operation at 2 mA, so R4 must be at least 6 kΩ: with 6.8 kΩ the pin sinks about 1.8 mA and the LED runs at about 1.5 mA.
+
+### V1_Rev2.0 and V2_Rev1.5
+
 | Manufacturer Code | Description | Designer | Notes | Replaceable |
 | ----------------- | ----------- | -------- | ----- | ----------- |
 | MCP2025-330E/MD | IC TRANSCEIVER HALF 1/1 8DFN | IC1 | For both designs | N |
@@ -180,7 +203,7 @@ Here's a [cheap Heating Plate on AliExpress](https://it.aliexpress.com/item/1005
 | **CPF0805B42K2E1** | Resistor SMD 42.2K OHM 0.1% 1/10W 0805 | **R2** | Only for "V1_ Rev2.0" design (sets up the DC/DC converter to 3.3V) | Y |
 | **RP73PF2A24K9BTDF** | Resistor SMD 24.9K OHM 0.1% 1/4W 0805 | **R2** | Only for "V2_ Rev1.5" design (sets up the DC/DC converter to 5V) | Y |
 | CRT0805-BY-1002ELF | Resistor SMD 10K OHM 0.1% 1/8W 0805 | R3 | For both designs | Y |
-| ERA-6AED122V | Resistor SMD 1.2K OHM 0.5% 1/8W 0805 | R4 | For both designs | Y |
+| ERA-6AED122V | Resistor SMD 1.2K OHM 0.5% 1/8W 0805 | R4 | For both designs. With 1.2 kΩ the PG pin sinks 10 mA when low (absolute maximum): a 6.8 kΩ resistor is recommended, see the note above | Y |
 | 150080VS75000 | LED GREEN CLEAR 0805 SMD | L1 | For both designs | Y |
 | TSM-105-01-F-SV | Connector HEADER SMD 5POS 2.54MM | J1 | For both designs | Y |
 | TSM-104-01-F-SV | Connector HEADER SMD 4POS 2.54MM | J2 | For both designs | Y |
