@@ -13,6 +13,9 @@ This interface was inspired by the project in the [Unreality's repo](https://git
 **New:** this repository now includes a ready-to-use **native HomeKit firmware** for the Atom Lite,
 with a web control page and firmware updates from the browser. See [Firmware](#firmware).
 
+**New board: V2_Rev2.0** is the latest version of the interface and the recommended one. It powers the Atom @5V, uses the
+TJA1028 LIN transceiver and adds **reverse polarity protection**. See [Board versions](#board-versions).
+
 ### Curiosity
 [This](https://community.home-assistant.io/t/fujitsu-ac-heat-pump-integration-via-esphome-esp32/407610/80?u=fosv) is the first prototype I shared on [Home Assistant Community](https://community.home-assistant.io/).
 
@@ -31,26 +34,44 @@ There is also a new version, [AtomS3 Lite](https://shop.m5stack.com/products/ato
 ### Directory Tree:
 * **Firmware/** -> HomeKit firmware for the Atom (source code and documentation, see [Firmware](#firmware))
 
-* Fuji_HK_V1_Rev2.0.zip
-  
-* **Fuji_HK_V1_Rev2.5.zip**
+* **Fuji_HK_V2_R2.0.zip** -> latest version, recommended
 
-* Fuji_HK_V2_Rev1.5.zip
+* Fuji_HK_V1_R2.5.zip
 
-When the JLCPCB site prompts you to upload Gerber files, directly upload the "Fuji_HK_V***X***_Rev***X.X***.zip" archive you have chosen.
+* Fuji_HK_V2_R1.5.zip
+
+* Fuji_HK_V1_R2.0.zip
+
+When the JLCPCB site prompts you to upload Gerber files, directly upload the "Fuji_HK_V***X***_R***X.X***.zip" archive you have chosen.
+
+The **V2_Rev2.0** archive contains the Altium schematic and PCB sources, the schematic in PDF, the Gerber and drill files,
+the design rule check report, the BOM with the LCSC part numbers and the pick and place file.
 
 The **V1_Rev2.5** archive also contains the schematic in PDF, the BOM, the pick and place file, a STEP model and,
 in the `JLCPCB` folder, the BOM and placement (CPL) files ready for JLCPCB's SMT assembly service.
+
 When using the assembly service, check the parts and the rotation of each component in JLCPCB's preview.
 
-There are three versions of the circuit:
-* **V1_Rev2.0 ->** powers the Atom @3.3V on the appropriate pin
-* **V1_Rev2.5 ->** powers the Atom @3.3V on the appropriate pin and has new LIN Transciever
-* **V2_Rev1.5 ->** powers the Atom @5V on the appropriate pin
-	
-Choose the one you prefer, there is no difference in the final operation.
+### Board versions
 
-> ***I prefer to use **V2_Rev1.5** to complain the Atom Lite specifications.***
+| Version | Atom supply | LIN transceiver | Reverse polarity protection | Status |
+| ------- | ----------- | --------------- | --------------------------- | ------ |
+| **V2_Rev2.0** | **5V** | **TJA1028** | **Yes (D1)** | **Latest version, recommended and maintained** |
+| V1_Rev2.5 | 3.3V | TJA1028 | No | Previous version, no longer developed |
+| V2_Rev1.5 | 5V | MCP2025 (EOL) | No | Previous version, no longer developed |
+| V1_Rev2.0 | 3.3V | MCP2025 (EOL) | No | Previous version, no longer developed |
+
+**From now on V2_Rev2.0 is the reference version and the only one that will be maintained**, because its complete
+and up-to-date documentation is available. The previous versions stay in the repository for reference.
+
+What changes in V2_Rev2.0 compared to V2_Rev1.5:
+* **Reverse polarity protection**: the Schottky diode D1, in series with the 12V input, blocks the current if 12V and GND are swapped
+* **TJA1028** LIN transceiver instead of the MCP2025, which is EOL and hard to find
+* **R4 = 6.8 kΩ**, to keep the current in the PG pin of the TPS82140 within its specifications (see the [note on R4](#bill-of-materials))
+* Same J3 pinout as the previous versions (pin 1 = GND, pin 2 = LIN, pin 3 = 12V): existing cables can be reused
+
+> ⚠️ ***V2_Rev2.0 has passed Altium's design rule check, but it has not been assembled and tested on an indoor unit yet.
+> The version tested with the included firmware is V2_Rev1.5.***
 
 ## Connection
 
@@ -147,7 +168,7 @@ As for the capacitors, do not get stuck on the choice of temperature coefficient
 choose from these nine values: X5S X5R X5P X6S X6R X6P X7S X7R X7P.  
 (The scale is: from the "worst" X5S, to the best X7P).  
 
-**🚫 Be careful, the two ICs cannot be replaced because of different pins layout: IC1 and U1 on V1_Rev2.0 / V2_Rev1.5, U1 and U2 on V1_Rev2.5 🚫**
+**🚫 Be careful, the two ICs cannot be replaced because of different pins layout: IC1 and U1 on V1_Rev2.0 / V2_Rev1.5, U1 and U2 on V1_Rev2.5 / V2_Rev2.0 🚫**
 
 ## Assembly
 Since the PCB is designed for **SMT** (Surface-Mount Technology), **you need** to ask the PCB manufacturer to provide you with the **solder paste stencil**, you can find it under "SMT-Stencil".
@@ -168,6 +189,30 @@ Here's a [cheap Heating Plate on AliExpress](https://it.aliexpress.com/item/1005
 
 ## Bill of Materials
 
+### V2_Rev2.0
+
+| Manufacturer Code | Description | Designator | LCSC | Notes | Replaceable |
+| ----------------- | ----------- | ---------- | ---- | ----- | ----------- |
+| TJA1028TK/3V3/20 | LIN transceiver with 3.3V regulator, HVSON8 | U2 | C2895011 | Use the 3V3 version, not the 5V0 one | N |
+| TPS82140SILR | DC DC converter module 0.9-6V 2A | U1 | C544385 | | N |
+| B5819W | Schottky diode 40V 1A SOD-123 | D1 | C8598 | Reverse polarity protection. Mind the orientation: cathode towards the edge of the board, away from J3 (no mark on the silkscreen) | Y |
+| C2012X5R1C106M125AC | Capacitor 10UF 16V X5R 0805 | C1, C3 | C95841 | | Y |
+| 0805YD226MAT2A | Capacitor 22UF 16V X5R 0805 | C2 | C3039691 | | Y |
+| CPF0805B133KE | Resistor SMD 133K OHM 0.1% 0805 | R1 | C723662 | Output voltage divider | Y |
+| CPF0805B24K9E1 | Resistor SMD 24.9K OHM 0.1% 0805 | R2 | C865327 | Output voltage divider (5V) | Y |
+| CPF0805B10K7E1 | Resistor SMD 10.7K OHM 0.1% 0805 | R3 | C110775 | | Y |
+| 0805W8F6801T5E | Resistor SMD 6.8K OHM 1% 125mW 0805 | R4 | C17772 | Power good LED / PG pull-up, keep it ≥ 6 kΩ (see note) | Y |
+| 150080VS75000 | LED GREEN CLEAR 0805 SMD | L1 | C2297 | | Y |
+| TSM-105-01-F-SV | Connector HEADER SMD 5POS 2.54MM | J1 | C2883762 | | Y |
+| TSM-104-01-F-SV | Connector HEADER SMD 4POS 2.54MM | J2 | C2883761 | | Y |
+| S3B-ZR-SM4A-TF(LF)(SN) | Connector HEADER SMD R/A 3POS 1.5MM | J3 | C72591 | | Y |
+
+> Some LCSC part numbers are equivalents from another manufacturer, with the same value and package.
+
+> **Note on R4.** R4 feeds the power good LED from 12 V and is also the pull-up of the open-drain PG pin of the TPS82140.
+> When PG is low (at every power-up, shutdown or fault) the pin sinks 12 V / R4. The datasheet allows 10 mA absolute maximum
+> and specifies operation at 2 mA, so R4 must be at least 6 kΩ: with 6.8 kΩ the pin sinks about 1.8 mA and the LED runs at about 1.5 mA.
+
 ### V1_Rev2.5
 
 | Manufacturer Code | Description | Designator | LCSC | Notes | Replaceable |
@@ -184,10 +229,6 @@ Here's a [cheap Heating Plate on AliExpress](https://it.aliexpress.com/item/1005
 | TSM-105-01-F-SV | Connector HEADER SMD 5POS 2.54MM | J1 | C2883762 | | Y |
 | TSM-104-01-F-SV | Connector HEADER SMD 4POS 2.54MM | J2 | C2883761 | | Y |
 | S3B-ZR-SM4A-TF(LF)(SN) | Connector HEADER SMD R/A 3POS 1.5MM | J3 | C72591 | | Y |
-
-> **Note on R4.** R4 feeds the power good LED from 12 V and is also the pull-up of the open-drain PG pin of the TPS82140.
-> When PG is low (at every power-up, shutdown or fault) the pin sinks 12 V / R4. The datasheet allows 10 mA absolute maximum
-> and specifies operation at 2 mA, so R4 must be at least 6 kΩ: with 6.8 kΩ the pin sinks about 1.8 mA and the LED runs at about 1.5 mA.
 
 ### V1_Rev2.0 and V2_Rev1.5
 
@@ -211,9 +252,13 @@ Here's a [cheap Heating Plate on AliExpress](https://it.aliexpress.com/item/1005
 
 ## Schematic
 
+The V2_Rev2.0 schematic is in the PDF included in its archive. The image below refers to the previous versions.
+
 ![Schematic](https://user-images.githubusercontent.com/80490825/233783775-efdf0b0c-d2d9-4551-94d4-81a8f3df71db.jpg)
 
 ## Model
+
+The images below refer to the previous versions.
 
 ![Immagine 2023-04-22 135723](https://user-images.githubusercontent.com/80490825/233783978-aa935885-1513-4ba5-9345-d3cbda1a8040.png)
 ![Immagine 2023-04-22 135642](https://user-images.githubusercontent.com/80490825/233783980-d88b5b62-2906-4631-a99a-d100e16ed9ff.png)
