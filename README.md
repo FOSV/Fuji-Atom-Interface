@@ -62,7 +62,8 @@ When using the assembly service, check the parts and the rotation of each compon
 | V1_Rev2.0 | 3.3V | MCP2025 (EOL) | No | Previous version, no longer developed |
 
 **From now on V2_Rev2.0 is the reference version and the only one that will be maintained**, because its complete
-and up-to-date documentation is available. The previous versions stay in the repository for reference.
+and up-to-date documentation is available, including the **LCSC part number of every component** (in the
+[BOM](#bill-of-materials)) and the **pick and place file** for SMT assembly. The previous versions stay in the repository for reference.
 
 What changes in V2_Rev2.0 compared to V2_Rev1.5:
 * **Reverse polarity protection**: the Schottky diode D1, in series with the 12V input, blocks the current if 12V and GND are swapped
