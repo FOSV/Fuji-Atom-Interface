@@ -204,7 +204,7 @@ The same schematic is available in PDF and Altium format in the [Fuji_HK_V2_R2.0
 
 This interface was inspired by the project in the [Unreality's repo](https://github.com/unreality/FujiHK).
 
-[This](https://community.home-assistant.io/t/fujitsu-ac-heat-pump-integration-via-esphome-esp32/407610/80?u=fosv) is the first prototype I shared on [Home Assistant Community](https://community.home-assistant.io/).
+[This](https://community.home-assistant.io/t/fujitsu-ac-heat-pump-integration-via-esphome-esp32/407610/80?u=fosv) is the first prototype I shared on [Home Assistant Community](https://community.home-assistant.io/). Its files are in [Previous versions](Previous_versions/README.md#the-first-prototype).
 
 ## License
 

@@ -9,15 +9,16 @@ These boards are kept for reference and are **no longer developed**. For a new b
 | V1_Rev2.5 | 3.3V | TJA1028 | [Fuji_HK_V1_R2.5.zip](Fuji_HK_V1_R2.5.zip) |
 | V2_Rev1.5 | 5V | MCP2025 (EOL) | [Fuji_HK_V2_R1.5.zip](Fuji_HK_V2_R1.5.zip) |
 | V1_Rev2.0 | 3.3V | MCP2025 (EOL) | [Fuji_HK_V1_R2.0.zip](Fuji_HK_V1_R2.0.zip) |
+| [First prototype](#the-first-prototype) (2022) | 3.3V | MCP2025 (EOL), DIP-8 | [Fuji_HK_1st_ONE.zip](Fuji_HK_1st_ONE.zip) |
 
 * **V2_Rev1.5** is the version tested with the [included firmware](../Firmware/README.md).
 * The **V1_Rev2.5** archive also contains the schematic in PDF, the BOM, the pick and place file, a STEP model and,
 in the `JLCPCB` folder, the BOM and placement (CPL) files ready for JLCPCB's SMT assembly service.
-* When the JLCPCB site prompts you to upload Gerber files, directly upload the archive you have chosen.
+* When the JLCPCB site prompts you to upload Gerber files, directly upload the archive you have chosen (not valid for the first prototype, see [below](#the-first-prototype)).
 
 > ⚠️ ***These boards have no reverse polarity protection: swapping 12V and GND can fry the PCB. Check the [wiring](../README.md#wiring) before powering on.***
 
-The [connection](../README.md#connection) and the [assembly](../README.md#assembly) are the same as V2_Rev2.0.
+The [connection](../README.md#connection) and the [assembly](../README.md#assembly) are the same as V2_Rev2.0, except for the first prototype, which uses through-hole parts.
 
 ## Schematic
 
@@ -71,3 +72,29 @@ V1_Rev2.0 and V2_Rev1.5 (click to enlarge). The V1_Rev2.5 schematic is in the PD
 | S3B-ZR-SM4A-TF(LF)(SN) | Connector HEADER SMD R/A 3POS 1.5MM | J3 | For both designs | Y |
 
 </details>
+
+## The first prototype
+
+This is the very first version of the board, the one I shared on the
+[Home Assistant Community](https://community.home-assistant.io/t/fujitsu-ac-heat-pump-integration-via-esphome-esp32/407610/80?u=fosv).
+It is published here to tell where the project started.
+
+* Through-hole board: MCP2025 in DIP-8 package and pin headers. Only R1 and C1 are SMD (0805)
+* The 3.3V supply comes from an **external 12V to 3.3V buck module** with 4 pins (SHDN, VIN, GND, VOUT), plugged into J2
+* The order of the pins on the 3-Wires connector is the same as all the other boards: pin 1 = GND, pin 2 = LIN, pin 3 = 12V
+
+<a href="../docs/images/Fuji_HK_1st_ONE_schematic.png"><img src="../docs/images/Fuji_HK_1st_ONE_schematic.png" alt="Schematic of the first prototype" width="450"></a>
+
+| Component | Description | Designator |
+| --------- | ----------- | ---------- |
+| MCP2025-330E/P | LIN transceiver with 3.3V regulator, DIP-8 (EOL) | IC1 |
+| Buck module | 12V to 3.3V, 4 pins | J2 |
+| RT0805BRD0710KL | Resistor SMD 10K OHM 0805 | R1 |
+| C0805C106K3PACTU | Capacitor 10UF 0805 | C1 |
+| TSW-104-07-G-S-LL | Pin header 4POS 2.54MM | J1 |
+| TSW-105-07-G-S-LL | Pin header 5POS 2.54MM | J3 |
+| S3B-ZR(LF)(SN) | JST ZR connector 3POS 1.5MM | J4 |
+
+The archive contains the Altium sources, schematic and assembly drawings in PDF, BOM, STEP model, Gerber and drill files.
+To order it, upload only the content of `Project Outputs for Fuji_HK/Fabrication/Gerber` and `Project Outputs for Fuji_HK/Fabrication/NC Drill`:
+the board outline is in the `.GM1` file.
