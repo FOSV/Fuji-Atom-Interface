@@ -1,0 +1,32 @@
+# Matter build in the emulator
+
+Runs the Matter firmware on a computer (Linux) with [Espressif's QEMU](https://github.com/espressif/qemu/releases),
+a simulated indoor unit and a network interface that a Matter controller can reach.
+
+- `fake_wifi.c`: replaces the WiFi driver, which QEMU does not emulate, with one that uses QEMU's Ethernet card
+- `wraps.txt`: functions replaced
+- `bus_sim.py`: simulated indoor unit, `python3 bus_sim.py <bus port> <control port>`
+
+```bash
+pio run -e qemu-matter
+cp .pio/build/qemu-matter/firmware.factory.bin flash.bin && truncate -s 4M flash.bin
+
+# as root: network for the emulator, with a DHCP server
+ip tuntap add tap0 mode tap && ip addr add 10.9.0.1/24 dev tap0 && ip link set tap0 up
+dnsmasq --interface=tap0 --bind-interfaces --port=0 --dhcp-range=10.9.0.50,10.9.0.60,1h
+
+python3 test/qemu/bus_sim.py 7001 7002 &
+qemu-system-xtensa -display none -machine esp32 -accel tcg,thread=single \
+  -drive file=flash.bin,if=mtd,format=raw \
+  -global driver=timer.esp32.timg,property=wdt_disable,value=true \
+  -nic tap,model=open_eth,ifname=tap0,script=no,downscript=no \
+  -serial file:serial.log -serial null -serial tcp:127.0.0.1:7001
+```
+
+The web app is at `http://<address given by dnsmasq>:8080`. To read or change the state of the unit send a JSON line
+to the control port: `echo '{"on":1,"temp":22}' | nc -q1 127.0.0.1 7002`.
+
+When the firmware restarts it prints `[restart]` and waits: start QEMU again with the same `flash.bin`.
+
+What this does not tell: free memory (the real WiFi driver takes a large part of it), radio, timing and the behaviour
+of the commercial apps.

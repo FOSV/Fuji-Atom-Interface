@@ -634,7 +634,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 <div id="msg"></div>
 
 <div class="card">
-  <p class="lbl">HomeKit</p>
+  <p class="lbl" id="kind"></p>
   <div class="hstat"><span class="dot" id="hdot"></span><span id="hstat">…</span></div>
   <div class="d note" id="hsub"></div>
   <div id="pairBox" class="hide">
@@ -643,7 +643,13 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
     <a class="pri hide" id="addHome" href="#" data-t="addHome"></a>
     <div class="note" id="pairNote"></div>
   </div>
-  <div class="row" style="border-top:1px solid var(--line);margin-top:12px;display:block">
+  <div id="mBox" class="hide">
+    <button class="act" id="mOpen"></button>
+    <button class="act" id="mCode" data-t="mCode"></button>
+    <div class="row"><div><div class="t" data-t="dry"></div><div class="d" data-t="dryD"></div></div><button class="sw" id="mDry"></button></div>
+    <div class="row"><div><div class="t">Economy</div><div class="d" data-t="ecoD"></div></div><button class="sw" id="mEco"></button></div>
+  </div>
+  <div class="row hide" id="hkCode" style="border-top:1px solid var(--line);margin-top:12px;display:block">
     <div class="t" data-t="newCode"></div>
     <div class="d" data-t="newCodeD"></div>
     <div class="inrow"><input id="codeIn" inputmode="numeric" maxlength="10" placeholder="123-45-678">
@@ -721,6 +727,11 @@ const TX={
   random:'Casuale',save:'Salva',unpair:'Rimuovi abbinamento HomeKit',codeOk:'Codice salvato',codeBad:'Codice non valido: 8 cifre, non banali',
   confirmUnpair:'Rimuovere l\'abbinamento con Casa? L\'accessorio dovrà essere aggiunto di nuovo e stanza, scene e automazioni andranno rifatte.',
   unpaired:'Abbinamento rimosso. In Casa elimina l\'accessorio rimasto, poi aggiungilo di nuovo.',
+  mWait:'In attesa del WiFi',mFail:'Matter non si è avviato: guarda la pagina di stato',mSafe:'Matter disattivato dopo errori ripetuti. Puoi riprovare o installare un altro firmware.',
+  mPaired:'Abbinato',mOpenNow:'Abbinamento aperto ancora per ',min:' min',mOpen:'Aggiungi un altro sistema',mClose:'Chiudi abbinamento',mRetry:'Riprova ad avviare Matter',
+  mScan:'Nell\'app (Casa, Google Home, Alexa, SmartThings, Home Assistant) scegli di aggiungere un dispositivo Matter e inquadra il QR o scrivi il codice. L\'app dirà che l\'accessorio non è certificato: è normale.',
+  mCode:'Cambia codice di abbinamento',mUnpair:'Rimuovi tutti gli abbinamenti Matter',mConfirm:'Rimuovere tutti gli abbinamenti Matter? L\'accessorio andrà aggiunto di nuovo in ogni app. WiFi, programma e impostazioni restano.',
+  dry:'Deumidificazione',dryD:'Aggiunge un interruttore nelle app. Riavvia l\'Atom.',ecoD:'Aggiunge un interruttore nelle app. Riavvia l\'Atom.',err:'Non riuscito, riprova',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
  en:{title:'Settings',wifi:'Saved networks and hotspot',
   pass:'Password',passDef:'You are using the initial password, which is public: change it.',passCur:'Current password',passNew:'New password',passRep:'Repeat the new password',passGo:'Change password',
@@ -739,6 +750,11 @@ const TX={
   random:'Random',save:'Save',unpair:'Remove HomeKit pairing',codeOk:'Code saved',codeBad:'Invalid code: 8 digits, not trivial',
   confirmUnpair:'Remove the pairing with Home? The accessory must be added again, and rooms, scenes and automations set up again.',
   unpaired:'Pairing removed. In Home delete the leftover accessory, then add it again.',
+  mWait:'Waiting for WiFi',mFail:'Matter could not start: see the status page',mSafe:'Matter disabled after repeated errors. You can try again or install another firmware.',
+  mPaired:'Paired',mOpenNow:'Pairing open for ',min:' more min',mOpen:'Add another system',mClose:'Close pairing',mRetry:'Try to start Matter again',
+  mScan:'In the app (Home, Google Home, Alexa, SmartThings, Home Assistant) choose to add a Matter device and scan the QR code or type the code. The app will say that the accessory is not certified: this is normal.',
+  mCode:'Change the pairing code',mUnpair:'Remove all Matter pairings',mConfirm:'Remove all Matter pairings? The accessory must be added again in every app. WiFi, schedule and settings are kept.',
+  dry:'Dry',dryD:'Adds a switch in the apps. Restarts the Atom.',ecoD:'Adds a switch in the apps. Restarts the Atom.',err:'It did not work, try again',
   desc:{swing:'Continuous louver swing',louver:'Moves the louvers one step, like the button on the wired remote'}}
 }[LANG];
 const $=id=>document.getElementById(id);
@@ -788,6 +804,8 @@ const fmt=c=>c?c.slice(0,3)+'-'+c.slice(3,5)+'-'+c.slice(5):'';
 async function loadPair(){
  const r=await fetch('/api/pairing',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
  const p=await r.json();
+ if(p.kind=='matter'){loadMatter(p);return}
+ $('kind').textContent='HomeKit';$('hkCode').classList.remove('hide');
  $('hdot').className='dot '+(p.paired?'ok':'no');
  $('hstat').textContent=p.paired?TX.paired:TX.notPaired;
  $('hsub').textContent=p.paired?(p.controllers+' '+TX.devices+' · '+p.connections+' '+TX.conns):'';
@@ -807,7 +825,35 @@ $('saveCode').onclick=async()=>{const c=$('codeIn').value.replace(/[^0-9]/g,'');
  if(c.length!=8){say(TX.codeBad);return}
  const r=await fetch('/api/pairing',{method:'POST',body:new URLSearchParams({code:c})});
  if(r.ok){say(TX.codeOk);$('codeIn').value='';loadPair()}else say(TX.codeBad)};
-$('unpair').onclick=async()=>{if(!confirm(TX.confirmUnpair))return;
+let pm=null;
+function loadMatter(p){
+ const on=p.state=='on';pm=p;
+ $('kind').textContent='Matter';$('lst').href='/status';$('unpair').textContent=TX.mUnpair;$('mBox').classList.remove('hide');
+ $('hdot').className='dot '+(p.paired?'ok':'no');
+ $('hstat').textContent=on?(p.paired?TX.mPaired:TX.notPaired):{wait:TX.mWait,fail:TX.mFail,safe:TX.mSafe}[p.state];
+ $('hsub').textContent=p.systems.join(' · ');
+ const open=on&&p.window>0;
+ $('pairBox').classList.toggle('hide',!open);$('qr').classList.toggle('hide',!open);
+ if(open&&$('qr').dataset.p!=p.payload){$('qr').dataset.p=p.payload;$('qr').src='/api/qr.svg?'+Date.now()}
+ $('code').textContent=p.code.slice(0,4)+'-'+p.code.slice(4,7)+'-'+p.code.slice(7);
+ $('pairNote').textContent=TX.mScan+' '+TX.mOpenNow+Math.ceil(p.window/60)+TX.min+'.';
+ $('mOpen').classList.toggle('hide',p.state=='wait'||(on&&!p.paired));
+ $('mOpen').textContent=!on?TX.mRetry:open?TX.mClose:TX.mOpen;
+ $('mCode').classList.toggle('hide',!open);
+ $('unpair').classList.toggle('hide',!on||!p.paired);
+ $('mDry').classList.toggle('on',p.dry);$('mEco').classList.toggle('on',p.eco);
+}
+async function mPost(a,restart){
+ const r=await fetch('/api/pairing',{method:'POST',body:new URLSearchParams(a)});
+ if(!r.ok){say(TX.err);return}
+ if(restart){$('msg').textContent=TX.restarting;setTimeout(()=>location.reload(),15000)}else{say(TX.saved);loadPair()}}
+$('mOpen').onclick=()=>pm.state!='on'?mPost({retry:1},1):mPost({open:pm.window>0?0:1});
+$('mCode').onclick=()=>mPost({newcode:1});
+$('mDry').onclick=()=>mPost({dry:pm.dry?0:1},1);
+$('mEco').onclick=()=>mPost({eco:pm.eco?0:1},1);
+$('unpair').onclick=async()=>{
+ if(pm){if(confirm(TX.mConfirm))mPost({unpair:1},1);return}
+ if(!confirm(TX.confirmUnpair))return;
  await post('/api/pairing',{unpair:1});say(TX.unpaired);setTimeout(loadPair,1000)};
 $('pf').onsubmit=async e=>{e.preventDefault();
  const m=(t,ok)=>{$('pmsg').textContent=t;$('pmsg').className='note '+(ok?'ok':'err')},n=$('p1').value;
