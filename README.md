@@ -253,13 +253,26 @@ Here's a [cheap Heating Plate on AliExpress](https://it.aliexpress.com/item/1005
 
 ## Schematic
 
-The V2_Rev2.0 schematic is in the PDF included in its archive. The image below refers to the previous versions.
+### V2_Rev2.0
+
+The same schematic is available in PDF and Altium format in the `Fuji_HK_V2_R2.0.zip` archive.
+
+![V2_Rev2.0 schematic](docs/images/Fuji_HK_V2_R2.0_schematic.png)
+
+### Previous versions
 
 ![Schematic](https://user-images.githubusercontent.com/80490825/233783775-efdf0b0c-d2d9-4551-94d4-81a8f3df71db.jpg)
 
 ## Model
 
-The images below refer to the previous versions.
+### V2_Rev2.0
+
+<p align="center">
+  <img src="docs/images/Fuji_HK_V2_R2.0_top.png" alt="V2_Rev2.0 board, top side" width="49%">
+  <img src="docs/images/Fuji_HK_V2_R2.0_bottom.png" alt="V2_Rev2.0 board, bottom side" width="49%">
+</p>
+
+### Previous versions
 
 ![Immagine 2023-04-22 135723](https://user-images.githubusercontent.com/80490825/233783978-aa935885-1513-4ba5-9345-d3cbda1a8040.png)
 ![Immagine 2023-04-22 135642](https://user-images.githubusercontent.com/80490825/233783980-d88b5b62-2906-4631-a99a-d100e16ed9ff.png)
