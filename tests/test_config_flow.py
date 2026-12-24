@@ -1,9 +1,10 @@
 """Adding an Atom from the user interface."""
 
-from conftest import DATA, DISCOVERY, HOST
+from conftest import BOARD_ID, DATA, DISCOVERY, HOST, MATTER_DISCOVERY
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from homeassistant.config_entries import SOURCE_HOMEKIT, SOURCE_USER
+from homeassistant.helpers import device_registry as dr
+from homeassistant.config_entries import SOURCE_HOMEKIT, SOURCE_USER, SOURCE_ZEROCONF
 
 
 async def start(hass, source, data=None):
@@ -85,3 +86,67 @@ async def test_password_changed(hass, atom, entry):
     await hass.async_block_till_done()
     assert entry.state.value == "loaded"
     assert entry.data["password"] == "newpassword"
+
+
+async def test_matter_discovery(hass, atom):
+    atom.identity = {"fw": "3.0.0", "id": BOARD_ID}
+    result = await start(hass, SOURCE_ZEROCONF, MATTER_DISCOVERY)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"password": "fujiatom"}
+    )
+    assert result["type"] == "create_entry"
+    assert result["title"] == "Fuji-Atom E5F6"
+    assert result["result"].unique_id == BOARD_ID
+    await hass.async_block_till_done()
+    (device,) = dr.async_get(hass).devices
+    assert device.sw_version == "3.0.0"
+
+
+async def test_same_atom_with_both_firmwares(hass, atom):
+    """Found with HomeKit, updated to Matter and back: always one Atom."""
+    result = await start(hass, SOURCE_HOMEKIT, DISCOVERY)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"password": "fujiatom"}
+    )
+    entry = result["result"]
+    await hass.async_block_till_done()
+
+    atom.identity = {"fw": "3.0.0", "id": BOARD_ID}
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert entry.unique_id == BOARD_ID
+    (device,) = dr.async_get(hass).devices
+    assert device.sw_version == "3.0.0"
+
+    for source, info in (
+        (SOURCE_ZEROCONF, MATTER_DISCOVERY),
+        (SOURCE_HOMEKIT, DISCOVERY),
+    ):
+        result = await start(hass, source, info)
+        assert result["reason"] == "already_configured"
+    assert entry.unique_id == BOARD_ID
+    assert len(hass.config_entries.async_entries("fuji_atom")) == 1
+
+
+async def test_matter_discovery_before_first_reading(hass, entry):
+    result = await start(hass, SOURCE_ZEROCONF, MATTER_DISCOVERY)
+    assert result["reason"] == "already_configured"
+    assert entry.unique_id == BOARD_ID
+
+
+async def test_matter_discovery_follows_address(hass, atom):
+    entry = MockConfigEntry(
+        domain="fuji_atom", unique_id=BOARD_ID, data=DATA | {"host": "192.0.2.1"}
+    )
+    entry.add_to_hass(hass)
+    await start(hass, SOURCE_ZEROCONF, MATTER_DISCOVERY)
+    assert entry.data["host"] == HOST
+
+
+async def test_second_atom_at_the_address_of_another(hass, atom):
+    """The address was given to another Atom: it must not be controlled."""
+    atom.identity = {"fw": "3.0.0", "id": "ffffffffffff"}
+    entry = MockConfigEntry(domain="fuji_atom", unique_id=BOARD_ID, data=DATA)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state.value == "setup_retry"

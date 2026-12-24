@@ -4,10 +4,12 @@ Custom integration that controls the air conditioner through the local API of th
 [Fuji-Atom firmware](../../Firmware/README.md). No cloud, no MQTT broker, and no change to the firmware:
 the HomeKit pairing and the web pages keep working at the same time.
 
-> **Status:** tested in Home Assistant 2026.10 with a *simulated* Atom that reproduces the firmware API.
+> **Status:** tested in Home Assistant 2026.10 with a *simulated* Atom that reproduces the firmware API, and with the
+> Matter firmware 3.0.0-beta1 running in an emulator with a simulated indoor unit.
 > **Not tested yet with a real Atom or air conditioner.**
 
-Requires firmware **2.3.0** or later.
+Requires firmware **2.3.0** or later, HomeKit or Matter version. Changing between the two keeps the same
+device and entities in Home Assistant.
 
 ## Install
 
@@ -18,8 +20,9 @@ Requires firmware **2.3.0** or later.
    **Add integration → Fuji-Atom** and type its IP address.
 4. Type the password of the Atom's web pages.
 
-Home Assistant may also offer the Atom as a *HomeKit Device* when it is not paired with Apple Home. Ignore it:
+With the HomeKit firmware, Home Assistant may also offer the Atom as a *HomeKit Device* when it is not paired with Apple Home. Ignore it:
 that integration would take the HomeKit pairing, which accepts one controller only.
+With the Matter firmware the *Matter* integration is not needed: it exposes fewer functions than this one.
 
 ## What you get
 

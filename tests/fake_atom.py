@@ -43,6 +43,7 @@ class FakeAtom:
             "skip": 0,
         }
         self.next_event = None
+        self.identity: dict[str, str] = {}  # {"fw": ..., "id": ...} from firmware 3.0
         self.settings = {"autodet": True, "diag": False}
         self.requests: list[tuple[str, dict[str, str]]] = []
 
@@ -97,6 +98,7 @@ class FakeAtom:
         self._check(request)
         return web.json_response(
             self.ac
+            | self.identity
             | self._common()
             | {"tz": "CET-1CEST,M3.5.0,M10.5.0/3"}
             | self.settings

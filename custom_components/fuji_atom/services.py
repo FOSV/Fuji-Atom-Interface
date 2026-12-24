@@ -79,7 +79,7 @@ def _coordinator(call: ServiceCall) -> FujiAtomCoordinator:
     """Return the Atom chosen by the user."""
     device = dr.async_get(call.hass).async_get(call.data[ATTR_DEVICE_ID])
     for entry in call.hass.config_entries.async_loaded_entries(DOMAIN):
-        if device and entry.entry_id in device.config_entries:
+        if device and (DOMAIN, entry.entry_id) in device.identifiers:
             return entry.runtime_data
     raise ServiceValidationError(
         translation_domain=DOMAIN, translation_key="device_not_found"

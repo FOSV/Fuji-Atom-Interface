@@ -9,7 +9,7 @@ from typing import Any
 from aiohttp import DummyCookieJar
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.selector import (
@@ -19,8 +19,8 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .api import FujiAtomAuthError, FujiAtomClient, FujiAtomError
-from .const import DOMAIN
+from .api import FujiAtomAuthError, FujiAtomClient, FujiAtomError, board_id
+from .const import CONF_HAP_ID, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +45,8 @@ class FujiAtomConfigFlow(ConfigFlow, domain=DOMAIN):
         """Set up the flow."""
         self._host = ""
         self._name = "Fuji-Atom"
+        self._hap_id: str | None = None
+        self._board_id: str | None = None  # read by _check
 
     async def _check(self, host: str, password: str) -> dict[str, str]:
         """Try to read the state. Return the errors for the form."""
@@ -52,7 +54,8 @@ class FujiAtomConfigFlow(ConfigFlow, domain=DOMAIN):
             self.hass, cookie_jar=DummyCookieJar(), auto_cleanup=False
         )
         try:
-            await FujiAtomClient(session, host, password).state()
+            state = await FujiAtomClient(session, host, password).state()
+            self._board_id = board_id(state)
         except FujiAtomAuthError:
             return {"base": "invalid_auth"}
         except FujiAtomError as err:
@@ -71,31 +74,77 @@ class FujiAtomConfigFlow(ConfigFlow, domain=DOMAIN):
             data = user_input | {CONF_HOST: _clean_host(user_input[CONF_HOST])}
             self._async_abort_entries_match({CONF_HOST: data[CONF_HOST]})
             if not (errors := await self._check(**data)):
-                return self.async_create_entry(title=self._name, data=data)
+                return await self._create(data)
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
             errors=errors,
         )
 
+    async def _create(self, data: dict[str, Any]) -> ConfigFlowResult:
+        """Add the Atom, recognized by its board when the firmware tells it."""
+        if self._board_id:
+            await self.async_set_unique_id(self._board_id)
+            self._abort_if_unique_id_configured(updates={CONF_HOST: data[CONF_HOST]})
+        if self._hap_id:
+            data[CONF_HAP_ID] = self._hap_id
+        return self.async_create_entry(title=self._name, data=data)
+
     async def async_step_homekit(
         self, discovery_info: ZeroconfServiceInfo
     ) -> ConfigFlowResult:
-        """Handle an Atom found through the HomeKit announcement of its firmware."""
-        self._host = discovery_info.host
-        self._name = discovery_info.name.split("._hap.")[0]
-        hap_id = discovery_info.properties.get("id")
-        if not hap_id:
-            return self.async_abort(reason="cannot_connect")
+        """Handle an Atom found through the announcement of the HomeKit firmware."""
+        self._hap_id = (discovery_info.properties.get("id") or "").lower()
+        return await self._discovered(discovery_info, self._hap_id)
 
-        await self.async_set_unique_id(hap_id.lower())
-        for entry in self._async_current_entries():
-            # Added by hand: from now on it is recognized if its address changes
-            if entry.unique_id is None and entry.data[CONF_HOST] == self._host:
-                self.hass.config_entries.async_update_entry(
-                    entry, unique_id=self.unique_id
-                )
-        self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
+    async def async_step_zeroconf(
+        self, discovery_info: ZeroconfServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle an Atom found through the announcement of the Matter firmware."""
+        return await self._discovered(
+            discovery_info, board_id(discovery_info.properties)
+        )
+
+    def _known(self, found_id: str) -> ConfigEntry | None:
+        """Return the entry of the Atom found, if it was already added."""
+        entries = self._async_current_entries()
+        for entry in entries:
+            if found_id in (entry.unique_id, entry.data.get(CONF_HAP_ID)):
+                return entry
+        for entry in entries:
+            # Added by hand, or found when it had the other firmware
+            if entry.data[CONF_HOST] == self._host and entry.unique_id in (
+                None,
+                entry.data.get(CONF_HAP_ID),
+            ):
+                return entry
+        return None
+
+    async def _discovered(
+        self, discovery_info: ZeroconfServiceInfo, found_id: str | None
+    ) -> ConfigFlowResult:
+        """Follow the address of a known Atom, or propose a new one."""
+        if not found_id:
+            return self.async_abort(reason="cannot_connect")
+        self._host = discovery_info.host
+        self._name = discovery_info.name.split("._")[0]
+        await self.async_set_unique_id(found_id)
+
+        if entry := self._known(found_id):
+            data = entry.data | {CONF_HOST: self._host}
+            unique_id = entry.unique_id
+            if self._hap_id:
+                data[CONF_HAP_ID] = self._hap_id
+                unique_id = unique_id or found_id
+            else:
+                unique_id = found_id
+            moved = self._host != entry.data[CONF_HOST]
+            self.hass.config_entries.async_update_entry(
+                entry, data=data, unique_id=unique_id
+            )
+            if moved:
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_abort(reason="already_configured")
 
         self.context["title_placeholders"] = {"name": self._name}
         return await self.async_step_confirm()
@@ -108,7 +157,7 @@ class FujiAtomConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             data = {CONF_HOST: self._host, CONF_PASSWORD: user_input[CONF_PASSWORD]}
             if not (errors := await self._check(**data)):
-                return self.async_create_entry(title=self._name, data=data)
+                return await self._create(data)
         return self.async_show_form(
             step_id="confirm",
             data_schema=PASSWORD_SCHEMA,
@@ -150,7 +199,11 @@ class FujiAtomConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             data = user_input | {CONF_HOST: _clean_host(user_input[CONF_HOST])}
             if not (errors := await self._check(**data)):
-                return self.async_update_reload_and_abort(entry, data_updates=data)
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=self._board_id or entry.unique_id,
+                    data_updates=data,
+                )
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(

@@ -5,6 +5,8 @@ from datetime import timedelta
 DOMAIN = "fuji_atom"
 WEB_PORT = 8080
 
+CONF_HAP_ID = "hap_id"  # identifier in the HomeKit announcement
+
 SCAN_INTERVAL = timedelta(seconds=10)
 
 # The unit applies a command a few seconds later and until then the Atom still

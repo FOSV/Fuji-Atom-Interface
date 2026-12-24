@@ -16,8 +16,14 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import FujiAtomAuthError, FujiAtomClient, FujiAtomError, FujiAtomRejected
-from .const import DOMAIN, HOLD_SECONDS, SCAN_INTERVAL
+from .api import (
+    FujiAtomAuthError,
+    FujiAtomClient,
+    FujiAtomError,
+    FujiAtomRejected,
+    board_id,
+)
+from .const import CONF_HAP_ID, DOMAIN, HOLD_SECONDS, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +48,7 @@ class FujiAtomCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.client = client
         self.features: frozenset[str] | None = None
+        self.firmware: str | None = None
         self._held: dict[str, tuple[Any, float]] = {}
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -52,13 +59,27 @@ class FujiAtomCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except FujiAtomError as err:
             raise UpdateFailed(str(err)) from err
 
+        self._check_identity(state)
+        firmware = state.get("fw")
         features = frozenset(k for k, f in state.get("feat", {}).items() if f["on"])
         if self.features is None:
-            self.features = features
-        elif features != self.features:
-            # Swing or louver step switched on or off in the Atom's web page
+            self.features, self.firmware = features, firmware
+        elif (features, firmware) != (self.features, self.firmware):
+            # Swing or louver step switched on or off in the Atom's web page,
+            # or firmware updated
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
         return self._with_held(state)
+
+    def _check_identity(self, state: dict[str, Any]) -> None:
+        """Recognize the Atom by its board, never control another one by mistake."""
+        entry = self.config_entry
+        if (board := board_id(state)) is None or board == entry.unique_id:
+            return
+        if entry.unique_id not in (None, entry.data.get(CONF_HAP_ID)):
+            raise UpdateFailed(f"Another Atom ({board}) answers at this address")
+        entries = self.hass.config_entries
+        if entries.async_entry_for_domain_unique_id(DOMAIN, board) is None:
+            entries.async_update_entry(entry, unique_id=board)
 
     def _with_held(self, state: dict[str, Any]) -> dict[str, Any]:
         """Show the values just sent until the unit has applied them."""

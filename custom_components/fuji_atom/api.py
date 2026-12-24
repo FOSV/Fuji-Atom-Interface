@@ -26,6 +26,12 @@ class FujiAtomRejected(FujiAtomError):
     """The Atom refused the values of a command."""
 
 
+def board_id(state: dict[str, Any]) -> str | None:
+    """Return the MAC address of the board, None with firmware older than 3.0."""
+    value = str(state.get("id", ""))
+    return value if value.strip("0") else None
+
+
 class FujiAtomClient:
     """One Atom. Its web server handles one request at a time."""
 

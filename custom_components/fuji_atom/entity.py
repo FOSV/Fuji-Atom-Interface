@@ -24,6 +24,7 @@ class FujiAtomEntity(CoordinatorEntity[FujiAtomCoordinator]):
             name=entry.title,
             manufacturer="Fuji Electric",
             model="Fuji-Atom Interface",
+            sw_version=coordinator.firmware,
             configuration_url=str(coordinator.client.url),
         )
 

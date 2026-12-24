@@ -22,6 +22,17 @@ DISCOVERY = ZeroconfServiceInfo(
     properties={"md": "Fuji-Atom HK", "id": "11:22:33:44:55:66", "sf": "0"},
 )
 
+BOARD_ID = "a1b2c3d4e5f6"
+MATTER_DISCOVERY = ZeroconfServiceInfo(
+    ip_address=ip_address(HOST),
+    ip_addresses=[ip_address(HOST)],
+    port=8080,
+    hostname="FujiAtom-E5F6.local.",
+    type="_fujiatom._tcp.local.",
+    name="Fuji-Atom E5F6._fujiatom._tcp.local.",
+    properties={"id": BOARD_ID, "fw": "3.0.0"},
+)
+
 
 @pytest.fixture(autouse=True)
 def _custom_integrations(enable_custom_integrations):
