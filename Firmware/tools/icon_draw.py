@@ -14,53 +14,50 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HEADER = os.path.join(HERE, "..", "include", "web_icons.h")
 
 
-def rounded_rect(c, x, y, w, h, r):
-    c.new_sub_path()
-    c.arc(x + w - r, y + r, r, -math.pi / 2, 0)
-    c.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
-    c.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
-    c.arc(x + r, y + r, r, math.pi, 1.5 * math.pi)
-    c.close_path()
+SAGE = (0x4F / 255, 0x75 / 255, 0x68 / 255)     # --ac of the web pages
+TRACK = (0xD0 / 255, 0xDC / 255, 0xDA / 255)
 
 
 def draw(size):
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
     c = cairo.Context(s)
     c.scale(size / 512, size / 512)
+    small = size < 64                            # thicker lines for the favicon
 
     # background (full bleed: iOS applies its own rounded mask)
     g = cairo.LinearGradient(0, 0, 0, 512)
-    g.add_color_stop_rgb(0, 0.04, 0.52, 1.0)
-    g.add_color_stop_rgb(1, 0.20, 0.78, 0.98)
+    g.add_color_stop_rgb(0, 0xFB / 255, 0xFC / 255, 0xFD / 255)
+    g.add_color_stop_rgb(1, 0xDF / 255, 0xEA / 255, 0xE8 / 255)
     c.rectangle(0, 0, 512, 512)
     c.set_source(g)
     c.fill()
 
-    # indoor unit with shadow, louver and status LED
-    c.save()
-    c.translate(0, 6)
-    rounded_rect(c, 96, 118, 320, 124, 34)
-    c.set_source_rgba(0, 0, 0.2, 0.18)
-    c.fill()
-    c.restore()
-    rounded_rect(c, 96, 112, 320, 124, 34)
-    c.set_source_rgb(1, 1, 1)
-    c.fill()
-    rounded_rect(c, 136, 198, 240, 14, 7)
-    c.set_source_rgb(0.80, 0.88, 0.97)
-    c.fill()
-    c.arc(372, 150, 9, 0, 2 * math.pi)
-    c.set_source_rgb(0.20, 0.78, 0.35)
-    c.fill()
-
-    # airflow
+    # dial, as on the control page: 270 degrees, open at the bottom
+    cx, cy, r = 256, 268, 172
+    a0 = 0.75 * math.pi
     c.set_line_cap(cairo.LINE_CAP_ROUND)
-    c.set_line_width(22)
-    for i, x in enumerate([176, 256, 336]):
-        c.move_to(x, 272)
-        c.curve_to(x - 26, 312, x + 26, 344, x, 384)
-        c.set_source_rgba(1, 1, 1, 0.95 if i == 1 else 0.8)
+    c.set_line_width(48 if small else 30)
+    for color, turn in ((TRACK, 1.5 * math.pi), (SAGE, 0.95 * math.pi)):
+        c.new_sub_path()
+        c.arc(cx, cy, r, a0, a0 + turn)
+        c.set_source_rgb(*color)
         c.stroke()
+
+    # fan with four blades
+    c.set_source_rgb(*SAGE)
+    for k in range(4):
+        c.save()
+        c.translate(cx, cy)
+        c.rotate(k * math.pi / 2)
+        c.move_to(0, -14)
+        c.curve_to(-44, -44, -40, -106, 14, -106)
+        c.curve_to(62, -106, 58, -52, 14, 0)
+        c.close_path()
+        c.fill()
+        c.restore()
+    c.arc(cx, cy, 17, 0, 2 * math.pi)
+    c.set_source_rgb(0xF4 / 255, 0xF8 / 255, 0xF8 / 255)
+    c.fill()
 
     path = os.path.join(HERE, f"icon{size}.png")
     s.write_to_png(path)

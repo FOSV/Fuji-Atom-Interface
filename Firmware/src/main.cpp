@@ -19,11 +19,13 @@
 #include <WiFi.h>
 #include <lwip/sockets.h>
 #include <esp_system.h>
+#include <esp_timer.h>
 #include "config.h"
 #include "web_pages.h"
 #include "web_icons.h"
+#include "schedule.h"
 
-#define FW_VERSION "2.2.0"
+#define FW_VERSION "2.3.0"
 
 // ------------------------------------------------------------------
 // Language (it/en) of HomeKit names and web pages, stored in NVS
@@ -593,6 +595,290 @@ static int valOf(const KeyMap (&m)[N], const String &k) {
 }
 
 // ------------------------------------------------------------------
+// Timers and weekly schedule
+//
+// They run on the Atom and send the same commands as the web page.
+// - On/off timers: one shot, up to 24 hours. They count on the uptime, so
+//   they do not need the clock; once the clock is known the end time is
+//   also saved, so a timer survives a restart.
+// - Weekly schedule: needs the clock (NTP). Until the time is known nothing
+//   runs. Events missed by more than SCHED_GRACE (power cut, bus not
+//   connected) are skipped, never run late.
+// - Nobody is watching when an automatic command is sent: the state read from
+//   the bus is checked and the command repeated twice if it had no effect.
+// ------------------------------------------------------------------
+
+struct OneShot {
+  const char *key;          // NVS key (end time, epoch)
+  bool    turnOn;
+  int64_t at;               // uptime in seconds, 0 = not set
+  bool    saved;            // end time stored in NVS
+  int64_t restore;          // end time read at boot, waiting for the clock
+};
+static OneShot tmOff = {"tm_off", false, 0, false, 0};
+static OneShot tmOn  = {"tm_on",  true,  0, false, 0};
+
+static Schedule sched;
+static bool     schedOn   = false;    // weekly schedule enabled
+static time_t   schedLast = 0;        // events up to this instant are done
+static char     tzStr[50] = TIMEZONE; // POSIX time zone, also used by HomeSpan's web log
+
+static int64_t upSec()     { return esp_timer_get_time() / 1000000; }
+static bool    clockValid() { return time(nullptr) > 1767225600; }   // after 2026-01-01
+
+static bool tzAllowed(const String &z) {
+  if (z.length() < 3 || z.length() >= sizeof(tzStr)) return false;
+  if (!isalpha((unsigned char)z[0]) && z[0] != '<') return false;
+  for (char c : z) if (!isalnum((unsigned char)c) && !strchr("<>+-,./:", c)) return false;
+  return true;
+}
+
+static void loadSchedule() {
+  Preferences pr;
+  pr.begin("fujiatom", true);
+  String z = pr.getString("tz", TIMEZONE);
+  if (tzAllowed(z)) strlcpy(tzStr, z.c_str(), sizeof(tzStr));
+  schedParse(pr.getString("sch", "").c_str(), sched, TEMP_MIN, TEMP_MAX);
+  schedOn       = pr.getBool("sch_on", false);
+  schedLast     = pr.getLong64("sch_last", 0);
+  pr.getBytes("sch_skip", sched.skip, sizeof(sched.skip));
+  tmOff.restore = pr.getLong64(tmOff.key, 0);
+  tmOn.restore  = pr.getLong64(tmOn.key, 0);
+  pr.end();
+}
+
+static String schedText() {
+  String s;
+  for (int i = 0; i < sched.n; i++) {
+    const SchedItem &e = sched.item[i];
+    char b[40];
+    snprintf(b, sizeof(b), "%s%d,%d,%d,%d,%d,%d,%d", i ? ";" : "", e.en, e.days, e.min, e.act, e.mode, e.temp, e.fan);
+    s += b;
+  }
+  return s;
+}
+
+static void saveSchedule() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  pr.putString("sch", schedText());
+  pr.putBool("sch_on", schedOn);
+  pr.putLong64("sch_last", schedLast);
+  pr.putBytes("sch_skip", sched.skip, sizeof(sched.skip));
+  pr.end();
+}
+
+static void saveOneShot(OneShot &t, int64_t epoch) {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  if (epoch) pr.putLong64(t.key, epoch); else pr.remove(t.key);
+  pr.end();
+}
+
+// minutes = 0 cancels the timer
+static void setOneShot(OneShot &t, int minutes) {
+  t.at      = minutes ? upSec() + minutes * 60 : 0;
+  t.restore = 0;
+  t.saved   = minutes && clockValid();
+  saveOneShot(t, t.saved ? time(nullptr) + minutes * 60 : 0);
+}
+
+static int oneShotLeft(const OneShot &t) {
+  return t.at ? (int)max((int64_t)1, t.at - upSec()) : 0;
+}
+
+// ---- Automatic commands, checked and repeated ----
+
+static AcState  autoWant;
+static uint8_t  autoMask  = 0;        // fields still to be confirmed
+static uint32_t autoStart = 0, autoStamp = 0;
+static int      autoTries = 0;
+
+static void autoSend() {
+  queueCmd(autoMask, [](AcState &s) {
+    if (autoMask & kOnOffUpdateMask)   s.on   = autoWant.on;
+    if (autoMask & kModeUpdateMask)    s.mode = autoWant.mode;
+    if (autoMask & kTempUpdateMask)    s.temp = autoWant.temp;
+    if (autoMask & kFanModeUpdateMask) s.fan  = autoWant.fan;
+  });
+  autoStamp = lastHkWrite;
+}
+
+template <typename F>
+static void autoCmd(uint8_t mask, F apply) {
+  if (lastHkWrite != autoStamp) autoMask = 0;    // someone else gave a command: forget the previous one
+  apply(autoWant);
+  autoMask |= mask;
+  autoStart = millis();
+  autoTries = 0;
+  autoSend();
+}
+
+static void autoVerify() {
+  if (!autoMask) return;
+  if (lastHkWrite != autoStamp) { autoMask = 0; return; }   // HomeKit or the web page took over
+  uint32_t el = millis() - autoStart;
+  if (el < HK_HOLDOFF_MS + 1000) return;
+  AcState st;
+  if (readShared(st) && st.bound) {
+    bool ok = !(autoMask & kOnOffUpdateMask) || st.on == autoWant.on;
+    if (autoWant.on || !(autoMask & kOnOffUpdateMask)) {
+      if ((autoMask & kModeUpdateMask) && st.mode != autoWant.mode) ok = false;
+      if ((autoMask & kTempUpdateMask) && st.temp != autoWant.temp) ok = false;
+    }                                             // fan: not checked, some modes force it
+    if (ok) { autoMask = 0; return; }
+  }
+  if (autoTries < 2 && el > (uint32_t)(autoTries + 1) * 12000) {
+    autoTries++;
+    autoSend();
+  } else if (el > 36000) {
+    autoMask = 0;
+    WEBLOG("%s", TR("Comando automatico NON confermato dall'unit\u00e0", "Automatic command NOT confirmed by the unit"));
+  }
+}
+
+static bool tempMode(uint8_t m) {
+  return m == static_cast<uint8_t>(FujiMode::AUTO) || m == static_cast<uint8_t>(FujiMode::COOL) || m == static_cast<uint8_t>(FujiMode::HEAT);
+}
+
+static void runSchedItem(const SchedItem &e) {
+  const char *P = TR("Programma", "Schedule");
+  if (e.act == SA_OFF) {
+    autoCmd(kOnOffUpdateMask, [](AcState &s) { s.on = false; });
+    WEBLOG("%s %02d:%02d: OFF", P, e.min / 60, e.min % 60);
+  } else if (e.act == SA_ON) {
+    uint8_t m = MODE_KEYS[e.mode].val;
+    uint8_t mask = kOnOffUpdateMask | kModeUpdateMask;
+    if (tempMode(m)) mask |= kTempUpdateMask;
+    if (e.fan) mask |= kFanModeUpdateMask;
+    autoCmd(mask, [&](AcState &s) {
+      s.on = true;
+      s.mode = m;
+      s.temp = e.temp;
+      if (e.fan) s.fan = FAN_KEYS[e.fan - 1].val;
+    });
+    if (tempMode(m)) {
+      WEBLOG("%s %02d:%02d: ON, %s, %d \u00b0C", P, e.min / 60, e.min % 60, modeName(m), e.temp);
+    } else {
+      WEBLOG("%s %02d:%02d: ON, %s", P, e.min / 60, e.min % 60, modeName(m));
+    }
+  } else {
+    // temperature only: never turns the unit on. If a "turn on" of the same
+    // schedule is still to be confirmed, look at that instead of the old state.
+    AcState st;
+    readShared(st);
+    bool waiting = autoMask && lastHkWrite == autoStamp;
+    bool    on   = (waiting && (autoMask & kOnOffUpdateMask)) ? autoWant.on : st.on;
+    uint8_t mode = (waiting && (autoMask & kModeUpdateMask)) ? autoWant.mode : st.mode;
+    if (!on || !tempMode(mode)) {
+      WEBLOG("%s %02d:%02d: %s", P, e.min / 60, e.min % 60,
+             on ? TR("temperatura non cambiata (modalit\u00e0 senza setpoint)", "temperature not changed (mode without setpoint)")
+                : TR("temperatura non cambiata (unit\u00e0 spenta)", "temperature not changed (unit off)"));
+      return;
+    }
+    autoCmd(kTempUpdateMask, [&](AcState &s) { s.temp = e.temp; });
+    WEBLOG("%s %02d:%02d: %d \u00b0C", P, e.min / 60, e.min % 60, e.temp);
+  }
+}
+
+static void oneShotTick(OneShot &t, bool bound) {
+  const char *name = t.turnOn ? TR("Timer accensione", "On timer") : TR("Timer spegnimento", "Off timer");
+  if (clockValid()) {
+    time_t now = time(nullptr);
+    if (t.restore) {                              // restart while the timer was running
+      int64_t left = t.restore - now;
+      t.restore = 0;
+      if (left < -SCHED_GRACE || left > 86400) {
+        saveOneShot(t, 0);
+        WEBLOG("%s: %s", name, TR("scaduto mentre l'Atom era spento, annullato", "expired while the Atom was off, cancelled"));
+      } else {
+        t.at = upSec() + left;
+        if (!t.at) t.at = 1;
+        t.saved = true;
+      }
+    } else if (t.at && !t.saved) {                // set before the time was known
+      saveOneShot(t, now + (t.at - upSec()));
+      t.saved = true;
+    }
+  }
+  if (!t.at || upSec() < t.at) return;
+  if (!bound) {
+    if (upSec() - t.at < SCHED_GRACE) return;     // wait for the bus
+    WEBLOG("%s: %s", name, TR("annullato, bus non collegato", "cancelled, bus not connected"));
+  } else {
+    bool on = t.turnOn;
+    autoCmd(kOnOffUpdateMask, [&](AcState &s) { s.on = on; });
+    WEBLOG("%s: %s", name, on ? "ON" : "OFF");
+  }
+  t.at = 0;
+  saveOneShot(t, 0);
+}
+
+static void scheduleTick() {
+  static uint32_t last = 0;
+  static bool     hadClock = false;
+  if (millis() - last < 1000) return;
+  last = millis();
+
+  AcState st;
+  if (!readShared(st)) return;
+  autoVerify();
+
+  if (clockValid() && !hadClock) {
+    hadClock = true;
+    homeSpan.assumeTimeAcquired();     // the first attempt of HomeSpan may have timed out
+    time_t from = time(nullptr) - SCHED_GRACE;
+    if (schedLast < from) schedLast = from;       // events missed during a short restart still run
+  }
+
+  // the weekly schedule goes first, so that a timer ending now has the last word
+  if (hadClock) {
+    time_t now = time(nullptr);
+    if (schedLast > now + 3600) schedLast = now;  // the clock was moved back
+    if (!schedOn) {
+      schedLast = now;
+    } else if (!st.bound) {
+      if (now - schedLast > SCHED_GRACE) schedLast = now - SCHED_GRACE;
+    } else if (now > schedLast) {
+      SchedDue due[SCHED_MAX];
+      if (now - schedLast > SCHED_GRACE) schedLast = now - SCHED_GRACE;
+      int n = schedDue(sched, schedLast, now, due, SCHED_MAX);
+      schedLast = now;
+      for (int i = 0; i < n; i++) runSchedItem(sched.item[due[i].idx]);
+      if (n) {
+        Preferences pr;
+        pr.begin("fujiatom", false);
+        pr.putLong64("sch_last", schedLast);
+        pr.end();
+      }
+    }
+  }
+  oneShotTick(tmOn, st.bound);
+  oneShotTick(tmOff, st.bound);
+}
+
+// "clock", "timer" and "week" objects of /api/state and /api/schedule
+static String schedJson() {
+  char b[200];
+  time_t now = time(nullptr);
+  bool ok = clockValid();
+  struct tm t;
+  localtime_r(&now, &t);
+  snprintf(b, sizeof(b), "\"clock\":{\"ok\":%s,\"wd\":%d,\"min\":%d},\"timer\":{\"on\":%d,\"off\":%d},\"week\":{\"on\":%s,\"n\":%d,\"next\":",
+           ok ? "true" : "false", schedWday(t), t.tm_hour * 60 + t.tm_min, oneShotLeft(tmOn), oneShotLeft(tmOff),
+           schedOn ? "true" : "false", sched.n);
+  String j = b;
+  SchedDue nx = {0, -1};
+  if (ok && schedOn) nx = schedNext(sched, now);
+  if (nx.idx < 0) return j + "null}";
+  const SchedItem &e = sched.item[nx.idx];
+  localtime_r(&nx.t, &t);
+  snprintf(b, sizeof(b), "{\"in\":%ld,\"wd\":%d,\"min\":%d,\"act\":%d,\"mode\":%d,\"temp\":%d}}",
+           (long)(nx.t - now), schedWday(t), e.min, e.act, e.mode, e.temp);
+  return j + b;
+}
+
+// ------------------------------------------------------------------
 // Health: connection housekeeping and self-recovery
 //
 // The ESP32 has 16 sockets. HomeSpan keeps HomeKit connections open and has
@@ -791,6 +1077,13 @@ static void webStatus(String &r) {
   row("HomeKit:", isPaired() ? String(TR("abbinato", "paired")) + " (" + pairedControllers() + " " + TR("dispositivi", "controllers") + ", " + hapConnections + " " + TR("connessioni", "connections") + ")"
                              : String(TR("NON abbinato", "NOT paired")));
   row(TR("Socket aperti:", "Open sockets:"), String(socketsOpen) + " / " + String(CONFIG_LWIP_MAX_SOCKETS) + " (max " + String(socketsMax) + ")");
+  time_t now = time(nullptr);
+  char tb[24] = "--";
+  if (clockValid()) { struct tm t; localtime_r(&now, &t); strftime(tb, sizeof(tb), "%Y-%m-%d %H:%M", &t); }
+  row(TR("Ora locale:", "Local time:"), tb);
+  row(TR("Timer:", "Timers:"), String("ON ") + (tmOn.at ? String(oneShotLeft(tmOn) / 60) + " min" : String("--")) +
+      ", OFF " + (tmOff.at ? String(oneShotLeft(tmOff) / 60) + " min" : String("--")));
+  row(TR("Programma settimanale:", "Weekly schedule:"), String(schedOn ? "ON" : "OFF") + " (" + sched.n + ")");
   r += "<tr><td colspan=2><b>"; r += TR("Condizionatore", "Air conditioner"); r += "</b></td></tr>\n";
   row(TR("Bus Fuji:", "Fuji bus:"),
       st.bound ? String(TR("collegato", "connected")) + " (" + (FUJI_SECONDARY ? "slave" : "master") + ")"
@@ -982,9 +1275,9 @@ static void sendIcon(const uint8_t *d, size_t n) {
 static void handleManifest() {
   String m = String("{\"name\":\"") + accName() + "\",\"short_name\":\"" + appName() + "\","
              "\"start_url\":\"/\",\"display\":\"standalone\","
-             "\"background_color\":\"#f2f2f7\",\"theme_color\":\"#0a84ff\","
-             "\"icons\":[{\"src\":\"/apple-touch-icon.png\",\"sizes\":\"180x180\",\"type\":\"image/png\"},"
-             "{\"src\":\"/icon-512.png\",\"sizes\":\"512x512\",\"type\":\"image/png\"}]}";
+             "\"background_color\":\"#e6edf1\",\"theme_color\":\"#e6edf1\","
+             "\"icons\":[{\"src\":\"/apple-touch-icon.png?v=2\",\"sizes\":\"180x180\",\"type\":\"image/png\"},"
+             "{\"src\":\"/icon-512.png?v=2\",\"sizes\":\"512x512\",\"type\":\"image/png\"}]}";
   web.send(200, "application/manifest+json", m);
 }
 
@@ -1020,6 +1313,7 @@ static void handleState() {
     st.bound ? "true" : "false", st.on ? "true" : "false", keyOf(MODE_KEYS, st.mode), st.temp,
     st.roomTemp, keyOf(FAN_KEYS, st.fan), st.economy ? "true" : "false", st.swing ? "true" : "false", st.error);
   String out = j;
+  out += schedJson() + ",\"tz\":\"" + tzStr + "\",";
   out += "\"autodet\":"; out += autoDetect ? "true" : "false";
   out += ",\"diag\":";   out += diagLog ? "true" : "false";
   out += ",\"feat\":{";
@@ -1069,6 +1363,47 @@ static void handleSet() {
   }
   if (web.hasArg("step") && featOn(F_LOUVER)) {
     queueCmd(kSwingStepUpdateMask, [](AcState &) {});
+  }
+  web.send(200, "application/json", "{\"ok\":true}");
+}
+
+// GET /api/schedule
+static void handleScheduleGet() {
+  if (!authApi()) return;
+  String j = "{\"items\":\"" + schedText() + "\",\"max\":" + SCHED_MAX + ",\"skip\":" +
+             (clockValid() ? schedSkipMask(sched, time(nullptr)) : 0) + "," + schedJson() + "}";
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "application/json", j);
+}
+
+// POST /api/schedule  on=0|1  items=<text, see schedule.h>  skip=<bit mask of weekdays>
+static void handleSchedulePost() {
+  if (!authApi()) return;
+  if (web.hasArg("items") && !schedParse(web.arg("items").c_str(), sched, TEMP_MIN, TEMP_MAX)) {
+    web.send(400, "text/plain", "E_ITEMS");
+    return;
+  }
+  if (web.hasArg("skip")) {
+    if (!clockValid()) { web.send(409, "text/plain", "E_CLOCK"); return; }
+    schedSetSkip(sched, web.arg("skip").toInt() & 127, time(nullptr));
+  }
+  if (web.hasArg("on")) schedOn = web.arg("on") == "1";
+  if (clockValid()) schedLast = time(nullptr);     // an edit never runs events in the past
+  saveSchedule();
+  WEBLOG("%s: %s (%d)", TR("Programma settimanale", "Weekly schedule"), schedOn ? "ON" : "OFF", sched.n);
+  handleScheduleGet();
+}
+
+// POST /api/timer  on=<minutes>  off=<minutes>   (0 = cancel, max 1440)
+static void handleTimer() {
+  if (!authApi()) return;
+  OneShot *ts[] = {&tmOn, &tmOff};
+  for (OneShot *t : ts) {
+    const char *arg = t->turnOn ? "on" : "off";
+    if (!web.hasArg(arg)) continue;
+    int m = constrain((int)web.arg(arg).toInt(), 0, 1440);
+    setOneShot(*t, m);
+    WEBLOG("%s: %d min", t->turnOn ? TR("Timer accensione", "On timer") : TR("Timer spegnimento", "Off timer"), m);
   }
   web.send(200, "application/json", "{\"ok\":true}");
 }
@@ -1142,9 +1477,21 @@ static void handleQr() {
   web.send(200, "image/svg+xml", makeQrSvg(pl));
 }
 
-// POST /api/settings  autodet=0|1  diag=0|1  reset=1
+// POST /api/settings  autodet=0|1  diag=0|1  reset=1  tz=<POSIX time zone>
 static void handleSettings() {
   if (!authApi()) return;
+  if (web.hasArg("tz")) {
+    String z = web.arg("tz");
+    if (!tzAllowed(z)) { web.send(400, "text/plain", "E_TZ"); return; }
+    strlcpy(tzStr, z.c_str(), sizeof(tzStr));
+    setenv("TZ", tzStr, 1);
+    tzset();
+    Preferences pr;
+    pr.begin("fujiatom", false);
+    pr.putString("tz", z);
+    pr.end();
+    WEBLOG("%s: %s", TR("Fuso orario", "Time zone"), tzStr);
+  }
   if (web.hasArg("autodet")) autoDetect = web.arg("autodet") == "1";
   if (web.hasArg("diag"))    diagLog    = web.arg("diag") == "1";
   if (web.hasArg("reset")) {
@@ -1226,6 +1573,10 @@ static void onConnect(int count) {
   web.on("/",          HTTP_GET,  handleControlPage);
   web.on("/api/state", HTTP_GET,  handleState);
   web.on("/api/set",   HTTP_POST, handleSet);
+  web.on("/schedule",     HTTP_GET,  []() { if (auth()) sendPage(SCHEDULE_PAGE); });
+  web.on("/api/schedule", HTTP_GET,  handleScheduleGet);
+  web.on("/api/schedule", HTTP_POST, handleSchedulePost);
+  web.on("/api/timer",    HTTP_POST, handleTimer);
   web.on("/lang",      HTTP_GET,  handleLang);
   web.on("/update",    HTTP_GET,  handleUpdatePage);
   web.on("/update",    HTTP_POST, handleUpdateDone, handleUpdateUpload);
@@ -1251,6 +1602,9 @@ void setup() {
   loadFeatures();
   loadRestartInfo();
   loadPairCode();
+  loadSchedule();
+  setenv("TZ", tzStr, 1);
+  tzset();
 
   snprintf(serialNo, sizeof(serialNo), "%08X", (uint32_t)ESP.getEfuseMac());
   snprintf(apName, sizeof(apName), "FujiAtom-%s", serialNo + 4);
@@ -1272,7 +1626,7 @@ void setup() {
           .setSketchVersion(FW_VERSION)
           .setLogLevel(1);
   homeSpan.enableWatchdog(30);   // restart if the main loop hangs for 30 s
-  homeSpan.enableWebLog(50, "pool.ntp.org", TIMEZONE, "status")
+  homeSpan.enableWebLog(50, "pool.ntp.org", tzStr, "status")
           .setWebLogCallback(webStatus);
   homeSpan.setConnectionCallback(onConnect);
   new SpanUserCommand('P', "<password> - set the web pages password", cmdSetPass);
@@ -1334,6 +1688,7 @@ void loop() {
   homeSpan.poll();
   logChanges();
   processDetection();
+  scheduleTick();
   healthCheck();
   if (webStarted) web.handleClient();
 }

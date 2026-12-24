@@ -5,7 +5,7 @@ No Home Assistant or bridge is needed: the Atom pairs directly with the Apple Ho
 offers a web page that works from any browser.
 
 <p align="center">
-  <img src="docs/images/preview.png" alt="Web interface: controls (light and dark), login, firmware update" width="900">
+  <img src="docs/images/preview.png" alt="Web interface: controls (light and dark), timers, weekly schedule" width="900">
 </p>
 
 **Features**
@@ -13,6 +13,7 @@ offers a web page that works from any browser.
 - Native HomeKit accessory built on [HomeSpan](https://github.com/HomeSpan/HomeSpan) 2.x
 - All indoor unit modes: Auto, Cool, Heat, Dry, Fan only; 4 fan speeds plus Auto; Economy
 - Web control page for any browser, installable as a web app on iPhone and Android
+- On/off timers and weekly schedule with temperature changes and days off, run by the Atom itself
 - Firmware update from the browser (no PlatformIO or Arduino IDE needed)
 - Status page with an event log
 - Italian and English for HomeKit names and web pages
@@ -22,6 +23,8 @@ offers a web page that works from any browser.
   suggested by passive auto-detection (experimental)
 
 > **Tested** on Atom Lite with the Fuji-Atom Interface V2_Rev1.5.
+> The timers, the weekly schedule and the new control page (v2.3.0) are checked by simulation only
+> and have **not** been tested on a real unit yet.
 > The AtomS3 Lite build compiles but has **not** been tested on the interface.
 
 ---
@@ -254,7 +257,8 @@ The Atom serves two sets of pages:
 | Address | Content | Access |
 |---|---|---|
 | `http://<atom-ip>:8080/` | **Controls** | password |
-| `http://<atom-ip>:8080/settings` | **Settings**: optional features, auto-detection, diagnostics, language | password |
+| `http://<atom-ip>:8080/schedule` | **Weekly schedule** | password |
+| `http://<atom-ip>:8080/settings` | **Settings**: optional features, time zone, auto-detection, diagnostics, language | password |
 | `http://<atom-ip>:8080/update` | **Firmware update** | password |
 | `http://<atom-ip>/status` | HomeSpan **status page** and event log | open (read only) |
 
@@ -273,18 +277,56 @@ Wrong passwords are slowed down by one second per attempt.
 
 ### Control page
 
-- Power button
-- Target temperature with − / + and the room temperature
-- **All five modes** in one row (Auto, Cool, Heat, Dry, Fan): the web page has none of the Home app limits
-- Fan speed: Auto, Quiet, Low, Medium, High
-- Economy switch
-- Louvers card (swing, move louvers), only when the optional features are enabled
+- Mode in use, room temperature, **timer** and **power** buttons
+- Dial with the target temperature and − / +. It is disabled when the unit is off and in Dry and Fan only
+- **Mode** tile: all five modes (Auto, Cool, Heat, Dry, Fan only), with none of the Home app limits.
+  The colour of the page follows the mode
+- **Fan** tile: Auto, Quiet, Low, Medium, High
+- **Economy** tile: tap to turn it on or off
+- **Schedule** tile: shows the next event and opens the weekly schedule
+- Louver tiles (swing, move one step), only when the optional features are enabled
 - Banner offering to enable a feature found by auto-detection
 - Warnings when the bus is not connected or the unit reports an error
 - Refreshes every 2 seconds, so changes from HomeKit or the wired remote are shown too
 - Follows the light/dark theme of the device
 - The link at the bottom right switches between **English and Italian**; the choice is saved on the Atom
 - **Settings** at the bottom left
+
+### Timers and weekly schedule
+
+<p align="center">
+  <img src="docs/images/web-timer.png" width="260" alt="On and off timers">
+  <img src="docs/images/web-schedule.png" width="260" alt="Weekly schedule">
+  <img src="docs/images/web-schedule-edit.png" width="260" alt="Editing a time of the weekly schedule">
+</p>
+
+**Timers** (clock button on the control page): *Turn off in* and *Turn on in*, in 30 minute steps up to
+24 hours. They run once and can be used together. When the unit is turned on by a timer it uses its
+last mode and temperature.
+
+**Weekly schedule**: up to 28 times, each with its own days, that
+
+- **turn on** the unit with a mode, a temperature and, if you want, a fan speed;
+- **turn off** the unit;
+- **change the temperature** only (set back). This never turns the unit on: it is ignored if the unit is
+  off, in Dry or in Fan only.
+
+**Days off** skip the schedule once on the chosen days, starting from today; then it resumes by itself.
+The switch at the top stops the whole schedule and keeps the times.
+
+Good to know:
+
+- Timers and schedule run **on the Atom** and send the same commands as the web page. They are not
+  written to the wired remote and are not shown in the Home app. If you use the timers of the wired
+  remote, turn them off there: otherwise both apply.
+- The schedule needs the time, taken from the internet (NTP). After a power cut it stays paused until the
+  time is known; once known, it keeps running even if the internet goes down. Timers also work without it.
+- Check the **time zone** in Settings (default: Central Europe). Daylight saving time is automatic.
+- An event missed by up to 10 minutes (restart, firmware update, bus not connected) runs as soon as
+  possible. After that it is **skipped**, never run late. A timer that is running survives a restart if the time was known.
+- Every automatic command is checked on the bus and repeated up to twice if the unit did not follow it.
+  If someone uses HomeKit or the web page in the meantime, their command wins.
+- Everything is written to the event log.
 
 ### Settings page
 
@@ -293,6 +335,7 @@ Wrong passwords are slowed down by one second per attempt.
 - **HomeKit**: pairing status (paired Apple devices and active connections), QR code and pairing code,
   *Add to Home* button, change the pairing code (or generate a random one), *Remove HomeKit pairing*
 - **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
+- **Time zone** used by the weekly schedule and the event log
 - **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
 - **Diagnostics**: log of unknown bits
 - Links to the status page and firmware update, language, log out
@@ -304,6 +347,7 @@ Wrong passwords are slowed down by one second per attempt.
 
 The icon **A/C** (or *Clima* in Italian) opens the page full screen like a native app.
 On Android use Chrome → menu → *Add to Home screen*.
+The icon changed in v2.3.0: if you installed the web app before, remove it and add it again to see the new one.
 
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Web app icon"></p>
 
@@ -343,8 +387,14 @@ curl -b cookie.txt -d "mode=cool&temp=25&fan=quiet" http://<atom-ip>:8080/api/se
 Pairing endpoints (same cookie): `GET /api/pairing` (status, code, setup payload), `GET /api/qr.svg`,
 `POST /api/pairing` with `code=12345678` or `unpair=1`.
 
+Timers and schedule (same cookie): `POST /api/timer` with `on=<minutes>` and/or `off=<minutes>` (`0` cancels,
+max 1440); `GET /api/schedule`; `POST /api/schedule` with `on=0|1`, `items=...` (whole list, format in
+[`include/schedule.h`](include/schedule.h)) and `skip=<bit mask of weekdays, 1 = Monday>`.
+`/api/state` also returns `clock`, `timer` (seconds left) and `week` (next event).
+
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
-or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`.
+or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`,
+`tz=<POSIX time zone>`.
 `/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state.
 
 > The web pages use plain HTTP on your local network. Do not expose port 8080 to the internet;
@@ -361,7 +411,7 @@ or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `
 3. Choose `firmware.bin` and tap **Update firmware**.
 4. The Atom restarts by itself; after about 15 seconds the page reloads and shows the new version.
 
-WiFi, HomeKit pairing, password, language and feature settings are kept.
+WiFi, HomeKit pairing, password, language, schedule and feature settings are kept.
 
 **An update never requires pairing again.** While the Atom restarts and the home hub (HomePod or
 Apple TV) reconnects, the Home app can show *No Response* for 1–2 minutes: this is normal,
@@ -453,7 +503,7 @@ because HomeSpan 2.x needs Arduino-ESP32 core 3.x, which the official PlatformIO
 | `HK_HOLDOFF_MS` | 6000 | Time the bus state is ignored after a command |
 | `FUJI_DEBUG` | `false` | Print bus frames on the serial monitor |
 | `DEFAULT_LANG` | `"en"` | Language of a new device (`"it"` or `"en"`) |
-| `TIMEZONE` | Central Europe | POSIX time zone for the event log |
+| `TIMEZONE` | Central Europe | Default time zone (POSIX), can be changed in Settings |
 | `WEB_PORT` | 8080 | Port of the control and update pages |
 | `WEB_DEFAULT_PASS` | `"fujiatom"` | Web password of a new device |
 | `WIFI_SSID`, `WIFI_PASSWORD`, `PAIRING_CODE` | not set | Optional hard-coded credentials |
@@ -466,11 +516,13 @@ Firmware/
 ├── include/
 │   ├── config.h        build options
 │   ├── web_pages.h     HTML/CSS/JS of the web pages
+│   ├── schedule.h      weekly schedule: format and date logic
 │   └── web_icons.h     web app icons (generated)
 ├── lib/
 │   └── FujiHeatPump/   bus protocol library (bundled, with a frame hook)
 ├── src/
 │   └── main.cpp        bus task, HomeKit services, optional features, web server
+├── test/host/          tests of schedule.h that run on a computer
 ├── tools/
 │   └── icon_draw.py    draws the icon and regenerates web_icons.h
 └── docs/images/        screenshots
@@ -518,6 +570,7 @@ problem can be diagnosed afterwards.
 | The Home app still shows old controls after an update | Remove the accessory from the Home app and add it again |
 | The web page keeps asking for the password | The password was changed with `@P`: sign in again |
 | `E (xxx) gpio: ... input-only pad has no internal PU` at boot | Harmless: GPIO39 has no internal pull-up, the Atom has an external one |
+| The weekly schedule does not run | Open its page: it says if the Atom does not know the time (it needs internet access to `pool.ntp.org`) or if the time zone is wrong. Then check the event log on the status page |
 | Forgot the web password | Set a new one with `@P` on the serial monitor |
 | A louver control does nothing | Your unit may not support it, or uses a different bit: disable the feature in Settings and, if you can, share a diagnostic log |
 | Web app icon stops working | The Atom got a new IP address: reserve a fixed IP in the router and add the web app again |
