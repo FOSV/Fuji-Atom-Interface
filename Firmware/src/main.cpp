@@ -1276,8 +1276,8 @@ static void handleManifest() {
   String m = String("{\"name\":\"") + accName() + "\",\"short_name\":\"" + appName() + "\","
              "\"start_url\":\"/\",\"display\":\"standalone\","
              "\"background_color\":\"#e6edf1\",\"theme_color\":\"#e6edf1\","
-             "\"icons\":[{\"src\":\"/apple-touch-icon.png\",\"sizes\":\"180x180\",\"type\":\"image/png\"},"
-             "{\"src\":\"/icon-512.png\",\"sizes\":\"512x512\",\"type\":\"image/png\"}]}";
+             "\"icons\":[{\"src\":\"/apple-touch-icon.png?v=2\",\"sizes\":\"180x180\",\"type\":\"image/png\"},"
+             "{\"src\":\"/icon-512.png?v=2\",\"sizes\":\"512x512\",\"type\":\"image/png\"}]}";
   web.send(200, "application/manifest+json", m);
 }
 

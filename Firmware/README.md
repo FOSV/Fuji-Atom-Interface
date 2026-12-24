@@ -347,6 +347,7 @@ Good to know:
 
 The icon **A/C** (or *Clima* in Italian) opens the page full screen like a native app.
 On Android use Chrome → menu → *Add to Home screen*.
+The icon changed in v2.3.0: if you installed the web app before, remove it and add it again to see the new one.
 
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Web app icon"></p>
 

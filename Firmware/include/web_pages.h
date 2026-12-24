@@ -3,14 +3,15 @@
 // Placeholders replaced by the firmware: %LANG% %NAME% %APP% %VER% %TMIN% %TMAX%
 
 // ------------------------------------------------------------------
-// Common head: icons and web app settings (iPhone/Android)
+// Common head: icons and web app settings (iPhone/Android).
+// Icons are cached for a week: change ?v= here and in handleManifest() when they change.
 // ------------------------------------------------------------------
 #define WEB_HEAD R"HEAD(<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="icon" type="image/png" href="/favicon.png">
-<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" href="/favicon.png?v=2">
+<link rel="manifest" href="/manifest.json?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="%APP%">
@@ -579,7 +580,7 @@ input[type=password]{width:100%;padding:12px;border-radius:14px;border:1px solid
 #msg{text-align:center;margin-top:12px;font-size:14px;min-height:20px}
 .foot{justify-content:center}
 </style></head><body>
-<img class="logo" src="/apple-touch-icon.png" alt="">
+<img class="logo" src="/apple-touch-icon.png?v=2" alt="">
 <div class="card">
 <h1>%NAME%</h1><div class="sub" data-t="sub"></div>
 <form method="POST" action="/login">
