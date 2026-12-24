@@ -24,8 +24,9 @@
 #include "web_pages.h"
 #include "web_icons.h"
 #include "schedule.h"
+#include "wifi_manager.h"
 
-#define FW_VERSION "2.3.0"
+#define FW_VERSION "2.4.0"
 
 // ------------------------------------------------------------------
 // Language (it/en) of HomeKit names and web pages, stored in NVS
@@ -1142,12 +1143,100 @@ static String loadWebPass() {
   return p;
 }
 
+// ------------------------------------------------------------------
+// WiFi: saved networks and setup hotspot (logic in wifi_manager.h)
+//
+// The list is kept in the "fujiatom" NVS namespace. HomeSpan has room for one
+// network only: its copy is kept equal to the network in use, so that the serial
+// commands W, X and F and older firmware versions still work.
+// ------------------------------------------------------------------
+
+static WifiManager wifi;
+static char        apName[40];
+static WifiNet     hsWifi;           // the network known to HomeSpan
+
+static void saveWifiList() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  pr.putBytes("wifi", &wifi.known, sizeof(wifi.known));
+  pr.end();
+}
+
+static void syncHomeSpanWifi(const WifiNet &w) {
+  if (!strcmp(hsWifi.ssid, w.ssid) && !strcmp(hsWifi.pwd, w.pwd)) return;
+  hsWifi = w;
+  homeSpan.setWifiCredentials(w.ssid, w.pwd);
+}
+
+static void loadWifiList() {
+  Preferences pr;
+  pr.begin("fujiatom", true);
+  if (pr.getBytesLength("wifi") != sizeof(wifi.known) ||
+      pr.getBytes("wifi", &wifi.known, sizeof(wifi.known)) != sizeof(wifi.known) || wifi.known.n > WIFI_KNOWN_MAX)
+    wifi.known = {};
+  pr.end();
+
+  hsWifi = {};
+  pr.begin("WIFI", true);            // HomeSpan namespace, same layout as WifiNet
+  if (pr.getBytesLength("WIFIDATA") == sizeof(hsWifi)) pr.getBytes("WIFIDATA", &hsWifi, sizeof(hsWifi));
+  pr.end();
+  hsWifi.ssid[32] = hsWifi.pwd[64] = 0;
+
+  if (!hsWifi.ssid[0]) {             // new device, or erased with X or F
+    if (wifi.known.n) { wifi.known = {}; saveWifiList(); }
+    return;
+  }
+  int i = wifiFind(wifi.known, hsWifi.ssid);
+  if (i >= 0 && !strcmp(wifi.known.item[i].pwd, hsWifi.pwd)) return;
+  // set with W, or saved by an older version
+  if (i < 0 && wifi.known.n == WIFI_KNOWN_MAX) {
+    WifiNet oldest = wifi.known.item[0];
+    wifiRemove(wifi.known, oldest.ssid);
+  }
+  wifiPut(wifi.known, hsWifi.ssid, hsWifi.pwd);
+  saveWifiList();
+}
+
+// The hotspot has the same password as the web pages. WPA2 needs at least 8
+// characters: with a shorter one, set before v2.4.0, it uses the default
+// password and the WiFi page asks for the web password as well.
+static bool webPassFitsHotspot() {
+  if (webPass.length() < 8 || webPass.length() > 63) return false;
+  for (char c : webPass) if (c < 32 || c > 126) return false;
+  return true;
+}
+
+static void onHotspot(bool open) {
+  WEBLOG("%s: %s", open ? TR("Hotspot aperto", "Hotspot open") : TR("Hotspot chiuso", "Hotspot closed"), apName);
+}
+
+// Button action 3 and serial command A: restart with the hotspot open
+static void requestHotspot() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  pr.putBool("hotspot", true);
+  pr.end();
+  LOG0("\n*** Restarting with the hotspot %s open...\n\n", apName);
+  delay(300);
+  ESP.restart();
+}
+
+static void startWifi() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  bool openNow = pr.getBool("hotspot", false);
+  if (openNow) pr.remove("hotspot");
+  pr.end();
+  wifi.onHotspot = onHotspot;
+  wifi.begin(apName, webPassFitsHotspot() ? webPass.c_str() : WEB_DEFAULT_PASS, WEB_PORT, "/wifi", openNow);
+}
+
 // Serial command:  @P newpassword
 static void cmdSetPass(const char *buf) {
   String p = String(buf + 1);
   p.trim();
-  if (p.length() < 6) {
-    Serial.printf("\n*** Password too short (min 6 characters)\n\n");
+  if (p.length() < 8 || p.length() > 63) {         // it is also the password of the hotspot (WPA2)
+    Serial.printf("\n*** The password must have 8 to 63 characters\n\n");
     return;
   }
   Preferences pr;
@@ -1234,6 +1323,18 @@ static bool auth() {
 // API: answer 401 when not authenticated (the page redirects to login)
 static bool authApi() {
   if (isAuthed()) return true;
+  web.send(401, "text/plain", "E_AUTH");
+  return false;
+}
+
+// WiFi page: who is on the hotspot has already typed the password
+static bool wifiAllowed() {
+  if (isAuthed()) return true;
+  return webPassFitsHotspot() && wifi.fromHotspot(web.client().localIP(), web.client().remoteIP());
+}
+
+static bool wifiAuthApi() {
+  if (wifiAllowed()) return true;
   web.send(401, "text/plain", "E_AUTH");
   return false;
 }
@@ -1502,6 +1603,76 @@ static void handleSettings() {
   web.send(200, "application/json", "{\"ok\":true}");
 }
 
+// ---- WiFi ----
+
+static String jsonStr(const char *s) {
+  String o = "\"";
+  for (; *s; s++) {
+    if (*s == '"' || *s == '\\') { o += '\\'; o += *s; }
+    else if ((uint8_t)*s < 32) { char b[8]; snprintf(b, sizeof(b), "\\u%04x", *s); o += b; }
+    else o += *s;
+  }
+  return o + "\"";
+}
+
+static void handleWifiPage() { if (wifiAllowed() || auth()) sendPage(WIFI_PAGE); }
+
+// GET /api/wifi   (use=1: the page has just been opened)
+static void handleWifiGet() {
+  if (!wifiAuthApi()) return;
+  if (web.hasArg("use")) wifi.used();
+  static const char *ERR[] = {"", "password", "absent", "other"};
+  bool up = wifi.connected();
+  String j = "{\"state\":\"";
+  j += up ? "connected" : wifi.connecting() ? "connecting" : "off";
+  j += "\",\"ssid\":" + jsonStr(up ? WiFi.SSID().c_str() : wifi.trying());
+  j += ",\"ip\":\"" + (up ? WiFi.localIP().toString() : String("")) + "\"";
+  j += ",\"port\":" + String(WEB_PORT);
+  j += ",\"error\":\"" + String(ERR[wifi.error()]) + "\"";
+  j += ",\"hotspot\":" + String(wifi.hotspot() ? "true" : "false");
+  j += ",\"ap\":" + jsonStr(apName);
+  j += ",\"apDefault\":" + String(webPassFitsHotspot() ? "false" : "true");
+  j += ",\"scanning\":" + String(wifi.scanning() ? "true" : "false");
+  j += ",\"saved\":[";
+  for (int i = 0; i < wifi.known.n; i++) { if (i) j += ","; j += jsonStr(wifi.known.item[i].ssid); }
+  j += "],\"seen\":[";
+  for (int i = 0; i < wifi.nSeen; i++) {
+    const WifiSeen &s = wifi.seen[i];
+    if (i) j += ",";
+    j += "{\"ssid\":" + jsonStr(s.ssid) + ",\"rssi\":" + String(s.rssi) + ",\"lock\":" + (s.locked ? "true" : "false") + "}";
+  }
+  j += "]}";
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "application/json", j);
+}
+
+// POST /api/wifi   scan=1   or   remove=<name>   or   ssid=<name>&pwd=<password>
+static void handleWifiPost() {
+  if (!wifiAuthApi()) return;
+  wifi.used();
+  if (web.hasArg("scan")) wifi.askScan();
+  if (web.hasArg("remove")) {
+    String s = web.arg("remove");
+    if (wifi.connected() && WiFi.SSID() == s) { web.send(409, "text/plain", "E_INUSE"); return; }
+    if (wifi.remove(s.c_str())) {
+      saveWifiList();
+      if (s == hsWifi.ssid) syncHomeSpanWifi(wifi.known.n ? wifi.known.item[0] : WifiNet{});
+      WEBLOG("%s", TR("Rete WiFi rimossa", "WiFi network removed"));
+    }
+  }
+  if (web.hasArg("ssid")) {
+    String s = web.arg("ssid"), p = web.arg("pwd");
+    if (!wifiValid(s.c_str(), p.c_str())) { web.send(400, "text/plain", "E_WIFI"); return; }
+    int i = wifiPut(wifi.known, s.c_str(), p.c_str());
+    if (i < 0) { web.send(409, "text/plain", "E_FULL"); return; }
+    saveWifiList();
+    if (!hsWifi.ssid[0] || s == hsWifi.ssid) syncHomeSpanWifi(wifi.known.item[i]);
+    WEBLOG("%s", TR("Rete WiFi salvata", "WiFi network saved"));
+    wifi.join(i);
+  }
+  web.send(200, "application/json", "{\"ok\":true}");
+}
+
 // ---- Firmware update ----
 
 static String updError;
@@ -1555,10 +1726,9 @@ static void handleUpdateDone() {
   ESP.restart();
 }
 
-// Start the web server once WiFi is connected
-static void onConnect(int count) {
+// Start the web server: when WiFi is connected or the hotspot opens
+static void startWeb() {
   if (webStarted) return;
-  webPass = loadWebPass();
   webToken = loadToken();
   const char *hdrs[] = {"Cookie"};
   web.collectHeaders(hdrs, 1);
@@ -1581,6 +1751,9 @@ static void onConnect(int count) {
   web.on("/update",    HTTP_GET,  handleUpdatePage);
   web.on("/update",    HTTP_POST, handleUpdateDone, handleUpdateUpload);
   web.on("/settings",  HTTP_GET,  []() { if (auth()) sendPage(SETTINGS_PAGE); });
+  web.on("/wifi",      HTTP_GET,  handleWifiPage);
+  web.on("/api/wifi",  HTTP_GET,  handleWifiGet);
+  web.on("/api/wifi",  HTTP_POST, handleWifiPost);
   web.on("/api/feature",  HTTP_POST, handleFeature);
   web.on("/api/settings", HTTP_POST, handleSettings);
   web.on("/api/pairing",  HTTP_GET,  handlePairingGet);
@@ -1591,8 +1764,14 @@ static void onConnect(int count) {
   WEBLOG("%s %d", TR("Pagine web attive sulla porta", "Web pages active on port"), WEB_PORT);
 }
 
+// Called by HomeSpan at every connection
+static void onConnect(int count) {
+  startWeb();
+  int i = wifiFind(wifi.known, WiFi.SSID().c_str());
+  if (i >= 0) syncHomeSpanWifi(wifi.known.item[i]);
+}
+
 static char serialNo[16];
-static char apName[40];
 
 void setup() {
   Serial.begin(115200);
@@ -1618,10 +1797,15 @@ void setup() {
   homeSpan.setPairingCode(PAIRING_CODE);
 #endif
 
+  webPass = loadWebPass();
+  loadWifiList();
+  homeSpan.setWifiBegin([](const char *, const char *) {})      // WifiManager joins the networks
+          .setVerboseWifiReconnect(false)
+          .setApFunction(requestHotspot);
+
   homeSpan.setControlPin(BTN_PIN)
           .setStatusPixel(LED_PIN, 180, 100, 30)
           .setStatusAutoOff(60)
-          .setApSSID(apName)
           .setQRID(HK_SETUP_ID)
           .setSketchVersion(FW_VERSION)
           .setLogLevel(1);
@@ -1648,6 +1832,8 @@ void setup() {
     new DrySwitch();
     if (featOn(F_LOUVER)) new LouverStepSwitch();
     new EconomySwitch();
+
+  startWifi();
 }
 
 // Persist detections and write diagnostic events (main loop, not bus task)
@@ -1690,5 +1876,7 @@ void loop() {
   processDetection();
   scheduleTick();
   healthCheck();
+  wifi.tick();
+  if (wifi.hotspot()) startWeb();
   if (webStarted) web.handleClient();
 }

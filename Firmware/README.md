@@ -85,7 +85,21 @@ For the AtomS3 Lite use `--chip esp32s3` and `firmware-atoms3.factory.bin`.
 
 Choose one of the two ways.
 
-### A. From the serial monitor (with the Atom still on USB)
+### A. From the hotspot (no computer needed)
+
+> New in v2.4.0: compiled and tested with a simulated radio, **not tested on a real Atom yet**.
+
+1. Power the Atom. Without a saved network it opens the hotspot **`FujiAtom-XXXX`** within a few seconds.
+2. Join it with your phone. The password is the one of the web pages: **`fujiatom`** until you change it.
+3. The WiFi page opens by itself. If it does not, open `http://10.47.80.1:8080/wifi`.
+4. Choose your network, type its password and tap **Connect**. The Atom uses 2.4 GHz WiFi only.
+5. When it is connected, the page shows the new address of the Atom and the hotspot closes by itself.
+
+The HomeKit pairing code is `466-37-726` until you change it in **Settings**.
+
+<p align="center"><img src="docs/images/web-wifi.png" width="300" alt="WiFi page"></p>
+
+### B. From the serial monitor (with the Atom still on USB)
 
 Open a serial monitor at **115200 baud** that sends a newline after each line
 (Arduino IDE Serial Monitor set to *Newline*, the *Console* tab of the web flasher, PuTTY, `screen`…).
@@ -93,16 +107,24 @@ Open a serial monitor at **115200 baud** that sends a newline after each line
 1. Type `W` and press Enter. HomeSpan lists the WiFi networks it can see: choose yours by number and type the password.
 2. Type `S 11122333` (any 8 digits of your choice) to set the **HomeKit pairing code**.
    If you skip this step the code is the HomeSpan default `466-37-726`.
-3. Type `@P yourpassword` to change the **web pages password** (default `fujiatom`, minimum 6 characters).
+3. Type `@P yourpassword` to change the **password of the web pages and of the hotspot** (default `fujiatom`, 8 to 63 characters).
+   Change it: anyone nearby who knows the default one can join the hotspot when it is open.
 4. Optional: `@L it` for Italian, `@L en` for English (default).
 
-### B. From the setup access point (no computer needed)
+### Saved networks and hotspot
 
-1. Press and hold the Atom button for **3 seconds** until the LED flashes rapidly, then release it: you are in *Command Mode*.
-2. Short-press the button until the LED blinks **3 times** in a row, then pause (Action 3, *Access Point*).
-3. Press and hold for 3 seconds to confirm.
-4. On your phone join the WiFi network **`FujiAtom-XXXX`**, password **`homespan`**.
-5. In the page that opens, choose your home network, type its password and the pairing code, then submit.
+- The Atom keeps up to **5 networks** and joins the visible one with the strongest signal. Hidden networks work too.
+  Add or remove them in **Settings → WiFi**.
+- **After power on** the hotspot opens if there is no saved network, if none is found, or if the saved ones
+  refuse the connection twice (for example because the router password has changed).
+- With the hotspot open, the Atom keeps looking for the saved networks and closes it as soon as it connects.
+  After a power cut, when the router starts later than the Atom, there is nothing to do.
+  The search pauses for 5 minutes when somebody opens or uses the WiFi page.
+- Once connected, the hotspot does **not** open if the router goes off later. To open it, turn the
+  power of the unit off and on, or use the button (Action 3).
+- The control page and the firmware update also work from the hotspot, at `http://10.47.80.1:8080/`, with the usual sign in.
+- If your web password was set before v2.4.0 and has fewer than 8 characters, the hotspot uses `fujiatom`
+  and the WiFi page asks for your web password too.
 
 When the Atom is connected to WiFi and waiting to be paired, the LED **blinks twice every 3 seconds**.
 
@@ -335,6 +357,7 @@ Good to know:
 - **HomeKit**: pairing status (paired Apple devices and active connections), QR code and pairing code,
   *Add to Home* button, change the pairing code (or generate a random one), *Remove HomeKit pairing*
 - **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
+- **WiFi**: saved networks, add and remove
 - **Time zone** used by the weekly schedule and the event log
 - **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
 - **Diagnostics**: log of unknown bits
@@ -392,6 +415,9 @@ max 1440); `GET /api/schedule`; `POST /api/schedule` with `on=0|1`, `items=...` 
 [`include/schedule.h`](include/schedule.h)) and `skip=<bit mask of weekdays, 1 = Monday>`.
 `/api/state` also returns `clock`, `timer` (seconds left) and `week` (next event).
 
+WiFi endpoints: `GET /api/wifi` (state, saved and visible networks, never the passwords) and `POST /api/wifi` with
+`ssid=<name>&pwd=<password>`, `remove=<name>` or `scan=1`.
+
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
 or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`,
 `tz=<POSIX time zone>`.
@@ -433,9 +459,11 @@ HomeSpan's own OTA (Arduino IDE / espota) is disabled since v2.1.1 to save resou
 
 | Command | Action |
 |---|---|
-| `W` | Set WiFi credentials |
+| `W` | Add a WiFi network (restarts) |
+| `A` | Restart with the hotspot open |
+| `X` | Erase all the WiFi networks (restarts) |
 | `S <8 digits>` | Set the HomeKit pairing code (the web page cannot show a code set this way) |
-| `@P <password>` | Set the web pages password (min 6 characters) and sign out every device |
+| `@P <password>` | Set the password of the web pages and of the hotspot (8 to 63 characters) and sign out every device |
 | `@L it` / `@L en` | Set the language of HomeKit names and web pages (restarts) |
 | `@F` | Show optional features, auto-detection and diagnostics |
 | `@F swing 1` / `@F louver 0` | Enable/disable an optional feature (restarts) |
@@ -455,9 +483,9 @@ Hold the button for 3 s until the LED flashes rapidly, release, then short-press
 |---|---|
 | 1 | Exit |
 | 2 | Restart |
-| 3 | Start the setup access point `FujiAtom-XXXX` |
+| 3 | Restart with the hotspot `FujiAtom-XXXX` open |
 | 4 | Unpair from HomeKit |
-| 5 | Erase WiFi credentials |
+| 5 | Erase all the WiFi networks |
 
 Holding the button for **10 seconds** performs a factory reset (WiFi and pairing).
 
@@ -465,8 +493,8 @@ Holding the button for **10 seconds** performs a factory reset (WiFi and pairing
 
 | Pattern | Meaning |
 |---|---|
-| 1 blink every 3 s | No WiFi credentials |
-| On 1 s / off 1 s | Connecting to WiFi |
+| 1 blink every 3 s | No WiFi network saved, hotspot open |
+| On 1 s / off 1 s | Looking for the saved WiFi networks (the hotspot may be open) |
 | 2 blinks every 3 s | Connected to WiFi, not paired with HomeKit |
 | On, 2 short off every 3 s | Paired, waiting for a home hub to connect |
 | Steady on | Working normally |
@@ -505,7 +533,7 @@ because HomeSpan 2.x needs Arduino-ESP32 core 3.x, which the official PlatformIO
 | `DEFAULT_LANG` | `"en"` | Language of a new device (`"it"` or `"en"`) |
 | `TIMEZONE` | Central Europe | Default time zone (POSIX), can be changed in Settings |
 | `WEB_PORT` | 8080 | Port of the control and update pages |
-| `WEB_DEFAULT_PASS` | `"fujiatom"` | Web password of a new device |
+| `WEB_DEFAULT_PASS` | `"fujiatom"` | Password of the web pages and of the hotspot on a new device |
 | `WIFI_SSID`, `WIFI_PASSWORD`, `PAIRING_CODE` | not set | Optional hard-coded credentials |
 
 ### Project layout
@@ -516,6 +544,8 @@ Firmware/
 ├── include/
 │   ├── config.h        build options
 │   ├── web_pages.h     HTML/CSS/JS of the web pages
+│   ├── wifi_manager.h saved networks, automatic hotspot
+│   ├── wifi_known.h   list of saved networks
 │   ├── schedule.h      weekly schedule: format and date logic
 │   └── web_icons.h     web app icons (generated)
 ├── lib/

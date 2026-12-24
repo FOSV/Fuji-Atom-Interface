@@ -1,0 +1,273 @@
+#pragma once
+// ------------------------------------------------------------------
+// WiFi manager: several saved networks and automatic setup hotspot.
+//
+// - It scans and joins the strongest saved network, then tries the saved
+//   networks that are not visible (they may be hidden).
+// - After power on, if there is no saved network, if none is visible or if the
+//   visible ones refuse the connection twice, it opens the hotspot.
+// - With the hotspot open it keeps looking for the saved networks (after a power
+//   cut the Atom starts before the router) and closes it once connected.
+//   The search pauses while somebody is using the WiFi page.
+// - Once connected, the hotspot does not open again until the next restart:
+//   a router that is off for a while does not open it.
+//
+// Nothing here blocks: the bus and the HomeKit loop keep running.
+// HomeSpan opens its own server on port 80 as soon as WiFi is connected, so the
+// captive portal on the same port is always closed before joining a network.
+// ------------------------------------------------------------------
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include "wifi_known.h"
+
+class WifiManager {
+public:
+  enum Error : uint8_t { ERR_NONE, ERR_PASSWORD, ERR_ABSENT, ERR_OTHER };
+
+  WifiList known = {};
+  WifiSeen seen[WIFI_SEEN_MAX];
+  int      nSeen = 0;
+
+  void (*onHotspot)(bool open) = nullptr;     // called after the hotspot opens or closes
+
+  // pagePath: page opened by the captive portal, on port pagePort
+  void begin(const char *apName, const char *apPass, uint16_t pagePort, const char *pagePath, bool openNow) {
+    _apName = apName;
+    _apPass = apPass;
+    _target = "http://" + _ip.toString() + ":" + String(pagePort) + pagePath;
+    WiFi.onEvent([this](arduino_event_id_t, arduino_event_info_t info) {
+      uint8_t r = info.wifi_sta_disconnected.reason;
+      if (r == WIFI_REASON_ASSOC_LEAVE) return;            // our own disconnect
+      _failAt = millis();
+      _failReason = r ? r : 1;
+    }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    if (openNow) { openHotspot(); used(); }
+    wait(0);
+  }
+
+  // Call it from the main loop, after homeSpan.poll()
+  void tick() {
+    if (_portal) _portal->handleClient();
+    bool scanEnded = pollScan();
+
+    if (connected()) {
+      if (!_wasUp) { _wasUp = _everUp = true; _upAt = millis(); _err = ERR_NONE; _rounds = 0; _single = -1; }
+      _st = WAIT;
+      // the phone in use on the hotspot has one minute to read the new address
+      if (_ap && (!WiFi.softAPgetStationNum() || millis() - _upAt > 60000)) closeHotspot();
+      if (_scanAsked && !_scanning) startScan();
+      return;
+    }
+    if (_wasUp) { _wasUp = false; wait(0); }
+
+    switch (_st) {
+      case WAIT:
+        if (_scanAsked && !_scanning) startScan();
+        if (_scanning) break;
+        if (_single >= 0) {
+          if (millis() - _stAt < _waitMs) break;
+          _order[0] = _single;
+          _nOrder = 1;
+          _single = -1;
+          tryNet(0);
+          break;
+        }
+        if (millis() - _stAt < _waitMs) break;
+        if (!known.n) { openHotspot(); wait(5000); break; }
+        if (inUse()) break;
+        WiFi.disconnect();
+        _st = SCAN;
+        startScan();
+        break;
+
+      case SCAN: {
+        if (!scanEnded) break;
+        int visible = wifiOrder(known, seen, nSeen, _order);
+        _nOrder = known.n;
+        _roundVisible = visible > 0;
+        _err = visible ? ERR_NONE : ERR_ABSENT;
+        if (!visible) openHotspot();
+        if (_nOrder) tryNet(0); else wait(0);
+        break;
+      }
+
+      case TRY: {
+        uint32_t now = millis();
+        bool failed = _failReason && now - _failAt > 4000;
+        if (!failed && now - _stAt < 20000) break;
+        // the reason of a visible network is more useful than "not found" of the others
+        Error e = errorOf(_failReason);
+        if (e != ERR_ABSENT || _nOrder == 1 || _err == ERR_NONE) _err = e;
+        WiFi.disconnect();
+        if (_idx + 1 < _nOrder) { tryNet(_idx + 1); break; }
+        if (_rounds < 255) _rounds++;
+        if (_roundVisible && _rounds >= 2) openHotspot();
+        wait(_ap ? (WiFi.softAPgetStationNum() ? 120000 : 30000) : min(60000UL, 5000UL << min((int)_rounds, 4)));
+        break;
+      }
+    }
+    // reopened one second after an attempt, when a late connection can no longer arrive
+    if (_ap && !_portal && !_everUp && _st == WAIT && _single < 0 && millis() - _stAt > 1000) openPortal();
+  }
+
+  // Tell that somebody is using the WiFi page: the search waits 5 minutes
+  void used() { _usedAt = millis(); _usedOnce = true; }
+
+  // Join this saved network now. When already connected it stays saved for later.
+  void join(int i) {
+    if (connected()) return;
+    _single = i;
+    _err = ERR_NONE;
+    if (_st == TRY) WiFi.disconnect();
+    wait(700);                       // let the answer reach the phone first
+  }
+
+  bool remove(const char *ssid) {
+    if (!wifiRemove(known, ssid)) return false;
+    // indexes have changed: start again
+    _single = -1;
+    if (!connected()) { if (_st == TRY) WiFi.disconnect(); wait(1000); }
+    return true;
+  }
+
+  void askScan()        { _scanAsked = true; }
+  bool scanning() const { return _scanning || _scanAsked; }
+  bool connected() const { return WiFi.status() == WL_CONNECTED; }
+  bool connecting() const { return !connected() && (_st == TRY || _single >= 0); }
+  bool hotspot() const  { return _ap; }
+  Error error() const   { return _err; }
+  const char *trying() const {
+    int i = _single >= 0 ? _single : (_st == TRY ? _order[_idx] : -1);
+    return i >= 0 && i < known.n ? known.item[i].ssid : "";
+  }
+  // Is this client connected through the hotspot?
+  bool fromHotspot(const IPAddress &local, const IPAddress &remote) const {
+    return _ap && local == _ip && remote[0] == _ip[0] && remote[1] == _ip[1] && remote[2] == _ip[2];
+  }
+
+private:
+  enum State : uint8_t { WAIT, SCAN, TRY };
+
+  const IPAddress _ip = IPAddress(10, 47, 80, 1);   // unlikely to clash with a home network
+  const char *_apName = "", *_apPass = "";
+  String      _target;
+  DNSServer   _dns;
+  WebServer  *_portal = nullptr;
+
+  State    _st = WAIT;
+  uint32_t _stAt = 0, _waitMs = 0;
+  uint8_t  _order[WIFI_KNOWN_MAX] = {};
+  int      _nOrder = 0, _idx = 0, _single = -1;
+  uint8_t  _rounds = 0;
+  bool     _roundVisible = false;
+  Error    _err = ERR_NONE;
+  bool     _ap = false, _wasUp = false, _everUp = false;
+  uint32_t _upAt = 0;
+  uint32_t _usedAt = 0;
+  bool     _usedOnce = false;
+  bool     _scanAsked = false, _scanning = false;
+  uint32_t _scanAt = 0;
+  volatile uint8_t  _failReason = 0;    // written by the WiFi event task
+  volatile uint32_t _failAt = 0;
+
+  bool inUse() const { return _ap && _usedOnce && millis() - _usedAt < 300000; }
+
+  void wait(uint32_t ms) { _st = WAIT; _stAt = millis(); _waitMs = ms; }
+
+  static Error errorOf(uint8_t reason) {
+    switch (reason) {
+      case WIFI_REASON_NO_AP_FOUND:            return ERR_ABSENT;
+      case WIFI_REASON_AUTH_FAIL:
+      case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+      case WIFI_REASON_HANDSHAKE_TIMEOUT:      return ERR_PASSWORD;
+      default:                                 return ERR_OTHER;
+    }
+  }
+
+  void tryNet(int idx) {
+    closePortal();
+    _idx = idx;
+    _failReason = 0;
+    _st = TRY;
+    _stAt = millis();
+    const WifiNet &w = known.item[_order[idx]];
+    WiFi.begin(w.ssid, w.pwd);
+  }
+
+  void startScan() {
+    _scanAsked = false;
+    _scanning = true;
+    _scanAt = millis();
+    WiFi.scanDelete();
+    WiFi.scanNetworks(true, true);
+  }
+
+  // True when a scan has just ended, also without results
+  bool pollScan() {
+    if (!_scanning) return false;
+    int n = WiFi.scanComplete();
+    if (n < 0 && millis() - _scanAt < (n == WIFI_SCAN_RUNNING ? 15000 : 1000)) return false;
+    _scanning = false;
+    nSeen = 0;
+    for (int i = 0; i < n; i++) {
+      String s = WiFi.SSID(i);
+      if (!s.length() || s.length() > 32) continue;
+      int8_t r = constrain((int)WiFi.RSSI(i), -127, 0);
+      int k = 0;
+      while (k < nSeen && s != seen[k].ssid) k++;
+      if (k < nSeen) { if (r > seen[k].rssi) seen[k].rssi = r; continue; }
+      if (nSeen == WIFI_SEEN_MAX) {
+        // full: a saved network must not be left out
+        if (wifiFind(known, s.c_str()) < 0) continue;
+        k = WIFI_SEEN_MAX - 1;
+        while (k > 0 && wifiFind(known, seen[k].ssid) >= 0) k--;
+      } else {
+        nSeen++;
+      }
+      strcpy(seen[k].ssid, s.c_str());
+      seen[k].rssi = r;
+      seen[k].locked = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+    }
+    WiFi.scanDelete();
+    return true;
+  }
+
+  void openHotspot() {
+    if (_ap || _everUp) return;
+    WiFi.softAPConfig(_ip, _ip, IPAddress(255, 255, 255, 0));
+    if (!WiFi.softAP(_apName, _apPass)) return;
+    _ap = true;
+    _dns.start(53, "*", _ip);
+    if (!nSeen) askScan();
+    if (onHotspot) onHotspot(true);
+  }
+
+  void closeHotspot() {
+    closePortal();
+    _dns.stop();
+    WiFi.softAPdisconnect(true);
+    _ap = false;
+    if (onHotspot) onHotspot(false);
+  }
+
+  // Port 80 of the hotspot: every address leads to the WiFi page
+  void openPortal() {
+    _portal = new WebServer(80);
+    _portal->onNotFound([this]() {
+      _portal->sendHeader("Location", _target);
+      _portal->sendHeader("Cache-Control", "no-store");
+      _portal->send(302);
+    });
+    _portal->begin();
+  }
+
+  void closePortal() {
+    if (!_portal) return;
+    _portal->stop();
+    delete _portal;
+    _portal = nullptr;
+  }
+};

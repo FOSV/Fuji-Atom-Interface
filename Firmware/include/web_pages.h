@@ -650,6 +650,11 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card">
+  <p class="lbl">WiFi</p>
+  <a class="link" href="/wifi" data-t="wifi"></a>
+</div>
+
+<div class="card">
   <p class="lbl" data-t="features"></p>
   <div id="feats"></div>
   <div class="note" data-t="featNote"></div>
@@ -683,7 +688,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 <script>
 const LANG='%LANG%';
 const TX={
- it:{title:'Impostazioni',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
+ it:{title:'Impostazioni',wifi:'Reti salvate e hotspot',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
   featNote:'Attiva solo le funzioni che la tua unità supporta. Attivare o disattivare una funzione riavvia l\'Atom (circa 10 s).',
   auto:'Riconoscimento automatico',autoD:'Osserva il bus senza inviare nulla: se il comando a filo usa una funzione non attiva, ti propone di abilitarla.',
   reset:'Azzera i rilevamenti',diag:'Registra i bit sconosciuti',diagD:'Scrive nella pagina di stato i frame del bus quando cambiano bit non ancora decodificati. Utile per scoprire nuove funzioni.',
@@ -698,7 +703,7 @@ const TX={
   confirmUnpair:'Rimuovere l\'abbinamento con Casa? L\'accessorio dovrà essere aggiunto di nuovo e stanza, scene e automazioni andranno rifatte.',
   unpaired:'Abbinamento rimosso. In Casa elimina l\'accessorio rimasto, poi aggiungilo di nuovo.',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
- en:{title:'Settings',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
+ en:{title:'Settings',wifi:'Saved networks and hotspot',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
   featNote:'Enable only the features your unit supports. Enabling or disabling a feature restarts the Atom (about 10 s).',
   auto:'Auto-detection',autoD:'Watches the bus without sending anything: if the wired remote uses a feature that is not enabled, you are offered to enable it.',
   reset:'Reset detections',diag:'Log unknown bits',diagD:'Writes bus frames to the status page when bits that are not decoded yet change. Useful to discover new features.',
@@ -782,4 +787,148 @@ $('saveCode').onclick=async()=>{const c=$('codeIn').value.replace(/[^0-9]/g,'');
 $('unpair').onclick=async()=>{if(!confirm(TX.confirmUnpair))return;
  await post('/api/pairing',{unpair:1});say(TX.unpaired);setTimeout(loadPair,1000)};
 load();loadPair();setInterval(()=>{if(!document.hidden)loadPair()},10000);
+</script></body></html>)HTML";
+
+// ------------------------------------------------------------------
+// WiFi page: opened by itself on the phone that joins the hotspot, and linked
+// from Settings. It must also work in the captive portal window of iPhone and
+// Android, where confirm() and external resources are not available.
+// ------------------------------------------------------------------
+static const char WIFI_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
+.hstat{display:flex;align-items:center;gap:8px;font-size:16px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--tx2);flex:none}.dot.ok{background:var(--ac)}.dot.no{background:var(--org)}
+.note{font-size:13px;color:var(--tx2);margin-top:8px}
+.net{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:16px}
+.net:first-child{border-top:0}
+.net span:first-child{overflow-wrap:anywhere;min-width:0}
+.net small{color:var(--tx2);white-space:nowrap}
+.net button{border:0;border-radius:14px;padding:9px 12px;font-size:15px;background:var(--fill);color:var(--red);flex:none}
+label{display:block;font-size:14px;color:var(--tx2);margin:12px 0 4px}
+input{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);font-size:16px;background:transparent}
+.act{width:100%;border:0;border-radius:14px;min-height:46px;padding:10px;font-size:15px;background:var(--fill);color:var(--ac);margin-top:8px}
+.go{width:100%;min-height:46px;border:0;border-radius:14px;background:var(--ac);color:var(--on);font-size:16px;font-weight:600;margin-top:14px}
+#msg{font-size:14px;margin-top:10px}#msg:empty{display:none}
+button:disabled{opacity:.5}
+</style></head><body>
+<div class="card"><h1>WiFi</h1><div class="sub">%NAME% &middot; %VER%</div></div>
+
+<div class="card">
+  <div class="hstat"><span class="dot" id="dot"></span><span id="stat" role="status">…</span></div>
+  <div class="note" id="sub"></div>
+</div>
+
+<div class="card">
+  <p class="lbl" data-t="add"></p>
+  <div id="seen"></div>
+  <button class="act" id="scan"></button>
+  <form id="f">
+    <label for="ssid" data-t="name"></label>
+    <input id="ssid" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="pwd" data-t="pwd"></label>
+    <input id="pwd" type="password" maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <button class="act" type="button" id="show"></button>
+    <button class="go" id="go"></button>
+  </form>
+  <div id="msg" class="err" role="alert"></div>
+</div>
+
+<div class="card" id="savedBox">
+  <p class="lbl" data-t="saved"></p>
+  <div id="saved"></div>
+  <div class="note" data-t="savedNote"></div>
+</div>
+
+<div class="card">
+  <p class="lbl">Hotspot</p>
+  <div class="note" id="apNote" style="margin-top:0"></div>
+</div>
+<div class="foot"><a href="/settings" data-t="back"></a><a href="#" id="lang"></a></div>
+
+<script>
+const LANG='%LANG%';
+const TX={
+ it:{add:'Aggiungi una rete',name:'Nome della rete',pwd:'Password',show:'Mostra password',hide:'Nascondi password',
+  scan:'Cerca di nuovo',scanning:'Ricerca in corso…',none:'Nessuna rete trovata',open:'aperta',
+  join:'Collega',save:'Salva',saved:'Reti salvate',remove:'Rimuovi',sure:'Conferma',inuse:'in uso',back:'‹ Impostazioni',other:'English',
+  savedNote:'L\'Atom si collega alla rete salvata con il segnale più forte.',
+  on:s=>'Collegato a '+s,ing:s=>'Collegamento a '+s+'…',off:'Non collegato',
+  ingD:'Può servire mezzo minuto. Se il telefono perde l\'hotspot, ricollegalo: se non lo trovi più, l\'Atom si è collegato alla rete.',
+  addr:u=>'L\'hotspot si chiude da solo. Ricollega il telefono alla tua rete e apri '+u,
+  error:{password:'Collegamento rifiutato: controlla la password.',absent:'Nessuna rete salvata trovata. L\'Atom continua a cercarle.',other:'Collegamento non riuscito. L\'Atom riproverà da solo.','':'Scegli la tua rete e scrivi la password.'},
+  absent1:()=>'Rete non trovata. L\'Atom usa solo WiFi a 2,4 GHz: controlla il nome.',
+  bad:'La password deve avere almeno 8 caratteri, oppure essere vuota per una rete aperta.',full:'Hai già 5 reti salvate: rimuovine una.',
+  ok:'Rete salvata',lost:'Connessione con l\'Atom persa. Se l\'hotspot non compare più, si è collegato alla tua rete.',
+  ap:n=>'Dopo l\'accensione, se non trova nessuna rete salvata, l\'Atom apre l\'hotspot '+n+'. ',
+  apSame:'La password è la stessa di queste pagine.',apDef:'La password è fujiatom, perché quella di queste pagine ha meno di 8 caratteri o contiene lettere accentate.'},
+ en:{add:'Add a network',name:'Network name',pwd:'Password',show:'Show password',hide:'Hide password',
+  scan:'Search again',scanning:'Searching…',none:'No networks found',open:'open',
+  join:'Connect',save:'Save',saved:'Saved networks',remove:'Remove',sure:'Confirm',inuse:'in use',back:'‹ Settings',other:'Italiano',
+  savedNote:'The Atom joins the saved network with the strongest signal.',
+  on:s=>'Connected to '+s,ing:s=>'Connecting to '+s+'…',off:'Not connected',
+  ingD:'It can take half a minute. If the phone loses the hotspot, join it again: if you cannot find it, the Atom has joined the network.',
+  addr:u=>'The hotspot closes by itself. Join your network again with the phone and open '+u,
+  error:{password:'Connection refused: check the password.',absent:'No saved network found. The Atom keeps looking for them.',other:'Connection failed. The Atom will try again by itself.','':'Choose your network and type the password.'},
+  absent1:()=>'Network not found. The Atom uses 2.4 GHz WiFi only: check the name.',
+  bad:'The password must have at least 8 characters, or be empty for an open network.',full:'You already have 5 saved networks: remove one.',
+  ok:'Network saved',lost:'Connection with the Atom lost. If the hotspot is gone, it has joined your network.',
+  ap:n=>'After power on, if it finds no saved network, the Atom opens the hotspot '+n+'. ',
+  apSame:'Its password is the same as these pages.',apDef:'Its password is fujiatom, because the one of these pages is shorter than 8 characters or has accented letters.'}
+}[LANG];
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
+$('lang').textContent=TX.other;$('show').textContent=TX.show;
+$('lang').onclick=e=>{e.preventDefault();location='/lang?l='+(LANG=='it'?'en':'it')+'&r=/wifi'};
+$('show').onclick=()=>{const h=$('pwd').type=='password';$('pwd').type=h?'text':'password';$('show').textContent=h?TX.hide:TX.show};
+let st=null,misses=0,drawn='',tried='';
+function msg(t,ok){$('msg').textContent=t;$('msg').className=ok?'ok':'err'}
+async function api(p){
+ const r=p&&p!='use'?await fetch('/api/wifi',{method:'POST',body:new URLSearchParams(p)}):await fetch('/api/wifi'+(p?'?use=1':''),{cache:'no-store'});
+ if(r.status==401){location='/login?r=/wifi';throw 0}
+ return r}
+function render(){
+ const up=st.state=='connected',ing=st.state=='connecting';
+ $('dot').className='dot '+(up?'ok':'no');
+ $('stat').textContent=up?TX.on(st.ssid):ing?TX.ing(st.ssid):TX.off;
+ $('sub').textContent=up?(st.hotspot?TX.addr('http://'+st.ip+':'+st.port+'/'):st.ip):ing?(st.hotspot?TX.ingD:''):
+  st.error=='absent'&&tried?TX.absent1():TX.error[st.error];
+ $('go').textContent=up?TX.save:TX.join;$('go').disabled=ing;
+ $('scan').textContent=st.scanning?TX.scanning:TX.scan;$('scan').disabled=st.scanning||ing;
+ $('apNote').textContent=TX.ap(st.ap)+(st.apDefault?TX.apDef:TX.apSame);
+ // lists are redrawn only when they change, not to lose a tap
+ const key=JSON.stringify([st.seen,st.saved,up&&st.ssid,st.scanning]);
+ if(key==drawn)return;
+ drawn=key;
+ const box=$('seen');box.innerHTML='';
+ st.seen.sort((a,b)=>b.rssi-a.rssi).forEach(n=>{
+  const b=el('button','net');b.type='button';b.append(el('span','',n.ssid),el('small','',(n.lock?'':TX.open+' · ')+n.rssi+' dBm'));
+  b.onclick=()=>{$('ssid').value=n.ssid;$('pwd').value='';msg('');(n.lock?$('pwd'):$('go')).focus()};
+  box.append(b)});
+ if(!st.seen.length&&!st.scanning)box.append(el('div','note',TX.none));
+ $('savedBox').classList.toggle('hide',!st.saved.length);
+ const sv=$('saved');sv.innerHTML='';
+ st.saved.forEach(s=>{
+  const d=el('div','net');d.append(el('span','',s));
+  if(up&&s==st.ssid)d.append(el('small','',TX.inuse));
+  else{const b=el('button','',TX.remove);b.type='button';
+   b.onclick=async()=>{if(b.textContent!=TX.sure){b.textContent=TX.sure;setTimeout(()=>b.textContent=TX.remove,4000);return}
+    b.disabled=true;await api({remove:s});load()};
+   d.append(b)}
+  sv.append(d)});
+}
+async function load(first){
+ try{const r=await api(first?'use':'');st=await r.json();misses=0;if($('msg').textContent==TX.lost)msg('');render()}
+ catch(e){if(++misses==4)msg(TX.lost)}
+}
+$('scan').onclick=async()=>{await api({scan:1});load()};
+$('f').onsubmit=async e=>{e.preventDefault();
+ const s=$('ssid').value,p=$('pwd').value;
+ if(p&&p.length<8){msg(TX.bad);return}
+ msg('');$('go').disabled=true;
+ try{const r=await api({ssid:s,pwd:p});
+  if(!r.ok){msg((await r.text())=='E_FULL'?TX.full:TX.bad);$('go').disabled=false;return}
+  tried=s;$('pwd').value='';
+  if(st&&st.state=='connected')msg(TX.ok,1);
+  load()}
+ catch(e){$('go').disabled=false}};
+load(1);setInterval(()=>{if(!document.hidden)load()},2500);
 </script></body></html>)HTML";

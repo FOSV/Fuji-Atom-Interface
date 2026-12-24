@@ -48,12 +48,13 @@
 
 // Web pages: http://<atom-ip>:8080/
 // Default password "fujiatom": change it with the serial command  @P newpassword
+// It is also the password of the setup hotspot (8 to 63 characters).
 #define WEB_PORT            8080
 #define WEB_DEFAULT_PASS    "fujiatom"
 
 // Optional: hard-code WiFi credentials and pairing code.
-// If left commented out, set them from the serial monitor ('W' and 'S')
-// or from the HomeSpan access point (long press on the Atom button).
+// If left commented out, set WiFi from the hotspot that the Atom opens by itself,
+// or from the serial monitor ('W' for WiFi, 'S' for the pairing code).
 // #define WIFI_SSID        "MyNetwork"
 // #define WIFI_PASSWORD    "password"
 // #define PAIRING_CODE     "11122333"

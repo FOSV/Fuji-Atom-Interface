@@ -118,6 +118,7 @@ The [`Firmware`](Firmware) folder contains a native HomeKit firmware for the Ato
 * **HomeKit**: thermostat (Off / Heat / Cool / Auto), fan speed with Auto, Fan only, Dry and Economy, synced with the wired remote
 * **Web interface**: control page for any browser, installable as a web app on iPhone, status page with event log
 * **Timers and weekly schedule** run by the Atom: on/off timers, turn on, turn off or change temperature on chosen days (new in v2.3.0)
+* **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot; up to 5 saved networks (new in v2.4.0, not tested on a real unit yet)
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed after the first installation
 * **HomeKit pairing from the web page**: status, QR code, pairing code, unpair
 * **Optional louver controls** (swing, louver step) for units that support them, enabled by hand or suggested by passive auto-detection (experimental)
@@ -127,7 +128,7 @@ The [`Firmware`](Firmware) folder contains a native HomeKit firmware for the Ato
 
 1. Download `firmware.factory.bin` from the [Releases](https://github.com/FOSV/Fuji-Atom-Interface/releases) page.
 2. Flash it at address `0x0` with the [Espressif web flasher](https://espressif.github.io/esptool-js/) (Chrome or Edge).
-3. Set WiFi and pairing code from the serial monitor (`W`, `S 11122333`) or from the `FujiAtom-XXXX` access point.
+3. Join the `FujiAtom-XXXX` hotspot with your phone (password `fujiatom`) and choose your WiFi network, or set it from the serial monitor (`W`).
 4. Connect the interface to the indoor unit (see [Connection](#connection)) and add the accessory in the Home app.
 
 Full instructions, HomeKit behaviour, web interface and troubleshooting: **[Firmware/README.md](Firmware/README.md)**.
