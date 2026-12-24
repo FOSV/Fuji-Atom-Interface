@@ -23,8 +23,6 @@ offers a web page that works from any browser.
   suggested by passive auto-detection (experimental)
 
 > **Tested** on Atom Lite with the Fuji-Atom Interface V2_Rev1.5.
-> The timers, the weekly schedule and the new control page (v2.3.0) are checked by simulation only
-> and have **not** been tested on a real unit yet.
 > The AtomS3 Lite build compiles but has **not** been tested on the interface.
 
 ---
