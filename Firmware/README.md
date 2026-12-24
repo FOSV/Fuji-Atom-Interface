@@ -8,6 +8,9 @@ offers a web page that works from any browser.
   <img src="docs/images/preview.png" alt="Web interface: controls (light and dark), timers, weekly schedule" width="900">
 </p>
 
+> There is also a [Matter build](docs/matter.md) (beta, never run on a real Atom yet) for Apple Home, Google Home,
+> Alexa, SmartThings and Home Assistant. This guide is about the HomeKit one.
+
 **Features**
 
 - Native HomeKit accessory built on [HomeSpan](https://github.com/HomeSpan/HomeSpan) 2.x
@@ -427,7 +430,8 @@ WiFi endpoints: `GET /api/wifi` (state, saved and visible networks, never the pa
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
 or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`,
 `tz=<POSIX time zone>`.
-`/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state.
+`/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state,
+`fw` (firmware version) and `id` (MAC address of the board, 12 hexadecimal digits).
 
 > The web pages use plain HTTP on your local network. Do not expose port 8080 to the internet;
 > for remote access use a VPN such as Tailscale or WireGuard.
@@ -519,6 +523,7 @@ To save light, the LED switches off 60 seconds after the last state change.
 ```bash
 pio run -e m5stack-atom -t upload      # Atom Lite
 pio run -e m5stack-atoms3 -t upload    # AtomS3 Lite (untested on the interface)
+pio run -e m5stack-atom-matter -t upload  # Atom Lite, Matter instead of HomeKit (beta)
 pio device monitor                     # serial monitor
 ```
 
@@ -549,6 +554,8 @@ Firmware/
 ├── platformio.ini
 ├── include/
 │   ├── config.h        build options
+│   ├── link_homekit.h  HomeKit services and pairing
+│   ├── link_matter.h   Matter devices and pairing
 │   ├── web_pages.h     HTML/CSS/JS of the web pages
 │   ├── wifi_manager.h saved networks, automatic hotspot
 │   ├── wifi_known.h   list of saved networks
@@ -557,9 +564,11 @@ Firmware/
 ├── lib/
 │   └── FujiHeatPump/   bus protocol library (bundled, with a frame hook)
 ├── src/
-│   └── main.cpp        bus task, HomeKit services, optional features, web server
+│   └── main.cpp        bus task, optional features, timers, web server
 ├── test/host/          tests of schedule.h that run on a computer
+├── test/qemu/          Matter build in the emulator
 ├── tools/
+│   ├── gen_pages.py    compresses the web pages (Matter build)
 │   └── icon_draw.py    draws the icon and regenerates web_icons.h
 └── docs/images/        screenshots
 ```
