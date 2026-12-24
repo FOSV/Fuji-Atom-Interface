@@ -626,6 +626,9 @@ static const char SETTINGS_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .inrow button{border:0;border-radius:14px;padding:10px 12px;font-size:15px;background:var(--fill);color:var(--ac)}
 select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:16px}
 .danger{color:var(--red)!important}
+#pf label{display:block;font-size:14px;color:var(--tx2);margin:10px 0 4px}
+.pin{width:100%;padding:10px;border-radius:14px;border:1px solid var(--line);font-size:16px;background:transparent}
+.note.err{color:var(--red)}.note.ok{color:var(--ac)}#pmsg:empty{display:none}
 </style></head><body>
 <div class="card"><h1 data-t="title"></h1><div class="sub">%NAME% &middot; %VER%</div></div>
 <div id="msg"></div>
@@ -652,6 +655,19 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 <div class="card">
   <p class="lbl">WiFi</p>
   <a class="link" href="/wifi" data-t="wifi"></a>
+</div>
+
+<div class="card">
+  <p class="lbl" data-t="pass"></p>
+  <div class="note err hide" id="defpass" style="margin:0 0 8px" data-t="passDef"></div>
+  <form id="pf">
+    <label for="pc" data-t="passCur"></label><input class="pin" id="pc" type="password" autocomplete="current-password" required>
+    <label for="p1" data-t="passNew"></label><input class="pin" id="p1" type="password" autocomplete="new-password" maxlength="63" required>
+    <label for="p2" data-t="passRep"></label><input class="pin" id="p2" type="password" autocomplete="new-password" maxlength="63" required>
+    <button class="act" id="pgo" data-t="passGo"></button>
+  </form>
+  <div class="note" id="pmsg" role="alert"></div>
+  <div class="note" data-t="passNote"></div>
 </div>
 
 <div class="card">
@@ -688,7 +704,10 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 <script>
 const LANG='%LANG%';
 const TX={
- it:{title:'Impostazioni',wifi:'Reti salvate e hotspot',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
+ it:{title:'Impostazioni',wifi:'Reti salvate e hotspot',
+  pass:'Password',passDef:'Stai usando la password iniziale, che è pubblica: cambiala.',passCur:'Password attuale',passNew:'Nuova password',passRep:'Ripeti la nuova password',passGo:'Cambia password',
+  passNote:'Vale per queste pagine e per l\'hotspot. Gli altri dispositivi dovranno accedere di nuovo.',
+  passOk:'Password cambiata',passWrong:'La password attuale non è corretta',passDiff:'Le due password nuove sono diverse',passBad:'Usa da 8 a 63 caratteri, senza lettere accentate',passErr:'Password non cambiata: riprova',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
   featNote:'Attiva solo le funzioni che la tua unità supporta. Attivare o disattivare una funzione riavvia l\'Atom (circa 10 s).',
   auto:'Riconoscimento automatico',autoD:'Osserva il bus senza inviare nulla: se il comando a filo usa una funzione non attiva, ti propone di abilitarla.',
   reset:'Azzera i rilevamenti',diag:'Registra i bit sconosciuti',diagD:'Scrive nella pagina di stato i frame del bus quando cambiano bit non ancora decodificati. Utile per scoprire nuove funzioni.',
@@ -703,7 +722,10 @@ const TX={
   confirmUnpair:'Rimuovere l\'abbinamento con Casa? L\'accessorio dovrà essere aggiunto di nuovo e stanza, scene e automazioni andranno rifatte.',
   unpaired:'Abbinamento rimosso. In Casa elimina l\'accessorio rimasto, poi aggiungilo di nuovo.',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
- en:{title:'Settings',wifi:'Saved networks and hotspot',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
+ en:{title:'Settings',wifi:'Saved networks and hotspot',
+  pass:'Password',passDef:'You are using the initial password, which is public: change it.',passCur:'Current password',passNew:'New password',passRep:'Repeat the new password',passGo:'Change password',
+  passNote:'It is used for these pages and for the hotspot. Other devices will have to sign in again.',
+  passOk:'Password changed',passWrong:'The current password is not correct',passDiff:'The two new passwords are different',passBad:'Use 8 to 63 characters, without accented letters',passErr:'Password not changed: try again',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
   featNote:'Enable only the features your unit supports. Enabling or disabling a feature restarts the Atom (about 10 s).',
   auto:'Auto-detection',autoD:'Watches the bus without sending anything: if the wired remote uses a feature that is not enabled, you are offered to enable it.',
   reset:'Reset detections',diag:'Log unknown bits',diagD:'Writes bus frames to the status page when bits that are not decoded yet change. Useful to discover new features.',
@@ -741,6 +763,7 @@ function render(){
  if(![...$('tz').options].some(o=>o.value==st.tz))$('tz').add(new Option(TX.tzOther+' ('+st.tz+')',st.tz));
  $('tz').value=st.tz;
  const ck=st.clock;$('tzNow').textContent=ck.ok?TX.tzNow+String(Math.floor(ck.min/60)).padStart(2,'0')+':'+String(ck.min%60).padStart(2,'0'):TX.tzNone;
+ $('defpass').classList.toggle('hide',!st.defpass);
  $('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
  const box=$('feats');box.innerHTML='';
  for(const k in st.feat){const f=st.feat[k];
@@ -786,6 +809,16 @@ $('saveCode').onclick=async()=>{const c=$('codeIn').value.replace(/[^0-9]/g,'');
  if(r.ok){say(TX.codeOk);$('codeIn').value='';loadPair()}else say(TX.codeBad)};
 $('unpair').onclick=async()=>{if(!confirm(TX.confirmUnpair))return;
  await post('/api/pairing',{unpair:1});say(TX.unpaired);setTimeout(loadPair,1000)};
+$('pf').onsubmit=async e=>{e.preventDefault();
+ const m=(t,ok)=>{$('pmsg').textContent=t;$('pmsg').className='note '+(ok?'ok':'err')},n=$('p1').value;
+ if(!/^[ -~]{8,63}$/.test(n)){m(TX.passBad);return}
+ if(n!=$('p2').value){m(TX.passDiff);return}
+ m('');$('pgo').disabled=true;
+ try{const r=await fetch('/api/password',{method:'POST',body:new URLSearchParams({cur:$('pc').value,new:n})});
+  if(r.status==401){location='/login?r=/settings';return}
+  if(r.ok){$('pf').reset();m(TX.passOk,1);load()}else m(r.status==403?TX.passWrong:r.status==400?TX.passBad:TX.passErr)}
+ catch(x){m(TX.passErr)}
+ $('pgo').disabled=false};
 load();loadPair();setInterval(()=>{if(!document.hidden)loadPair()},10000);
 </script></body></html>)HTML";
 

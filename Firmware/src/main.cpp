@@ -1200,11 +1200,12 @@ static void loadWifiList() {
 // The hotspot has the same password as the web pages. WPA2 needs at least 8
 // characters: with a shorter one, set before v2.4.0, it uses the default
 // password and the WiFi page asks for the web password as well.
-static bool webPassFitsHotspot() {
-  if (webPass.length() < 8 || webPass.length() > 63) return false;
-  for (char c : webPass) if (c < 32 || c > 126) return false;
+static bool passAllowed(const String &p) {
+  if (p.length() < 8 || p.length() > 63) return false;
+  for (char c : p) if (c < 32 || c > 126) return false;
   return true;
 }
+static bool webPassFitsHotspot() { return passAllowed(webPass); }
 
 static void onHotspot(bool open) {
   WEBLOG("%s: %s", open ? TR("Hotspot aperto", "Hotspot open") : TR("Hotspot chiuso", "Hotspot closed"), apName);
@@ -1235,8 +1236,8 @@ static void startWifi() {
 static void cmdSetPass(const char *buf) {
   String p = String(buf + 1);
   p.trim();
-  if (p.length() < 8 || p.length() > 63) {         // it is also the password of the hotspot (WPA2)
-    Serial.printf("\n*** The password must have 8 to 63 characters\n\n");
+  if (!passAllowed(p)) {         // it is also the password of the hotspot (WPA2)
+    Serial.printf("\n*** The password must have 8 to 63 characters, without accented letters\n\n");
     return;
   }
   Preferences pr;
@@ -1330,7 +1331,7 @@ static bool authApi() {
 // WiFi page: who is on the hotspot has already typed the password
 static bool wifiAllowed() {
   if (isAuthed()) return true;
-  return webPassFitsHotspot() && wifi.fromHotspot(web.client().localIP(), web.client().remoteIP());
+  return webPass == wifi.openPassword() && wifi.fromHotspot(web.client().localIP(), web.client().remoteIP());
 }
 
 static bool wifiAuthApi() {
@@ -1417,6 +1418,7 @@ static void handleState() {
   out += schedJson() + ",\"tz\":\"" + tzStr + "\",";
   out += "\"autodet\":"; out += autoDetect ? "true" : "false";
   out += ",\"diag\":";   out += diagLog ? "true" : "false";
+  out += ",\"defpass\":"; out += webPass == WEB_DEFAULT_PASS ? "true" : "false";
   out += ",\"feat\":{";
   for (int i = 0; i < F_COUNT; i++) {
     const Feature &f = features[i];
@@ -1673,6 +1675,31 @@ static void handleWifiPost() {
   web.send(200, "application/json", "{\"ok\":true}");
 }
 
+// POST /api/password   cur=<current>&new=<new>   Signs out every other device.
+static void handlePassword() {
+  if (!authApi()) return;
+  if (web.arg("cur") != webPass) {
+    delay(1000);   // slow down guessing
+    WEBLOG("%s", TR("Password web errata", "Wrong web password"));
+    web.send(403, "text/plain", "E_CURRENT");
+    return;
+  }
+  String p = web.arg("new");
+  if (!passAllowed(p)) { web.send(400, "text/plain", "E_PASS"); return; }
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  bool saved = pr.putString("updpass", p) == p.length();
+  if (saved) pr.remove("token");
+  pr.end();
+  if (!saved) { web.send(500, "text/plain", "E_SAVE"); return; }
+  webPass = p;
+  webToken = loadToken();
+  wifi.setPassword(p.c_str());
+  WEBLOG("%s", TR("Password web cambiata", "Web password changed"));
+  web.sendHeader("Set-Cookie", "fa_s=" + webToken + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax");
+  web.send(200, "application/json", "{\"ok\":true}");
+}
+
 // ---- Firmware update ----
 
 static String updError;
@@ -1754,6 +1781,7 @@ static void startWeb() {
   web.on("/wifi",      HTTP_GET,  handleWifiPage);
   web.on("/api/wifi",  HTTP_GET,  handleWifiGet);
   web.on("/api/wifi",  HTTP_POST, handleWifiPost);
+  web.on("/api/password", HTTP_POST, handlePassword);
   web.on("/api/feature",  HTTP_POST, handleFeature);
   web.on("/api/settings", HTTP_POST, handleSettings);
   web.on("/api/pairing",  HTTP_GET,  handlePairingGet);

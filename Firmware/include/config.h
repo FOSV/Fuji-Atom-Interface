@@ -47,8 +47,8 @@
 #define TIMEZONE            "CET-1CEST,M3.5.0,M10.5.0/3"
 
 // Web pages: http://<atom-ip>:8080/
-// Default password "fujiatom": change it with the serial command  @P newpassword
-// It is also the password of the setup hotspot (8 to 63 characters).
+// Default password "fujiatom": change it from the web Settings page
+// or with the serial command  @P newpassword. It is also the password of the setup hotspot (8 to 63 characters).
 #define WEB_PORT            8080
 #define WEB_DEFAULT_PASS    "fujiatom"
 

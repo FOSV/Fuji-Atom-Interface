@@ -36,7 +36,7 @@ public:
   // pagePath: page opened by the captive portal, on port pagePort
   void begin(const char *apName, const char *apPass, uint16_t pagePort, const char *pagePath, bool openNow) {
     _apName = apName;
-    _apPass = apPass;
+    setPassword(apPass);
     _target = "http://" + _ip.toString() + ":" + String(pagePort) + pagePath;
     WiFi.onEvent([this](arduino_event_id_t, arduino_event_info_t info) {
       uint8_t r = info.wifi_sta_disconnected.reason;
@@ -47,6 +47,11 @@ public:
     if (openNow) { openHotspot(); used(); }
     wait(0);
   }
+
+  // An open hotspot keeps its password until it closes, not to disconnect the phone in use
+  void setPassword(const char *p) { _apPass = p; }
+  // Password of the hotspot now open
+  const String &openPassword() const { return _openPass; }
 
   // Call it from the main loop, after homeSpan.poll()
   void tick() {
@@ -152,8 +157,8 @@ private:
   enum State : uint8_t { WAIT, SCAN, TRY };
 
   const IPAddress _ip = IPAddress(10, 47, 80, 1);   // unlikely to clash with a home network
-  const char *_apName = "", *_apPass = "";
-  String      _target;
+  const char *_apName = "";
+  String      _apPass, _openPass, _target;
   DNSServer   _dns;
   WebServer  *_portal = nullptr;
 
@@ -238,7 +243,8 @@ private:
   void openHotspot() {
     if (_ap || _everUp) return;
     WiFi.softAPConfig(_ip, _ip, IPAddress(255, 255, 255, 0));
-    if (!WiFi.softAP(_apName, _apPass)) return;
+    if (!WiFi.softAP(_apName, _apPass.c_str())) return;
+    _openPass = _apPass;
     _ap = true;
     _dns.start(53, "*", _ip);
     if (!nSeen) askScan();

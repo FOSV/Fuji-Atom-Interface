@@ -95,7 +95,8 @@ Choose one of the two ways.
 4. Choose your network, type its password and tap **Connect**. The Atom uses 2.4 GHz WiFi only.
 5. When it is connected, the page shows the new address of the Atom and the hotspot closes by itself.
 
-The HomeKit pairing code is `466-37-726` until you change it in **Settings**.
+Then open **Settings** on the web page and change the password: `fujiatom` is public, and it also opens the hotspot.
+The HomeKit pairing code is `466-37-726` until you change it there too.
 
 <p align="center"><img src="docs/images/web-wifi.png" width="300" alt="WiFi page"></p>
 
@@ -108,6 +109,7 @@ Open a serial monitor at **115200 baud** that sends a newline after each line
 2. Type `S 11122333` (any 8 digits of your choice) to set the **HomeKit pairing code**.
    If you skip this step the code is the HomeSpan default `466-37-726`.
 3. Type `@P yourpassword` to change the **password of the web pages and of the hotspot** (default `fujiatom`, 8 to 63 characters).
+   You can also change it later in **Settings → Password**.
    Change it: anyone nearby who knows the default one can join the hotspot when it is open.
 4. Optional: `@L it` for Italian, `@L en` for English (default).
 
@@ -358,6 +360,8 @@ Good to know:
   *Add to Home* button, change the pairing code (or generate a random one), *Remove HomeKit pairing*
 - **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
 - **WiFi**: saved networks, add and remove
+- **Password** of the web pages and of the hotspot: it asks for the current one and signs out the other devices.
+  If the hotspot is open, it takes the new password the next time it opens
 - **Time zone** used by the weekly schedule and the event log
 - **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
 - **Diagnostics**: log of unknown bits
@@ -417,6 +421,8 @@ max 1440); `GET /api/schedule`; `POST /api/schedule` with `on=0|1`, `items=...` 
 
 WiFi endpoints: `GET /api/wifi` (state, saved and visible networks, never the passwords) and `POST /api/wifi` with
 `ssid=<name>&pwd=<password>`, `remove=<name>` or `scan=1`.
+
+`POST /api/password` with `cur=<current>&new=<new>` changes the password and returns a new cookie.
 
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
 or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`,
@@ -598,7 +604,7 @@ problem can be diagnosed afterwards.
 | *No Response* in the Home app right after an update | Normal for 1–2 minutes while the Atom restarts: do not remove the accessory. Then check the HomeKit section of the Settings page |
 | The Home app rejects the pairing code | The Atom may still be paired with an old home: send `U` on the serial monitor, or remove the accessory from the Home app first |
 | The Home app still shows old controls after an update | Remove the accessory from the Home app and add it again |
-| The web page keeps asking for the password | The password was changed with `@P`: sign in again |
+| The web page keeps asking for the password | The password was changed: sign in again |
 | `E (xxx) gpio: ... input-only pad has no internal PU` at boot | Harmless: GPIO39 has no internal pull-up, the Atom has an external one |
 | The weekly schedule does not run | Open its page: it says if the Atom does not know the time (it needs internet access to `pool.ntp.org`) or if the time zone is wrong. Then check the event log on the status page |
 | Forgot the web password | Set a new one with `@P` on the serial monitor |
