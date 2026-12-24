@@ -359,6 +359,9 @@ room temperature, fan, Economy, error code) and a log of the last 50 events with
 
 ### HTTP API
 
+Home Assistant users do not need to call it by hand: the
+[Fuji-Atom integration](../custom_components/fuji_atom/README.md) does it.
+
 The control page uses a small JSON API that you can also call from scripts or iOS Shortcuts
 (it needs the session cookie, which you get by posting the password to `/login`).
 

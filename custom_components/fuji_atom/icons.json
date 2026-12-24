@@ -1,0 +1,29 @@
+{
+  "entity": {
+    "climate": {
+      "climate": {
+        "state_attributes": {
+          "fan_mode": { "state": { "quiet": "mdi:fan-minus" } }
+        }
+      }
+    },
+    "button": { "louver_step": { "default": "mdi:arrow-up-down" } },
+    "number": {
+      "timer_on": { "default": "mdi:timer-play-outline" },
+      "timer_off": { "default": "mdi:timer-stop-outline" }
+    },
+    "sensor": {
+      "error_code": { "default": "mdi:alert-circle-outline" },
+      "next_event": { "default": "mdi:calendar-clock" }
+    },
+    "switch": {
+      "schedule": { "default": "mdi:calendar-week" },
+      "autodet": { "default": "mdi:auto-fix" },
+      "diag": { "default": "mdi:text-search" }
+    }
+  },
+  "services": {
+    "get_schedule": { "service": "mdi:calendar-search" },
+    "set_schedule": { "service": "mdi:calendar-edit" }
+  }
+}

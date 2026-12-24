@@ -14,6 +14,7 @@ with an [Atom Lite](https://shop.m5stack.com/collections/m5-controllers/products
 | Order or build the board | [The board](#the-board-v2_rev20), [Bill of Materials](#bill-of-materials), [Assembly](#assembly) |
 | Connect it to the air conditioner | [Connection](#connection) |
 | Install the HomeKit firmware | [Firmware](#firmware), [full guide](Firmware/README.md) |
+| Use it in Home Assistant with all its functions | [Home Assistant integration](custom_components/fuji_atom/README.md) (not tested on a real unit yet) |
 | Find the older boards | [Previous versions](Previous_versions/README.md) |
 
 ## The board: V2_Rev2.0

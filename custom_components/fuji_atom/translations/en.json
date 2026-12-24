@@ -1,0 +1,173 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a Fuji-Atom",
+        "data": {
+          "host": "Address",
+          "password": "Web password"
+        },
+        "data_description": {
+          "host": "IP address or name of the Atom, for example 192.168.1.50.",
+          "password": "The one of the Atom's web pages."
+        }
+      },
+      "confirm": {
+        "title": "Fuji-Atom found",
+        "description": "Add **{name}** ({host}) to Home Assistant?",
+        "data": {
+          "password": "Web password"
+        },
+        "data_description": {
+          "password": "The one of the Atom's web pages."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Password changed",
+        "description": "The web password of **{name}** is no longer valid.",
+        "data": {
+          "password": "Web password"
+        },
+        "data_description": {
+          "password": "The one of the Atom's web pages."
+        }
+      },
+      "reconfigure": {
+        "title": "Change address or password",
+        "data": {
+          "host": "Address",
+          "password": "Web password"
+        },
+        "data_description": {
+          "host": "IP address or name of the Atom, for example 192.168.1.50.",
+          "password": "The one of the Atom's web pages."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The Atom does not answer at this address.",
+      "invalid_auth": "Wrong password."
+    },
+    "abort": {
+      "already_configured": "This Atom is already configured.",
+      "cannot_connect": "The Atom does not answer.",
+      "reauth_successful": "Password updated.",
+      "reconfigure_successful": "Settings updated."
+    }
+  },
+  "entity": {
+    "climate": {
+      "climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "quiet": "Quiet"
+            }
+          }
+        }
+      }
+    },
+    "button": {
+      "louver_step": {
+        "name": "Louver step"
+      }
+    },
+    "number": {
+      "timer_on": {
+        "name": "On timer"
+      },
+      "timer_off": {
+        "name": "Off timer"
+      }
+    },
+    "binary_sensor": {
+      "bus": {
+        "name": "Unit connection"
+      },
+      "problem": {
+        "name": "Unit error"
+      }
+    },
+    "sensor": {
+      "room_temperature": {
+        "name": "Room temperature"
+      },
+      "error_code": {
+        "name": "Error code"
+      },
+      "next_event": {
+        "name": "Next scheduled event"
+      }
+    },
+    "switch": {
+      "schedule": {
+        "name": "Weekly schedule"
+      },
+      "autodet": {
+        "name": "Feature auto-detection"
+      },
+      "diag": {
+        "name": "Diagnostic log"
+      }
+    }
+  },
+  "exceptions": {
+    "rejected": {
+      "message": "The Atom refused the command: {error}"
+    },
+    "command_failed": {
+      "message": "The Atom did not receive the command: {error}"
+    },
+    "device_not_found": {
+      "message": "The device is not a connected Fuji-Atom."
+    }
+  },
+  "selector": {
+    "days": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Read the weekly schedule",
+      "description": "Returns the events stored on the Atom.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Atom."
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Change the weekly schedule",
+      "description": "What is not specified stays as it is.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The Atom."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Runs or pauses the whole schedule."
+        },
+        "events": {
+          "name": "Events",
+          "description": "Whole list: it replaces the stored one."
+        },
+        "skip_days": {
+          "name": "Days off",
+          "description": "Days to skip once. An empty list cancels them."
+        }
+      }
+    }
+  }
+}

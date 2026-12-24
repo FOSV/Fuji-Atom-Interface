@@ -1,0 +1,25 @@
+get_schedule:
+  fields:
+    device_id: &device
+      required: true
+      selector:
+        device:
+          integration: fuji_atom
+
+set_schedule:
+  fields:
+    device_id: *device
+    enabled:
+      selector:
+        boolean:
+    events:
+      example: '[{"days": ["mon", "tue"], "time": "07:00", "action": "turn_on", "mode": "cool", "temperature": 25, "fan": "quiet"}]'
+      selector:
+        object:
+    skip_days:
+      example: '["mon"]'
+      selector:
+        select:
+          multiple: true
+          translation_key: days
+          options: [mon, tue, wed, thu, fri, sat, sun]
