@@ -15,97 +15,167 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="%APP%">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e6edf1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101517" media="(prefers-color-scheme: dark)">
 <title>%APP%</title>
 <style>)HEAD"
 
 // ------------------------------------------------------------------
-// Common style
+// Common style. --ac is the accent, --tint its light version: on the control
+// page they follow the mode of the unit (body[data-m]).
 // ------------------------------------------------------------------
 #define WEB_CSS R"CSS(
+:root{color-scheme:light dark;--bg:#e6edf1;--card:#f8fafb;--fill:#e9eff2;--tx:#33393c;--tx2:#667479;--line:#dce4e8;
+ --ac:#4f7568;--tint:#d6e6e1;--on:#fff;--red:#b8382b;--org:#a8640c;--sh:0 1px 2px rgba(40,60,70,.06),0 4px 14px rgba(40,60,70,.06)}
+body[data-m=cool]{--ac:#2f7398;--tint:#d3e5ef}
+body[data-m=heat]{--ac:#a9552f;--tint:#f3dfd3}
+body[data-m=dry]{--ac:#27787c;--tint:#d0e7e7}
+body[data-m=fan]{--ac:#5c6b78;--tint:#dde4ea}
+@media(prefers-color-scheme:dark){
+ :root{--bg:#101517;--card:#1b2225;--fill:#283135;--tx:#e6ecee;--tx2:#98a6ab;--line:#2d373b;
+  --ac:#8dbcad;--tint:#28403a;--on:#10201b;--red:#ff8476;--org:#f0b35c;--sh:none}
+ body[data-m=cool]{--ac:#86c0e0;--tint:#213c4b}
+ body[data-m=heat]{--ac:#eba47f;--tint:#4a2f22}
+ body[data-m=dry]{--ac:#7cc7c9;--tint:#1f4041}
+ body[data-m=fan]{--ac:#a9b8c5;--tint:#303b44}
+}
 *{box-sizing:border-box}
-body{font-family:-apple-system,system-ui,sans-serif;background:#f2f2f7;margin:0;color:#1c1c1e;
- padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
-.card{max-width:440px;margin:0 auto 14px;background:#fff;border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-h1{font-size:22px;margin:0}.sub{color:#8e8e93;font-size:13px;margin-top:2px}
-.lbl{font-size:13px;color:#8e8e93;text-transform:uppercase;letter-spacing:.4px;margin:0 0 8px}
-.foot{max-width:440px;margin:0 auto;display:flex;justify-content:space-between;font-size:14px}
-a{color:#007aff;text-decoration:none}
-.err{color:#ff3b30}.ok{color:#34c759}
-button{font:inherit;cursor:pointer}
-@media(prefers-color-scheme:dark){body{background:#000;color:#f2f2f7}.card{background:#1c1c1e;box-shadow:none}}
+body{font-family:ui-rounded,"SF Pro Rounded",Montserrat,Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ background:var(--bg);margin:0;color:var(--tx);
+ padding:calc(14px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+.card{max-width:460px;margin:0 auto 12px;background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--sh)}
+h1{font-size:22px;margin:0}.sub{color:var(--tx2);font-size:14px;margin-top:2px}
+.lbl{font-size:14px;font-weight:600;color:var(--tx2);margin:0 0 8px}
+.foot{max-width:460px;margin:0 auto;display:flex;justify-content:space-between;font-size:15px}
+.foot a{padding:8px 6px}
+a{color:var(--ac);text-decoration:none}
+.err{color:var(--red)}.ok{color:var(--ac)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.hide{display:none!important}
+.sw{flex:none;width:51px;height:31px;border-radius:16px;border:0;padding:0;background:var(--line);position:relative}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw.on{background:var(--ac)}.sw.on::after{left:22px}
+dialog{border:0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));background:var(--card);color:var(--tx);width:100%;max-width:460px;
+ margin:auto auto 0;border-radius:26px 26px 0 0;max-height:92vh;overflow:auto}
+dialog::backdrop{background:rgba(15,25,30,.45)}
+@media(min-width:520px){dialog{margin:auto;border-radius:26px;padding-bottom:18px}}
+dialog h2{font-size:19px;margin:0 0 14px}
+.btn2{border:0;border-radius:14px;padding:12px 16px;background:var(--fill);min-height:46px}
+.btn2.pri{background:var(--ac);color:var(--on);font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 )CSS"
+
+// ------------------------------------------------------------------
+// Icons, used with <svg class="ic"><use href="#i-..."/></svg>
+// ------------------------------------------------------------------
+#define WEB_SYMBOLS R"SYM(<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8M7 6.6a7.5 7.5 0 1 0 10 0"/></symbol>
+<symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4M9.5 2.8h5M18 6.8l1.2-1.2"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
+<symbol id="i-cool" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.8 4.4 12 6.6l2.2-2.2M9.8 19.6l2.2-2.2 2.2 2.2M4 11l3-.8-.8-3M20 13l-3 .8.8 3M20 11l-3-.8.8-3M4 13l3 .8-.8 3"/></symbol>
+<symbol id="i-heat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></symbol>
+<symbol id="i-dry" viewBox="0 0 24 24"><path d="M12 3.2c3.4 4.1 5.8 7 5.8 10.6a5.8 5.8 0 0 1-11.6 0c0-3.6 2.4-6.5 5.8-10.6zM9.2 14.2a2.9 2.9 0 0 0 2.3 2.7"/></symbol>
+<symbol id="i-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><path d="M12 10.4C9.6 8 9.7 3.5 13 3.5c3 0 3.3 3.3.4 7.2M13.6 12c2.4-2.4 6.9-2.3 6.9 1 0 3-3.3 3.3-7.2.4M12 13.6c2.4 2.4 2.3 6.9-1 6.9-3 0-3.3-3.3-.4-7.2M10.4 12c-2.4 2.4-6.9 2.3-6.9-1 0-3 3.3-3.3 7.2-.4"/></symbol>
+<symbol id="i-auto" viewBox="0 0 24 24"><path d="M4.6 10.5A7.6 7.6 0 0 1 18.5 8M19.4 13.5A7.6 7.6 0 0 1 5.5 16M18.9 4v4.2h-4.2M5.1 20v-4.2h4.2"/></symbol>
+<symbol id="i-eco" viewBox="0 0 24 24"><path d="M5 19C4 11 8.5 5 19.5 4.5 20 14 15 19.5 8 17.5M5 20.5c1-5 4-8.5 8.5-10.5"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.8" y="5" width="16.4" height="15.2" rx="3"/><path d="M3.8 10h16.4M8.3 3v4M15.7 3v4"/></symbol>
+<symbol id="i-louver" viewBox="0 0 24 24"><path d="M4 5h16M6 9.5l12 2.5M6 14l12 2.5M6 18.5l8 1.7"/></symbol>
+<symbol id="i-temp" viewBox="0 0 24 24"><path d="M9.5 13.8V5.5a2.5 2.5 0 0 1 5 0v8.3a4.3 4.3 0 1 1-5 0zM12 9v8"/></symbol>
+</svg>)SYM"
 
 // ------------------------------------------------------------------
 // Control page
 // ------------------------------------------------------------------
 static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
-.top{display:flex;justify-content:space-between;align-items:center}
-.pwr{width:64px;height:64px;border-radius:50%;border:0;background:#e5e5ea;color:#8e8e93;font-size:28px}
-.pwr.on{background:#34c759;color:#fff}
-.temps{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
-.room{font-size:14px;color:#8e8e93}
-.set{display:flex;align-items:center;justify-content:center;gap:18px}
-.set button{width:52px;height:52px;border-radius:50%;border:0;background:#e5e5ea;font-size:26px;color:#007aff}
-.set .v{font-size:48px;font-weight:300;min-width:120px;text-align:center}
-.seg{display:grid;gap:6px}
-.seg button{border:0;border-radius:10px;padding:10px 4px;background:#e5e5ea;font-size:14px;color:inherit}
-.seg button.sel{background:#007aff;color:#fff}
-.row{display:flex;justify-content:space-between;align-items:center}
-.sw{width:51px;height:31px;border-radius:16px;border:0;background:#e5e5ea;position:relative}
-.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.sw.on{background:#34c759}.sw.on::after{left:22px}
+.top{display:flex;align-items:center;gap:12px}
+.badge{width:46px;height:46px;border-radius:50%;background:var(--tint);color:var(--ac);display:grid;place-items:center;flex:none}
+.top .ttl{flex:1;min-width:0}
+.top h1{font-size:21px;line-height:1.2}
+.rb{width:50px;height:50px;border-radius:17px;border:0;padding:0;background:var(--fill);display:grid;place-items:center;flex:none;position:relative}
+.rb.on{background:var(--tint);color:var(--ac)}
+#pwr.on{background:var(--ac);color:var(--on)}
+#status{font-size:14px;font-weight:600;margin-top:10px}#status:empty{display:none}
+.dial{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;justify-items:center;margin-top:8px}
+.step{width:64px;height:64px;border-radius:21px;border:0;padding:0;background:var(--fill);display:grid;place-items:center}
+.step:active,.tile:active,.rb:active{filter:brightness(.95)}
+.arc{position:relative;width:100%;max-width:216px;aspect-ratio:1/.93}
+.arc svg{position:absolute;inset:0;width:100%;height:auto;overflow:visible}
+.arc circle{fill:none;stroke:var(--line);stroke-width:7;stroke-linecap:round}
+.arc #prog{stroke:var(--ac);transition:stroke-dasharray .25s}
+.arc .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:8px}
+#tv{font-size:clamp(46px,17vw,68px);font-weight:700;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+#tv::after{content:'°'}#tv.na::after{content:''}
+.arc .sub{margin-top:6px}
+.pill{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;max-width:100%;margin:10px auto 0;padding:7px 14px;border:0;border-radius:99px;background:var(--tint);color:var(--ac);font-size:14px;font-weight:600}
+.pill .ic{width:18px;height:18px}
+.grid{max-width:460px;margin:0 auto 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{display:flex;align-items:center;gap:9px;min-height:68px;padding:12px;border:0;border-radius:20px;background:var(--card);box-shadow:var(--sh);text-align:left;color:var(--tx);min-width:0}
+.tile .ic{color:var(--ac)}
+.tile .w{flex:1;min-width:0}
+.tile small{display:block;font-size:13px;color:var(--tx2)}
+.tile b{display:block;font-size:16px;font-weight:600;line-height:1.25}
+.tile.on{background:var(--tint)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:22px;flex:none}
+.bars i{width:4px;border-radius:2px;background:var(--line)}
+.bars i:nth-child(1){height:7px}.bars i:nth-child(2){height:12px}.bars i:nth-child(3){height:17px}.bars i:nth-child(4){height:22px}
+.bars i.f{background:var(--ac)}
+.bars.auto i{background:var(--ac);opacity:.35}
+@media(max-width:359px){.tile .bars{display:none}.dial{grid-template-columns:52px minmax(0,1fr) 52px}.step{width:52px;height:52px;border-radius:17px}}
 .dis{opacity:.45;pointer-events:none}
-#status{font-size:13px;margin-top:8px;min-height:18px}
-.hide{display:none}
-.banner{border:2px solid #007aff}
 .banner p{margin:0 0 12px;font-size:15px}
-.btns{display:flex;gap:8px}
-.btns button,.act{flex:1;border:0;border-radius:10px;padding:10px;font-size:15px;background:#e5e5ea;color:inherit}
-.btns .pri{background:#007aff;color:#fff}
-.act{width:100%;margin-top:12px;color:#007aff}
-@media(prefers-color-scheme:dark){.pwr,.set button,.seg button,.sw,.btns button,.act{background:#2c2c2e}.btns .pri{background:#0a84ff}}
-</style></head><body>
-
-<div class="card">
-  <div class="top">
-    <div><h1>%NAME%</h1><div class="sub" id="state">…</div></div>
-    <button class="pwr" id="pwr" aria-label="power">&#x23FB;</button>
-  </div>
-  <div id="status"></div>
-</div>
+.btns{display:flex;gap:8px}.btns button{flex:1}
+.opt{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:10px 14px;margin-top:6px;border:0;border-radius:16px;background:none;text-align:left;font-size:17px}
+.opt .ic{color:var(--ac)}.opt span{flex:1}
+.opt.sel{background:var(--tint);font-weight:600}
+.tm{padding:14px 0;border-top:1px solid var(--line)}
+.tm:first-of-type{border-top:0;padding-top:0}
+.tm p{margin:0 0 10px;font-weight:600}
+.tm .r{display:flex;align-items:center;gap:8px}
+.tm .r .step{width:46px;height:46px;border-radius:15px;flex:none}
+.tm .v{flex:1;text-align:center;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:13px;color:var(--tx2);margin:4px 0 14px;line-height:1.4}
+.full{width:100%}
+</style></head><body data-m="auto">)HTML" WEB_SYMBOLS R"HTML(
 
 <div class="card banner hide" id="cNew">
   <p id="newTxt"></p>
-  <div class="btns"><button class="pri" id="newYes"></button><button id="newNo"></button></div>
+  <div class="btns"><button class="btn2 pri" id="newYes"></button><button class="btn2" id="newNo"></button></div>
 </div>
 
-<div class="card" id="cTemp">
-  <div class="temps"><p class="lbl" data-t="setpoint"></p><span class="room" id="room"></span></div>
-  <div class="set">
-    <button id="tm">&minus;</button><span class="v" id="tv">--</span><button id="tp">+</button>
+<main class="card">
+  <div class="top">
+    <span class="badge"><svg class="ic"><use id="mIc" href="#i-auto"/></svg></span>
+    <div class="ttl"><h1 id="state">…</h1><div class="sub" id="room">%NAME%</div></div>
+    <button class="rb" id="bTimer"><svg class="ic"><use href="#i-timer"/></svg></button>
+    <button class="rb" id="pwr"><svg class="ic"><use href="#i-power"/></svg></button>
   </div>
-</div>
+  <div id="status" role="status"></div>
+  <div class="dial" id="cTemp">
+    <button class="step" id="tm"><svg class="ic"><use href="#i-minus"/></svg></button>
+    <div class="arc">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="92" pathLength="360" stroke-dasharray="270 360" transform="rotate(135 100 100)"/>
+        <circle id="prog" cx="100" cy="100" r="92" pathLength="360" stroke-dasharray="0 360" transform="rotate(135 100 100)"/>
+      </svg>
+      <div class="in"><span id="tv" class="na">--</span><span class="sub" data-t="setto"></span></div>
+    </div>
+    <button class="step" id="tp"><svg class="ic"><use href="#i-plus"/></svg></button>
+  </div>
+  <button class="pill hide" id="pOff"><svg class="ic"><use href="#i-timer"/></svg><span></span></button>
+  <button class="pill hide" id="pOn"><svg class="ic"><use href="#i-timer"/></svg><span></span></button>
+</main>
 
-<div class="card" id="cMode">
-  <p class="lbl" data-t="mode"></p>
-  <div class="seg" style="grid-template-columns:repeat(5,1fr)" id="mode"></div>
-</div>
-
-<div class="card" id="cFan">
-  <p class="lbl" data-t="fan"></p>
-  <div class="seg" style="grid-template-columns:repeat(5,1fr)" id="fan"></div>
-</div>
-
-<div class="card" id="cEco">
-  <div class="row"><span data-t="eco"></span><button class="sw" id="eco"></button></div>
-</div>
-
-<div class="card hide" id="cLouver">
-  <p class="lbl" data-t="louvers"></p>
-  <div class="row hide" id="rSwing"><span data-t="swing"></span><button class="sw" id="swing"></button></div>
-  <button class="act hide" id="step" data-t="step"></button>
+<div class="grid">
+  <button class="tile" id="tMode"><svg class="ic"><use id="mIc2" href="#i-auto"/></svg><span class="w"><small data-t="mode"></small><b id="modeV">…</b></span></button>
+  <button class="tile" id="tFan"><svg class="ic"><use href="#i-fan"/></svg><span class="w"><small data-t="fan"></small><b id="fanV">…</b></span><span class="bars" id="fanB"><i></i><i></i><i></i><i></i></span></button>
+  <button class="tile" id="tEco"><svg class="ic"><use href="#i-eco"/></svg><span class="w"><small data-t="eco"></small><b id="ecoV">…</b></span></button>
+  <a class="tile" id="tWeek" href="/schedule"><svg class="ic"><use href="#i-cal"/></svg><span class="w"><small data-t="week"></small><b id="weekV">…</b></span></a>
+  <button class="tile hide" id="tSwing"><svg class="ic"><use href="#i-louver"/></svg><span class="w"><small data-t="swing"></small><b id="swingV">…</b></span></button>
+  <button class="tile hide" id="tStep"><svg class="ic"><use href="#i-louver"/></svg><span class="w"><small data-t="louvers"></small><b data-t="step"></b></span></button>
 </div>
 
 <div class="foot">
@@ -113,95 +183,333 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
   <a href="#" id="lang"></a>
 </div>
 
+<dialog id="dPick"><h2 id="pickT"></h2><div id="pickL"></div></dialog>
+
+<dialog id="dTimer">
+  <h2 data-t="timer"></h2>
+  <div class="tm" id="xOff"></div>
+  <div class="tm" id="xOn"></div>
+  <p class="note" data-t="timerNote"></p>
+  <button class="btn2 full" id="tClose" data-t="close"></button>
+</dialog>
+
 <script>
 const LANG='%LANG%',TMIN=%TMIN%,TMAX=%TMAX%;
 const TX={
- it:{on:'Acceso',off:'Spento',setpoint:'Temperatura',mode:'Modalità',fan:'Ventola',eco:'Economy',
-  settings:'Impostazioni',louvers:'Alette',swing:'Oscillazione',step:'Sposta alette',
+ it:{off:'Spento',setto:'Impostata',mode:'Modalità',fan:'Ventola',eco:'Economy',yesS:'Attivo',noS:'Non attivo',
+  settings:'Impostazioni',louvers:'Alette',swing:'Oscillazione alette',step:'Sposta di un passo',week:'Programma',
+  weekOff:'Non attivo',weekNone:'Nessun orario',weekClock:'In attesa dell\'ora',today:'oggi',tomorrow:'domani',
+  wOn:'Accende',wOff:'Spegne',
+  timer:'Timer',tOff:'Spegni tra',tOn:'Accendi tra',start:'Avvia',cancel:'Annulla',close:'Chiudi',
+  offAt:'Si spegne alle ',onAt:'Si accende alle ',less:'Meno',more:'Più',power:'Accendi o spegni',
+  timerNote:'Il timer vale una sola volta. All\'accensione l\'unità riparte con modalità e temperatura dell\'ultimo uso.',
   newf:'Rilevata una nuova funzione: ',newq:'. Vuoi abilitarla? L\'Atom si riavvierà.',yes:'Abilita',no:'Non ora',restarting:'Riavvio in corso…',
-  update:'Aggiornamento',logout:'Esci',room:'Ambiente',nobus:'Unità non collegata al bus',neterr:'Connessione persa',
-  err:'Errore unità',other:'English',
-  modes:{auto:'Auto',cool:'Freddo',heat:'Caldo',dry:'Deum.',fan:'Ventola'},
-  fans:{auto:'Auto',quiet:'Silenz.',low:'Bassa',med:'Media',high:'Alta'}},
- en:{on:'On',off:'Off',setpoint:'Temperature',mode:'Mode',fan:'Fan',eco:'Economy',
-  settings:'Settings',louvers:'Louvers',swing:'Swing',step:'Move louvers',
+  room:'Ambiente',nobus:'Unità non collegata al bus',neterr:'Connessione persa',
+  err:'Errore unità',other:'English',wd:['lun','mar','mer','gio','ven','sab','dom'],
+  modes:{auto:'Auto',cool:'Freddo',heat:'Caldo',dry:'Deumidifica',fan:'Solo ventola'},
+  fans:{auto:'Auto',quiet:'Silenziosa',low:'Bassa',med:'Media',high:'Alta'}},
+ en:{off:'Off',setto:'Set to',mode:'Mode',fan:'Fan',eco:'Economy',yesS:'On',noS:'Off',
+  settings:'Settings',louvers:'Louvers',swing:'Louver swing',step:'Move one step',week:'Schedule',
+  weekOff:'Off',weekNone:'No events',weekClock:'Waiting for the time',today:'today',tomorrow:'tomorrow',
+  wOn:'On',wOff:'Off',
+  timer:'Timer',tOff:'Turn off in',tOn:'Turn on in',start:'Start',cancel:'Cancel',close:'Close',
+  offAt:'Turns off at ',onAt:'Turns on at ',less:'Less',more:'More',power:'Turn on or off',
+  timerNote:'The timer runs once. When it turns on, the unit starts with the mode and temperature used last.',
   newf:'New feature detected: ',newq:'. Enable it? The Atom will restart.',yes:'Enable',no:'Not now',restarting:'Restarting…',
-  update:'Update',logout:'Log out',room:'Room',nobus:'Unit not connected to the bus',neterr:'Connection lost',
-  err:'Unit error',other:'Italiano',
-  modes:{auto:'Auto',cool:'Cool',heat:'Heat',dry:'Dry',fan:'Fan'},
-  fans:{auto:'Auto',quiet:'Quiet',low:'Low',med:'Med',high:'High'}}
+  room:'Inside',nobus:'Unit not connected to the bus',neterr:'Connection lost',
+  err:'Unit error',other:'Italiano',wd:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  modes:{auto:'Auto',cool:'Cool',heat:'Heat',dry:'Dry',fan:'Fan only'},
+  fans:{auto:'Auto',quiet:'Quiet',low:'Low',med:'Medium',high:'High'}}
 }[LANG];
+document.documentElement.lang=LANG;
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
 $('newYes').textContent=TX.yes;$('newNo').textContent=TX.no;
+$('bTimer').ariaLabel=TX.timer;$('pwr').ariaLabel=TX.power;$('tm').ariaLabel=TX.less;$('tp').ariaLabel=TX.more;
 $('lang').textContent=TX.other;
 $('lang').onclick=e=>{e.preventDefault();location='/lang?l='+(LANG=='it'?'en':'it')+'&r=/'};
 
 const MODES=['auto','cool','heat','dry','fan'],FANS=['auto','quiet','low','med','high'];
-function seg(id,keys,names,key){const c=$(id);keys.forEach(k=>{const b=document.createElement('button');
- b.textContent=names[k];b.dataset.k=k;b.onclick=()=>send({[key]:k});c.appendChild(b)})}
-seg('mode',MODES,TX.modes,'mode');seg('fan',FANS,TX.fans,'fan');
+const p2=n=>String(n).padStart(2,'0'),hm=m=>p2(Math.floor(m/60))+':'+p2(m%60);
+const ico=n=>{const d=document.createElement('div');d.innerHTML='<svg class="ic"><use href="#i-'+n+'"/></svg>';return d.firstChild};
+// a tap outside a dialog closes it
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target==d)d.close()}));
 
-let st=null,pend={};
+let st=null,pend={},down=false;
 function val(k){const p=pend[k];return(p&&Date.now()<p.t)?p.v:(st?st[k]:null)}
+function bars(box,f){box.className='bars'+(f=='auto'?' auto':'');const n=FANS.indexOf(f);[...box.children].forEach((b,i)=>b.className=f!='auto'&&i<n?'f':'')}
+// clock time (on this device) of an event in "s" seconds
+function atTime(s){const d=new Date(Date.now()+s*1000);d.setSeconds(d.getSeconds()+30);return p2(d.getHours())+':'+p2(d.getMinutes())}
+function weekText(w){
+ if(!w.on)return TX.weekOff;
+ if(!w.n)return TX.weekNone;
+ if(!st.clock.ok)return TX.weekClock;
+ const n=w.next;if(!n)return TX.weekNone;
+ const days=Math.round((n.in+st.clock.min*60-n.min*60)/86400);
+ const day=days==0?TX.today:days==1?TX.tomorrow:TX.wd[n.wd];
+ return(n.act==0?TX.wOff:n.act==1?TX.wOn:n.temp+'°')+' '+day+' '+hm(n.min)}
 function render(){
  if(!st)return;
- const on=val('on'),mode=val('mode'),fan=val('fan'),temp=val('temp'),eco=val('eco');
- const s=$('status');
- if(!st.bound){s.textContent=TX.nobus;s.className='err'}
- else if(st.error){s.textContent=TX.err+' '+st.error;s.className='err'}
- else{s.textContent='';s.className=''}
- $('state').textContent=on?TX.on+' · '+TX.modes[mode]:TX.off;
- $('pwr').classList.toggle('on',!!on);
- $('tv').textContent=temp+'°';
+ const on=val('on'),mode=val('mode'),fan=val('fan'),temp=val('temp'),eco=val('eco'),s=$('status');
+ s.textContent=down?TX.neterr:!st.bound?TX.nobus:st.error?TX.err+' '+st.error:'';
+ s.className='err';
+ document.body.dataset.m=mode;
+ $('mIc').setAttribute('href','#i-'+mode);$('mIc2').setAttribute('href','#i-'+mode);
+ $('state').textContent=on?TX.modes[mode]:TX.off;
  $('room').textContent=TX.room+' '+st.room+'°';
- document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('sel',!!on&&b.dataset.k==mode));
- document.querySelectorAll('#fan button').forEach(b=>b.classList.toggle('sel',b.dataset.k==fan));
- $('eco').classList.toggle('on',!!eco);
+ $('pwr').classList.toggle('on',!!on);
+ $('pwr').disabled=!st.bound;$('pwr').classList.toggle('dis',!st.bound);
+ $('modeV').textContent=TX.modes[mode];
+ $('fanV').textContent=TX.fans[fan];bars($('fanB'),fan);
+ $('ecoV').textContent=eco?TX.yesS:TX.noS;$('tEco').classList.toggle('on',!!eco);
+ const tOk=on&&(mode=='auto'||mode=='cool'||mode=='heat');
+ const noSet=mode=='dry'||mode=='fan';
+ $('tv').textContent=noSet?'--':temp;$('tv').classList.toggle('na',noSet);
+ $('prog').setAttribute('stroke-dasharray',(noSet?0:270*Math.max(0,Math.min(1,(temp-TMIN)/(TMAX-TMIN))))+' 360');
+ $('cTemp').classList.toggle('dis',!st.bound||!tOk);
+ ['tMode','tFan','tEco','tSwing','tStep'].forEach(c=>$(c).classList.toggle('dis',!st.bound));
+ // timer and schedule
+ const T=st.timer;
+ $('bTimer').classList.toggle('on',!!(T.on||T.off));
+ $('pOff').classList.toggle('hide',!T.off);$('pOn').classList.toggle('hide',!T.on);
+ if(T.off)$('pOff').lastChild.textContent=TX.offAt+atTime(T.off);
+ if(T.on)$('pOn').lastChild.textContent=TX.onAt+atTime(T.on);
+ $('weekV').textContent=weekText(st.week);$('tWeek').classList.toggle('on',st.week.on&&!!st.week.next);
+ if($('dTimer').open)drawTimers();
+ // optional features
  const F=st.feat||{},sw=val('swing');
- $('cLouver').classList.toggle('hide',!(F.swing&&F.swing.on)&&!(F.louver&&F.louver.on));
- $('rSwing').classList.toggle('hide',!(F.swing&&F.swing.on));
- $('step').classList.toggle('hide',!(F.louver&&F.louver.on));
- $('swing').classList.toggle('on',!!sw);
+ $('tSwing').classList.toggle('hide',!(F.swing&&F.swing.on));
+ $('tStep').classList.toggle('hide',!(F.louver&&F.louver.on));
+ $('tSwing').classList.toggle('on',!!sw);$('swingV').textContent=sw?TX.yesS:TX.noS;
  const nf=Object.keys(F).find(k=>F[k].det&&!F[k].on&&!F[k].dis);
  $('cNew').classList.toggle('hide',!nf);
- if(nf){$('newTxt').textContent=TX.newf+F[nf].name+TX.newq;$('cNew').dataset.f=nf}
- const tOk=on&&(mode=='auto'||mode=='cool'||mode=='heat');
- $('cTemp').classList.toggle('dis',!st.bound||!tOk);
- ['cMode','cFan','cEco'].forEach(c=>$(c).classList.toggle('dis',!st.bound));
- $('pwr').disabled=!st.bound;
+ if(nf&&$('cNew').dataset.f!=nf){$('newTxt').textContent=TX.newf+F[nf].name+TX.newq;$('cNew').dataset.f=nf}
 }
 async function load(){
- try{const r=await fetch('/api/state',{cache:'no-store'});if(r.status==401){location='/login';return}if(!r.ok)throw 0;st=await r.json();render()}
- catch(e){$('status').textContent=TX.neterr;$('status').className='err'}
+ try{const r=await fetch('/api/state',{cache:'no-store'});if(r.status==401){location='/login';return}if(!r.ok)throw 0;st=await r.json();down=false}
+ catch(e){down=true;$('status').textContent=TX.neterr;$('status').className='err'}
+ render()
 }
-async function send(p){
+async function post(u,p){try{const r=await fetch(u,{method:'POST',body:new URLSearchParams(p)});if(r.status==401)location='/login';return r.ok?await r.json():{}}catch(e){return{}}}
+function send(p){
  const t=Date.now()+8000;
  for(const k in p){
   if(k=='power')pend.on={v:p[k]==1,t};
   else if(k=='mode'){pend.mode={v:p[k],t};pend.on={v:true,t}}
-  else if(k=='eco')pend.eco={v:p[k]==1,t};
-  else if(k=='swing')pend.swing={v:p[k]==1,t};
+  else if(k=='eco'||k=='swing')pend[k]={v:p[k]==1,t};
   else if(k=='step')continue;
   else if(k=='temp')pend.temp={v:+p[k],t};
   else pend[k]={v:p[k],t};
  }
- render();
- try{const r=await fetch('/api/set',{method:'POST',body:new URLSearchParams(p)});if(r.status==401)location='/login'}catch(e){}
+ render();post('/api/set',p);
 }
 $('pwr').onclick=()=>send({power:val('on')?0:1});
 $('tm').onclick=()=>{const v=val('temp');if(v>TMIN)send({temp:v-1})};
 $('tp').onclick=()=>{const v=val('temp');if(v<TMAX)send({temp:v+1})};
-$('eco').onclick=()=>send({eco:val('eco')?0:1});
-$('swing').onclick=()=>send({swing:val('swing')?0:1});
-$('step').onclick=()=>send({step:1});
-async function feat(p){try{const r=await fetch('/api/feature',{method:'POST',body:new URLSearchParams(p)});return await r.json()}catch(e){return{}}}
+$('tEco').onclick=()=>send({eco:val('eco')?0:1});
+$('tSwing').onclick=()=>send({swing:val('swing')?0:1});
+$('tStep').onclick=()=>send({step:1});
+
+// mode and fan lists
+function pick(title,keys,names,key,cur,deco){
+ $('pickT').textContent=title;const L=$('pickL');L.innerHTML='';
+ keys.forEach(k=>{const b=document.createElement('button');b.className='opt'+(k==cur?' sel':'');
+  if(k==cur)b.setAttribute('aria-current','true');
+  const s=document.createElement('span');s.textContent=names[k];deco(b,k,s);
+  b.onclick=()=>{$('dPick').close();send({[key]:k})};L.appendChild(b)});
+ $('dPick').showModal()}
+$('tMode').onclick=()=>pick(TX.mode,MODES,TX.modes,'mode',val('on')?val('mode'):null,(b,k,s)=>b.append(ico(k),s));
+$('tFan').onclick=()=>pick(TX.fan,FANS,TX.fans,'fan',val('fan'),(b,k,s)=>{const x=document.createElement('div');
+ x.innerHTML='<i></i><i></i><i></i><i></i>';bars(x,k);b.append(s,x)});
+
+// timers: 30 minute steps up to 24 hours, like the wired remote
+const sel={off:120,on:480};
+const dur=m=>(m>=60?Math.floor(m/60)+' h':'')+(m%60?(m>=60?' ':'')+m%60+' min':'');
+function drawTimers(){[['off','xOff',TX.tOff,TX.offAt],['on','xOn',TX.tOn,TX.onAt]].forEach(([k,id,lab,at])=>{
+ const box=$(id),run=st.timer[k];
+ const key=run?'run':'set';
+ if(box.dataset.k!=key){box.dataset.k=key;
+  box.innerHTML='<p></p><div class="r">'+(run?'':'<button class="step"></button>')+'<span class="v"></span>'+(run?'':'<button class="step"></button>')+'<button class="btn2'+(run?'':' pri')+'"></button></div>';
+  const [p,r]=box.children,b=[...r.querySelectorAll('button')];p.textContent=lab;
+  const act=b.pop();act.textContent=run?TX.cancel:TX.start;act.ariaLabel=act.textContent+': '+lab;
+  act.onclick=async()=>{act.disabled=true;await post('/api/timer',{[k]:run?0:sel[k]});await load();act.disabled=false};
+  if(!run){b[0].append(ico('minus'));b[1].append(ico('plus'));b[0].ariaLabel=TX.less;b[1].ariaLabel=TX.more;
+   b[0].onclick=()=>{sel[k]=Math.max(30,sel[k]-30);drawTimers()};b[1].onclick=()=>{sel[k]=Math.min(1440,sel[k]+30);drawTimers()}}
+ }
+ box.querySelector('p').textContent=run?at+atTime(run):lab;
+ box.querySelector('.v').textContent=run?dur(Math.ceil(run/60)):dur(sel[k])})}
+const openTimer=()=>{if(st){drawTimers();$('dTimer').showModal()}};
+$('bTimer').onclick=$('pOff').onclick=$('pOn').onclick=openTimer;
+$('tClose').onclick=()=>$('dTimer').close();
+
 $('newYes').onclick=async()=>{const f=$('cNew').dataset.f;$('newTxt').textContent=TX.restarting;
  document.querySelectorAll('#cNew button').forEach(b=>b.disabled=true);
- await feat({f,on:1});setTimeout(()=>location.reload(),12000)};
-$('newNo').onclick=async()=>{const f=$('cNew').dataset.f;$('cNew').classList.add('hide');await feat({f,dismiss:1});load()};
+ await post('/api/feature',{f,on:1});setTimeout(()=>location.reload(),12000)};
+$('newNo').onclick=async()=>{const f=$('cNew').dataset.f;$('cNew').classList.add('hide');await post('/api/feature',{f,dismiss:1});load()};
 load();setInterval(()=>{if(!document.hidden)load()},2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+</script></body></html>)HTML";
+
+// ------------------------------------------------------------------
+// Weekly schedule page (item format: see schedule.h)
+// ------------------------------------------------------------------
+static const char SCHEDULE_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.t{font-size:17px;font-weight:600}.note{font-size:13px;color:var(--tx2);line-height:1.4;margin:6px 0 0}
+#clk{margin-top:10px;font-size:14px}
+#msg{font-size:14px;font-weight:600;text-align:center;min-height:20px;margin:0 0 8px}
+.it{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:4px 0}
+.it:first-child{border-top:0}
+.it .open{flex:1;min-width:0;display:flex;align-items:center;gap:14px;border:0;background:none;text-align:left;padding:10px 0}
+.it .tm{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;width:72px;flex:none}
+.it b{display:block;font-size:16px;font-weight:600}.it small{display:block;font-size:13px;color:var(--tx2);margin-top:1px}
+.it.no .open{opacity:.5}
+.empty{color:var(--tx2);margin:4px 0 10px;line-height:1.45}
+.full{width:100%;margin-top:10px}
+.seg{display:grid;gap:6px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.seg button{border:0;border-radius:13px;padding:0 2px;min-height:44px;background:var(--fill);font-size:15px}
+@media(max-width:359px){.seg{gap:4px}.seg button{font-size:13px}}
+.seg button.sel{background:var(--ac);color:var(--on);font-weight:600}
+.f{margin-top:16px}.f>.lbl{margin-bottom:6px}
+input[type=time],select{width:100%;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:8px 12px;font-size:18px}
+.num{display:flex;align-items:center;gap:8px}
+.num button{width:48px;height:48px;border:0;border-radius:15px;background:var(--fill);display:grid;place-items:center;padding:0}
+.num span{flex:1;text-align:center;font-size:24px;font-weight:700}
+.btns{display:flex;gap:8px;margin-top:20px}.btns button{flex:1}
+.del{color:var(--red)}
+#e-err{margin:12px 0 0;font-size:14px;font-weight:600}#e-err:empty{display:none}
+</style></head><body>)HTML" WEB_SYMBOLS R"HTML(
+<div class="card">
+  <div class="row"><h1 data-t="title"></h1><button class="sw" id="on" role="switch"></button></div>
+  <div class="note" data-t="intro"></div>
+  <div id="clk"></div>
+</div>
+<div id="msg" role="status"></div>
+<div class="card"><div id="list"></div><button class="btn2 pri full" id="add" data-t="add"></button></div>
+<div class="card" id="cSkip">
+  <div class="t" data-t="skip"></div><p class="note" style="margin:2px 0 12px" data-t="skipD"></p>
+  <div class="seg" id="skip"></div>
+</div>
+<div class="card"><p class="note" style="margin:0" data-t="remote"></p></div>
+<div class="foot"><a href="/" data-t="back"></a></div>
+
+<dialog id="ed">
+  <h2 id="e-title"></h2>
+  <div class="seg" id="e-act"></div>
+  <div class="f"><label class="lbl" for="e-time" data-t="time"></label><input type="time" id="e-time" required></div>
+  <div class="f"><p class="lbl" data-t="days"></p><div class="seg" id="e-days"></div></div>
+  <div class="f" id="f-mode"><label class="lbl" for="e-mode" data-t="mode"></label><select id="e-mode"></select></div>
+  <div class="f" id="f-temp"><p class="lbl" data-t="temp"></p><div class="num"><button id="e-tm"><svg class="ic"><use href="#i-minus"/></svg></button><span id="e-temp"></span><button id="e-tp"><svg class="ic"><use href="#i-plus"/></svg></button></div></div>
+  <div class="f" id="f-fan"><label class="lbl" for="e-fan" data-t="fan"></label><select id="e-fan"></select></div>
+  <p class="note" id="e-note"></p>
+  <p class="err" id="e-err" role="alert"></p>
+  <div class="btns"><button class="btn2 del" id="e-del" data-t="del"></button><button class="btn2" id="e-no" data-t="cancel"></button><button class="btn2 pri" id="e-ok" data-t="save"></button></div>
+</dialog>
+
+<script>
+const LANG='%LANG%',TMIN=%TMIN%,TMAX=%TMAX%;
+const TX={
+ it:{title:'Programma settimanale',intro:'Accende, spegne o cambia temperatura agli orari scelti.',
+  add:'Aggiungi orario',empty:'Nessun orario. Aggiungi per esempio un\'accensione alle 7:00 nei giorni feriali e uno spegnimento alle 23:00.',
+  skip:'Giorni di pausa',skipD:'Nei giorni scelti il programma non viene eseguito, una volta sola. Poi riprende.',
+  remote:'Gli orari sono eseguiti dall\'Atom, che usa l\'ora di internet. Se usi già i timer del comando a filo, disattivali lì: altrimenti valgono entrambi. Un orario perso da più di 10 minuti, per esempio per un blackout, viene saltato.',
+  back:'‹ Comandi',time:'Ora',days:'Giorni',mode:'Modalità',temp:'Temperatura',fan:'Ventola',del:'Elimina',cancel:'Annulla',save:'Salva',
+  eNew:'Nuovo orario',eEdit:'Modifica orario',acts:['Spegni','Accendi','Temperatura'],keep:'Come impostata',
+  nTemp:'Cambia solo la temperatura, se l\'unità è accesa in Auto, Freddo o Caldo.',
+  noDays:'Scegli almeno un giorno',noTime:'Inserisci l\'ora',max:'Hai raggiunto il numero massimo di orari',
+  saved:'Salvato',fail:'Non salvato: riprova',active:'Attiva',less:'Meno',more:'Più',
+  clock:'Ora dell\'Atom: ',noClock:'L\'Atom non conosce ancora l\'ora: serve internet. Il programma resta fermo.',diff:'. È diversa da quella di questo dispositivo: controlla il fuso orario in Impostazioni.',
+  all:'Tutti i giorni',work:'Lun–ven',wkend:'Sab e dom',wd:['Lun','Mar','Mer','Gio','Ven','Sab','Dom'],
+  modes:['Auto','Freddo','Caldo','Deumidifica','Solo ventola'],fans:['Auto','Silenziosa','Bassa','Media','Alta']},
+ en:{title:'Weekly schedule',intro:'Turns on, turns off or changes the temperature at the times you choose.',
+  add:'Add a time',empty:'No times yet. For example, add a turn on at 7:00 on weekdays and a turn off at 23:00.',
+  skip:'Days off',skipD:'On the chosen days the schedule does not run, once. Then it resumes.',
+  remote:'The schedule runs on the Atom, which gets the time from the internet. If you already use the timers of the wired remote, turn them off there: otherwise both apply. A time missed by more than 10 minutes, for example because of a power cut, is skipped.',
+  back:'‹ Controls',time:'Time',days:'Days',mode:'Mode',temp:'Temperature',fan:'Fan',del:'Delete',cancel:'Cancel',save:'Save',
+  eNew:'New time',eEdit:'Edit time',acts:['Turn off','Turn on','Temperature'],keep:'Leave as it is',
+  nTemp:'Only changes the temperature, if the unit is on in Auto, Cool or Heat.',
+  noDays:'Choose at least one day',noTime:'Enter the time',max:'You reached the maximum number of times',
+  saved:'Saved',fail:'Not saved: try again',active:'Active',less:'Less',more:'More',
+  clock:'Time on the Atom: ',noClock:'The Atom does not know the time yet: it needs internet. The schedule is paused.',diff:'. It differs from the time on this device: check the time zone in Settings.',
+  all:'Every day',work:'Mon–Fri',wkend:'Sat and Sun',wd:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  modes:['Auto','Cool','Heat','Dry','Fan only'],fans:['Auto','Quiet','Low','Medium','High']}
+}[LANG];
+document.documentElement.lang=LANG;
+const $=id=>document.getElementById(id);
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
+$('on').ariaLabel=TX.title;$('e-tm').ariaLabel=TX.less;$('e-tp').ariaLabel=TX.more;
+const p2=n=>String(n).padStart(2,'0'),hm=m=>p2(Math.floor(m/60))+':'+p2(m%60);
+const hasTemp=m=>m<3;
+let st=null,items=[],cur=null,idx=-1;
+
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'err':'ok';if(!bad)setTimeout(()=>{if($('msg').textContent==t)$('msg').textContent=''},2500)}
+function take(j){st=j;items=j.items?j.items.split(';').map(s=>{const v=s.split(',').map(Number);return{en:v[0],days:v[1],min:v[2],act:v[3],mode:v[4],temp:v[5],fan:v[6]}}):[];render()}
+const text=l=>l.map(i=>[i.en?1:0,i.days,i.min,i.act,i.mode,i.temp,i.fan].join()).join(';');
+async function load(){
+ try{const r=await fetch('/api/schedule',{cache:'no-store'});if(r.status==401){location='/login?r=/schedule';return}if(!r.ok)throw 0;take(await r.json())}catch(e){say(TX.fail,1)}}
+async function save(p){
+ try{const r=await fetch('/api/schedule',{method:'POST',body:new URLSearchParams(p)});
+  if(r.status==401){location='/login?r=/schedule';return false}if(!r.ok)throw 0;take(await r.json());say(TX.saved);return true}
+ catch(e){say(TX.fail,1);if(st)render();return false}}
+
+function daysText(d){if(d==127)return TX.all;if(d==31)return TX.work;if(d==96)return TX.wkend;return TX.wd.filter((x,i)=>d>>i&1).join(', ')}
+function whatText(i){return i.act==0?TX.acts[0]:i.act==2?TX.acts[2]+' '+i.temp+'°':
+ TX.acts[1]+' · '+TX.modes[i.mode]+(hasTemp(i.mode)?' '+i.temp+'°':'')+(i.fan?' · '+TX.fan.toLowerCase()+' '+TX.fans[i.fan-1].toLowerCase():'')}
+function render(){
+ $('on').classList.toggle('on',st.week.on);$('on').setAttribute('aria-checked',st.week.on);
+ const c=st.clock,k=$('clk');
+ if(!c.ok){k.textContent=TX.noClock;k.className='err'}
+ else{const n=new Date(),d=Math.abs(n.getHours()*60+n.getMinutes()-c.min),bad=Math.min(d,1440-d)>3;
+  k.textContent=TX.clock+TX.wd[c.wd].toLowerCase()+' '+hm(c.min)+(bad?TX.diff:'');k.className=bad?'err':'sub'}
+ const L=$('list');L.innerHTML='';
+ if(!items.length){const p=document.createElement('p');p.className='empty';p.textContent=TX.empty;L.append(p)}
+ items.map((x,i)=>[x,i]).sort((a,b)=>a[0].min-b[0].min||a[1]-b[1]).forEach(([x,i])=>{
+  const r=document.createElement('div');r.className='it'+(x.en?'':' no');
+  r.innerHTML='<button class="open"><span class="tm"></span><span><b></b><small></small></span></button><button class="sw" role="switch"></button>';
+  r.querySelector('.tm').textContent=hm(x.min);r.querySelector('b').textContent=whatText(x);r.querySelector('small').textContent=daysText(x.days);
+  r.querySelector('.open').onclick=()=>edit(i);
+  const s=r.querySelector('.sw');s.classList.toggle('on',!!x.en);s.setAttribute('aria-checked',!!x.en);s.ariaLabel=TX.active+' '+hm(x.min);
+  s.onclick=()=>save({items:text(items.map((y,j)=>j==i?{...y,en:y.en?0:1}:y))});
+  L.append(r)});
+ $('add').disabled=items.length>=st.max;if($('add').disabled)$('add').textContent=TX.max;else $('add').textContent=TX.add;
+ $('cSkip').classList.toggle('hide',!c.ok||!items.length);
+ [...$('skip').children].forEach((b,i)=>{const on=st.skip>>i&1;b.classList.toggle('sel',!!on);b.setAttribute('aria-pressed',!!on)});
+}
+function chips(id,names,fn){names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>fn(i);$(id).append(b)})}
+chips('skip',TX.wd,i=>save({skip:st.skip^1<<i}));
+chips('e-act',TX.acts,i=>{cur.act=i;draw()});
+chips('e-days',TX.wd,i=>{cur.days^=1<<i;draw()});
+TX.modes.forEach((m,i)=>$('e-mode').add(new Option(m,i)));
+[TX.keep,...TX.fans].forEach((m,i)=>$('e-fan').add(new Option(m,i)));
+$('on').onclick=()=>save({on:st.week.on?0:1});
+
+function draw(){
+ [...$('e-act').children].forEach((b,i)=>{b.classList.toggle('sel',i==cur.act);b.setAttribute('aria-pressed',i==cur.act)});
+ [...$('e-days').children].forEach((b,i)=>{const on=cur.days>>i&1;b.classList.toggle('sel',!!on);b.setAttribute('aria-pressed',!!on)});
+ $('f-mode').classList.toggle('hide',cur.act!=1);$('f-fan').classList.toggle('hide',cur.act!=1);
+ $('f-temp').classList.toggle('hide',cur.act==0||cur.act==1&&!hasTemp(cur.mode));
+ $('e-mode').value=cur.mode;$('e-fan').value=cur.fan;$('e-temp').textContent=cur.temp+'°';
+ $('e-note').textContent=cur.act==2?TX.nTemp:'';$('e-err').textContent='';
+}
+function edit(i){idx=i;cur=i<0?{en:1,days:31,min:420,act:1,mode:0,temp:22,fan:0}:{...items[i]};
+ $('e-title').textContent=i<0?TX.eNew:TX.eEdit;$('e-del').classList.toggle('hide',i<0);
+ $('e-time').value=hm(cur.min);draw();$('ed').showModal()}
+$('add').onclick=()=>edit(-1);
+$('e-mode').onchange=()=>{cur.mode=+$('e-mode').value;draw()};
+$('e-fan').onchange=()=>{cur.fan=+$('e-fan').value};
+$('e-tm').onclick=()=>{if(cur.temp>TMIN)cur.temp--;draw()};
+$('e-tp').onclick=()=>{if(cur.temp<TMAX)cur.temp++;draw()};
+$('e-no').onclick=()=>$('ed').close();
+async function commit(l,p){$('e-ok').disabled=$('e-del').disabled=true;const ok=await save({items:text(l),...p});
+ $('e-ok').disabled=$('e-del').disabled=false;if(ok)$('ed').close();else $('e-err').textContent=TX.fail}
+$('e-ok').onclick=()=>{const v=$('e-time').value;
+ if(!v){$('e-err').textContent=TX.noTime;return}if(!cur.days){$('e-err').textContent=TX.noDays;return}
+ cur.min=+v.slice(0,2)*60+ +v.slice(3,5);
+ // the first item also turns the schedule on
+ commit(idx<0?[...items,cur]:items.map((x,i)=>i==idx?cur:x),idx<0&&!items.length?{on:1}:{})};
+$('e-del').onclick=()=>commit(items.filter((x,i)=>i!=idx),{});
+load();setInterval(()=>{if(!document.hidden&&!$('ed').open)load()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('ed').open)load()});
 </script></body></html>)HTML";
 
 // ------------------------------------------------------------------
@@ -209,12 +517,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 // ------------------------------------------------------------------
 static const char UPDATE_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 input[type=file]{width:100%;margin:8px 0 16px}
-.btn{width:100%;padding:12px;border:0;border-radius:10px;background:#007aff;color:#fff;font-size:16px}
-.btn:disabled{background:#c7c7cc}
-.bar{height:8px;background:#e5e5ea;border-radius:4px;overflow:hidden;margin-top:16px;display:none}
-.fill{height:100%;width:0;background:#34c759;transition:width .2s}
+.btn{width:100%;padding:12px;border:0;border-radius:14px;background:var(--ac);color:var(--on);font-size:16px}
+.btn:disabled{opacity:.45}
+.bar{height:8px;background:var(--fill);border-radius:4px;overflow:hidden;margin-top:16px;display:none}
+.fill{height:100%;width:0;background:var(--ac);transition:width .2s}
 #msg{margin-top:12px;font-size:14px;min-height:20px}
-.note{font-size:12px;color:#8e8e93;margin-top:16px}
+.note{font-size:12px;color:var(--tx2);margin-top:16px}
 </style></head><body>
 <div class="card">
 <h1 data-t="title"></h1>
@@ -266,8 +574,8 @@ b.onclick=()=>{const x=f.files[0];if(!x)return;b.disabled=f.disabled=true;bar.st
 static const char LOGIN_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .logo{display:block;width:84px;height:84px;border-radius:19px;margin:24px auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 h1{text-align:center}.sub{text-align:center;margin-bottom:20px}
-input[type=password]{width:100%;padding:12px;border-radius:10px;border:1px solid #d1d1d6;font-size:16px;margin-bottom:12px;background:transparent;color:inherit}
-.btn{width:100%;padding:12px;border:0;border-radius:10px;background:#007aff;color:#fff;font-size:16px}
+input[type=password]{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);font-size:16px;margin-bottom:12px;background:transparent;color:inherit}
+.btn{width:100%;padding:12px;border:0;border-radius:14px;background:var(--ac);color:var(--on);font-size:16px}
 #msg{text-align:center;margin-top:12px;font-size:14px;min-height:20px}
 .foot{justify-content:center}
 </style></head><body>
@@ -298,29 +606,25 @@ $('lang').onclick=e=>{e.preventDefault();location='/lang?l='+(LANG=='it'?'en':'i
 // Settings page
 // ------------------------------------------------------------------
 static const char SETTINGS_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
-.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #e5e5ea}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
-.row .t{font-size:16px}.row .d{font-size:13px;color:#8e8e93;margin-top:2px}
-.sw{flex:none;width:51px;height:31px;border-radius:16px;border:0;background:#e5e5ea;position:relative}
-.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.sw.on{background:#34c759}.sw.on::after{left:22px}
-.tag{display:inline-block;font-size:11px;padding:2px 6px;border-radius:6px;background:#e5e5ea;color:#8e8e93;margin-left:6px;vertical-align:middle}
-.tag.det{background:#ff9f0a;color:#fff}
-.note{font-size:12px;color:#8e8e93;margin-top:8px}
-.link{display:block;padding:10px 0;border-top:1px solid #e5e5ea}.link:first-of-type{border-top:0}
-.act{width:100%;border:0;border-radius:10px;padding:10px;font-size:15px;background:#e5e5ea;color:#007aff;margin-top:8px}
+.row .t{font-size:16px}.row .d{font-size:13px;color:var(--tx2);margin-top:2px}
+.tag{display:inline-block;font-size:11px;padding:2px 6px;border-radius:6px;background:var(--fill);color:var(--tx2);margin-left:6px;vertical-align:middle}
+.tag.det{background:var(--org);color:var(--card)}
+.note{font-size:12px;color:var(--tx2);margin-top:8px}
+.link{display:block;padding:10px 0;border-top:1px solid var(--line)}.link:first-of-type{border-top:0}
+.act{width:100%;border:0;border-radius:14px;padding:10px;font-size:15px;background:var(--fill);color:var(--ac);margin-top:8px}
 #msg{font-size:14px;min-height:18px;text-align:center;margin-bottom:10px}
 .hstat{display:flex;align-items:center;gap:8px;font-size:16px}
-.dot{width:10px;height:10px;border-radius:50%;background:#8e8e93;flex:none}.dot.ok{background:#34c759}.dot.no{background:#ff9f0a}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--tx2);flex:none}.dot.ok{background:var(--ac)}.dot.no{background:var(--org)}
 .qr{display:block;width:180px;height:180px;margin:16px auto 8px;border-radius:8px;background:#fff}
 .code{text-align:center;font:600 22px ui-monospace,Menlo,monospace;letter-spacing:2px;margin:4px 0 12px}
-.pri{display:block;text-align:center;padding:12px;border-radius:10px;background:#007aff;color:#fff!important;font-size:16px;margin-top:8px}
+.pri{display:block;text-align:center;padding:12px;border-radius:14px;background:var(--ac);color:var(--on)!important;font-size:16px;margin-top:8px}
 .inrow{display:flex;gap:8px;margin-top:8px}
-.inrow input{flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid #d1d1d6;font:16px ui-monospace,Menlo,monospace;background:transparent;color:inherit}
-.inrow button{border:0;border-radius:10px;padding:10px 12px;font-size:15px;background:#e5e5ea;color:#007aff}
-.danger{color:#ff3b30!important}
-.hide{display:none}
-@media(prefers-color-scheme:dark){.sw,.act,.tag,.inrow button{background:#2c2c2e}.row,.link{border-color:#38383a}.inrow input{border-color:#38383a}}
+.inrow input{flex:1;min-width:0;padding:10px;border-radius:14px;border:1px solid var(--line);font:16px ui-monospace,Menlo,monospace;background:transparent;color:inherit}
+.inrow button{border:0;border-radius:14px;padding:10px 12px;font-size:15px;background:var(--fill);color:var(--ac)}
+select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.danger{color:var(--red)!important}
 </style></head><body>
 <div class="card"><h1 data-t="title"></h1><div class="sub">%NAME% &middot; %VER%</div></div>
 <div id="msg"></div>
@@ -335,7 +639,7 @@ static const char SETTINGS_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
     <a class="pri hide" id="addHome" href="#" data-t="addHome"></a>
     <div class="note" id="pairNote"></div>
   </div>
-  <div class="row" style="border-top:1px solid #e5e5ea;margin-top:12px;display:block">
+  <div class="row" style="border-top:1px solid var(--line);margin-top:12px;display:block">
     <div class="t" data-t="newCode"></div>
     <div class="d" data-t="newCodeD"></div>
     <div class="inrow"><input id="codeIn" inputmode="numeric" maxlength="10" placeholder="123-45-678">
@@ -348,6 +652,12 @@ static const char SETTINGS_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
   <p class="lbl" data-t="features"></p>
   <div id="feats"></div>
   <div class="note" data-t="featNote"></div>
+</div>
+
+<div class="card">
+  <p class="lbl" data-t="tz"></p>
+  <select id="tz"></select>
+  <div class="note" id="tzNow"></div>
 </div>
 
 <div class="card">
@@ -372,7 +682,7 @@ static const char SETTINGS_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 <script>
 const LANG='%LANG%';
 const TX={
- it:{title:'Impostazioni',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
+ it:{title:'Impostazioni',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
   featNote:'Attiva solo le funzioni che la tua unità supporta. Attivare o disattivare una funzione riavvia l\'Atom (circa 10 s).',
   auto:'Riconoscimento automatico',autoD:'Osserva il bus senza inviare nulla: se il comando a filo usa una funzione non attiva, ti propone di abilitarla.',
   reset:'Azzera i rilevamenti',diag:'Registra i bit sconosciuti',diagD:'Scrive nella pagina di stato i frame del bus quando cambiano bit non ancora decodificati. Utile per scoprire nuove funzioni.',
@@ -387,7 +697,7 @@ const TX={
   confirmUnpair:'Rimuovere l\'abbinamento con Casa? L\'accessorio dovrà essere aggiunto di nuovo e stanza, scene e automazioni andranno rifatte.',
   unpaired:'Abbinamento rimosso. In Casa elimina l\'accessorio rimasto, poi aggiungilo di nuovo.',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
- en:{title:'Settings',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
+ en:{title:'Settings',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
   featNote:'Enable only the features your unit supports. Enabling or disabling a feature restarts the Atom (about 10 s).',
   auto:'Auto-detection',autoD:'Watches the bus without sending anything: if the wired remote uses a feature that is not enabled, you are offered to enable it.',
   reset:'Reset detections',diag:'Log unknown bits',diagD:'Writes bus frames to the status page when bits that are not decoded yet change. Useful to discover new features.',
@@ -411,8 +721,20 @@ $('lang').onclick=e=>{e.preventDefault();location='/lang?l='+(LANG=='it'?'en':'i
 function say(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent==t)$('msg').textContent=''},3000)}
 async function post(u,p){const r=await fetch(u,{method:'POST',body:new URLSearchParams(p)});
  if(r.status==401){location='/login?r=/settings';return{}}return r.json()}
+const ZONES=[['Lisbon, London, Dublin','WET0WEST,M3.5.0/1,M10.5.0'],['Rome, Paris, Berlin, Madrid','CET-1CEST,M3.5.0,M10.5.0/3'],
+ ['Athens, Helsinki, Kyiv','EET-2EEST,M3.5.0/3,M10.5.0/4'],['Istanbul, Riyadh','<+03>-3'],['Dubai','<+04>-4'],['India','IST-5:30'],
+ ['Bangkok, Jakarta','<+07>-7'],['Singapore, Hong Kong, Perth','<+08>-8'],['Tokyo, Seoul','JST-9'],['Brisbane','AEST-10'],
+ ['Adelaide','ACST-9:30ACDT,M10.1.0,M4.1.0/3'],['Sydney, Melbourne','AEST-10AEDT,M10.1.0,M4.1.0/3'],['Auckland','NZST-12NZDT,M9.5.0,M4.1.0/3'],
+ ['South Africa','SAST-2'],['São Paulo, Buenos Aires','<-03>3'],['New York, Toronto','EST5EDT,M3.2.0,M11.1.0'],['Chicago','CST6CDT,M3.2.0,M11.1.0'],
+ ['Denver','MST7MDT,M3.2.0,M11.1.0'],['Phoenix','MST7'],['Los Angeles','PST8PDT,M3.2.0,M11.1.0'],['Honolulu','HST10'],['UTC','UTC0']];
+ZONES.forEach(z=>$('tz').add(new Option(z[0],z[1])));
+$('tz').ariaLabel=TX.tz;
+$('tz').onchange=async()=>{await post('/api/settings',{tz:$('tz').value});say(TX.saved);load()};
 let st=null;
 function render(){
+ if(![...$('tz').options].some(o=>o.value==st.tz))$('tz').add(new Option(TX.tzOther+' ('+st.tz+')',st.tz));
+ $('tz').value=st.tz;
+ const ck=st.clock;$('tzNow').textContent=ck.ok?TX.tzNow+String(Math.floor(ck.min/60)).padStart(2,'0')+':'+String(ck.min%60).padStart(2,'0'):TX.tzNone;
  $('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
  const box=$('feats');box.innerHTML='';
  for(const k in st.feat){const f=st.feat[k];

@@ -42,7 +42,8 @@
 // It can be changed at any time from the web page or with the serial command  @L it|en
 #define DEFAULT_LANG        "en"
 
-// Time zone for the event log (POSIX format). Default: Central Europe.
+// Default time zone (POSIX format) for the weekly schedule and the event log: Central Europe.
+// It can be changed at any time from the web Settings page.
 #define TIMEZONE            "CET-1CEST,M3.5.0,M10.5.0/3"
 
 // Web pages: http://<atom-ip>:8080/
