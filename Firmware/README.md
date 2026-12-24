@@ -5,7 +5,7 @@ No Home Assistant or bridge is needed: the Atom pairs directly with the Apple Ho
 offers a web page that works from any browser.
 
 <p align="center">
-  <img src="docs/images/preview.png" alt="Web interface: controls (light and dark), login, firmware update" width="900">
+  <img src="docs/images/preview.png" alt="Web interface: controls (light and dark), timers, weekly schedule" width="900">
 </p>
 
 **Features**
