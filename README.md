@@ -267,8 +267,10 @@ The same schematic is available in PDF and Altium format in the `Fuji_HK_V2_R2.0
 
 ### V2_Rev2.0
 
-![V2_Rev2.0 board, top side](docs/images/Fuji_HK_V2_R2.0_top.png)
-![V2_Rev2.0 board, bottom side](docs/images/Fuji_HK_V2_R2.0_bottom.png)
+<p align="center">
+  <img src="docs/images/Fuji_HK_V2_R2.0_top.png" alt="V2_Rev2.0 board, top side" width="49%">
+  <img src="docs/images/Fuji_HK_V2_R2.0_bottom.png" alt="V2_Rev2.0 board, bottom side" width="49%">
+</p>
 
 ### Previous versions
 
