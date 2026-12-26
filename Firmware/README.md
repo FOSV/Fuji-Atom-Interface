@@ -242,6 +242,7 @@ serial monitor. Sharing that log in an issue helps adding new features.
 |---|---|
 | `http://<atom-ip>:8080/` | **Controls** |
 | `http://<atom-ip>:8080/schedule` | **Weekly schedule** |
+| `http://<atom-ip>:8080/history` | **History**: temperature and running hours of the last 12 months |
 | `http://<atom-ip>:8080/settings` | **Settings**: language, time zone, Matter, WiFi, password, optional features, diagnostics |
 | `http://<atom-ip>:8080/wifi` | **WiFi networks** |
 | `http://<atom-ip>:8080/update` | **Firmware update** |
@@ -271,6 +272,8 @@ Wrong passwords are slowed down by one second per attempt.
 - **Fan** tile: Auto, Quiet, Low, Medium, High
 - **Economy** tile: tap to turn it on or off
 - **Schedule** tile: shows the next event and opens the weekly schedule
+- **Today** tile: chart of the room temperature and of the running time of today. Tap it to open the [history](#history).
+  The chart can be hidden in Settings: a *History* button stays in its place
 - Louver tiles (swing, move one step), only when the optional features are enabled
 - Banner offering to enable a feature found by auto-detection
 - Warnings when the bus is not connected or the unit reports an error
@@ -314,6 +317,38 @@ Good to know:
   If someone uses an app or the web page in the meantime, their command wins.
 - Everything is written to the event log.
 
+### History
+
+> New in v3.1.0. Tested on an Atom Lite connected to a real unit; not on a real AtomS3 Lite.
+> The pictures show simulated data.
+
+<p align="center">
+  <img src="docs/images/web-today.png" width="260" alt="Control page with the chart of today">
+  <img src="docs/images/web-history-day.png" width="260" alt="History of one day">
+  <img src="docs/images/web-history-year.png" width="260" alt="History of the last 12 months">
+</p>
+
+The Atom records the room temperature and the state of the air conditioner. The page has four views: day, week, month and
+year. Slide a finger on the chart to read the temperature, mode, set temperature, fan speed and Economy at that time.
+**CSV** downloads all the data.
+
+| Period | Detail |
+|---|---|
+| This week and the previous one (from Monday) | one value per minute |
+| This month and the previous one | one value every half hour |
+| Rest of the last 12 months | one value per hour |
+
+Good to know:
+
+- The unit sends the room temperature in whole degrees: the decimals are averages.
+- When a half hour or an hour has more than one mode or fan speed, only the one used longest is kept.
+- Running hours are the time the unit was on, not the energy it used.
+- Recording needs the time from the internet (NTP) and the bus connected. Otherwise the chart has a gap.
+- A power cut loses at most the last 10 minutes or so, besides the time without power.
+- The history survives restarts and firmware updates. *Erase Flash* over USB deletes it.
+- When the space is full, the oldest data is deleted first. With a very unstable temperature the values per minute can cover
+  less than two weeks: the chart then shows the half hours.
+
 ### Settings page
 
 <p align="center"><img src="docs/images/web-settings.png" width="280" alt="Settings page"></p>
@@ -322,6 +357,8 @@ Good to know:
   Until you choose one, the web pages follow the language of the browser. The event log and the status page
   are in Italian or English only
 - **Time zone** used by the weekly schedule and the event log
+- **Main page**: show or hide the chart of today. Each phone or computer has its own choice, kept for one year in a cookie.
+  Safari and the app on the Home Screen of the iPhone count as two devices
 - **Matter**: pairing status and paired systems, QR code and pairing code, *Add another system*, device type, *Dry* and
   *Economy* outlets, *Remove all Matter pairings*
 - **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
@@ -329,7 +366,9 @@ Good to know:
 - **Password** of the web pages and of the hotspot: it asks for the current one and signs out the other devices.
   If the hotspot is open, it takes the new password the next time it opens
 - **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
-- **Diagnostics**: log of unknown bits
+- **Diagnostics**: log of unknown bits, and the last **firmware crash** with a button to download its report.
+  The report is a copy of part of the memory: it may contain private data such as the WiFi password, so do not publish it.
+  To read it you need the `firmware.elf` of the same version, attached to the release. Tested only with crashes forced in an emulator
 - Links to the status page and firmware update, log out, installed version
 
 ### Install it as an app on iPhone
@@ -397,10 +436,14 @@ connection: otherwise `rejected` has its name and `error` the reason.
 `POST /api/password` with `cur=<current>&new=<new>` changes the password and returns a new cookie.
 
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
-or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`,
+or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`, `today=0|1` (a cookie, only for who asks),
 `tz=<POSIX time zone>`.
 `/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state,
 `fw` (firmware version) and `id` (MAC address of the board, 12 hexadecimal digits).
+
+History endpoints (same cookie): `GET /api/today` (96 bytes: 48 half hours of today) and `GET /api/history` (all the data, binary, format in
+[`include/history.h`](include/history.h)). `GET /api/crash` downloads the last crash report (404 if there is none); `/api/state` returns
+its `size` and `time` in `crash`, or `null`.
 
 The Atom announces itself on the network (mDNS) as `_fujiatom._tcp`, port 8080, with `id` and `fw` in the TXT record.
 
@@ -535,6 +578,7 @@ Firmware/
 │   ├── wifi_manager.h saved networks, automatic hotspot
 │   ├── wifi_known.h   list of saved networks
 │   ├── schedule.h      weekly schedule: format and date logic
+│   ├── history.h       history: compressed format in the flash
 │   └── web_icons.h     web app icons (generated)
 ├── lib/
 │   └── FujiHeatPump/   bus protocol library (bundled, with a frame hook)
@@ -542,7 +586,7 @@ Firmware/
 │   ├── main.cpp        bus task, optional features, timers, web server
 │   ├── matter_store.cpp  where Matter keeps the pairings
 │   └── matter_trim.cpp   parts of the Matter library left out
-├── test/host/          tests of the schedule, of the WiFi and of the bus library that run on a computer
+├── test/host/          tests of the schedule, of the history, of the WiFi and of the bus library that run on a computer
 ├── test/qemu/          the firmware in the emulator
 ├── tools/
 │   ├── gen_pages.py    compresses the web pages at every build
@@ -559,6 +603,9 @@ Firmware/
   and the wired remote always agree. Matter attributes are updated only when a value changes.
 - The Matter pairings are in the `spiffs` partition, because the 20 KB of `nvs` are not enough for everything
   (`src/matter_store.cpp`).
+- The history is in the second half of the 64 KB `coredump` partition (`include/history.h`), so the partitions do not change.
+  The first half stays free for the crash report of ESP-IDF, about 23 KB in the emulator. A larger report would overwrite the
+  first blocks of the history: they are found damaged and used again.
 - A hook in the bundled FujiHeatPump library passes every bus frame to the firmware, which uses it
   for feature auto-detection and for the diagnostic log. Detection only reads frames, it never sends.
 - Language, web password, session token and feature settings are stored in NVS and survive firmware updates.

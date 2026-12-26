@@ -42,7 +42,7 @@ body[data-m=fan]{--ac:#5c6b78;--tint:#dde4ea}
  body[data-m=dry]{--ac:#7cc7c9;--tint:#1f4041}
  body[data-m=fan]{--ac:#a9b8c5;--tint:#303b44}
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:manipulation}
 body{font-family:ui-rounded,"SF Pro Rounded",Montserrat,Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
  background:var(--bg);margin:0;color:var(--tx);
  padding:0 14px calc(16px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
@@ -150,6 +150,11 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .tm .v{flex:1;text-align:center;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .note{font-size:13px;color:var(--tx2);margin:4px 0 14px;line-height:1.4}
 .full{width:100%}
+#day{display:block;padding:0 0 12px;color:var(--tx)}#day .tile{background:none;box-shadow:none;padding-bottom:4px}#day .go{color:var(--tx2)}#day:active{filter:brightness(.95)}#day.min{padding:0}#day.min .tile{padding-bottom:12px}.min small,.min #dayC{display:none}
+#dayC{display:block;width:calc(100% - 28px);height:142px;margin:4px 14px 0}#dayC text{fill:var(--tx2);font-size:12px}#dayC .g{stroke:var(--line)}
+#dayC .v{fill:none;stroke:var(--ac);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+:root{--c0:#f2a600;--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#6a4ce2}
+@media(prefers-color-scheme:dark){:root{--c0:#d28e05;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#9887ef}}
 </style></head><body data-m="auto">)HTML" WEB_SYMBOLS R"HTML(
 <header class="head"><h1>%NAME%</h1><a class="hb" id="gear" href="/settings"><svg class="ic"><use href="#i-gear"/></svg></a></header>
 
@@ -190,6 +195,10 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
   <button class="tile hide" id="tStep"><svg class="ic"><use href="#i-louver"/></svg><span class="w"><small data-t="louvers"></small><b data-t="step"></b></span></button>
 </div>
 
+<a class="card min" id="day" href="/history">
+  <span class="tile"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4v16h16M7.5 15l3.5-4.5 3 2.5 5-6.5"/></svg><span class="w"><small data-t="today1"></small><b id="dayV" data-t="hist"></b></span><svg class="ic go" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></span>
+  <svg id="dayC" aria-hidden="true"></svg>
+</a>
 
 <dialog id="dPick"><h2 id="pickT"></h2><div id="pickL"></div></dialog>
 
@@ -204,7 +213,7 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 <script>
 const LANG='%LANG%',TMIN=%TMIN%,TMAX=%TMAX%;
 const TX={
- it:{off:'Spento',setto:'Impostata',mode:'Modalità',fan:'Ventola',eco:'Economy',yesS:'Attivo',noS:'Non attivo',
+ it:{today1:"Andamento di oggi",hist:"Storico",onFor:"acceso",off:'Spento',setto:'Impostata',mode:'Modalità',fan:'Ventola',eco:'Economy',yesS:'Attivo',noS:'Non attivo',
   settings:'Impostazioni',louvers:'Alette',swing:'Oscillazione alette',step:'Sposta di un passo',week:'Programma',
   weekOff:'Non attivo',weekNone:'Nessun orario',weekClock:'In attesa dell\'ora',today:'oggi',tomorrow:'domani',
   wOn:'Accende',wOff:'Spegne',
@@ -216,7 +225,7 @@ const TX={
   err:'Errore unità',wd:['lun','mar','mer','gio','ven','sab','dom'],
   modes:{auto:'Auto',cool:'Freddo',heat:'Caldo',dry:'Deumidifica',fan:'Solo ventola'},
   fans:{auto:'Auto',quiet:'Silenziosa',low:'Bassa',med:'Media',high:'Alta'}},
- en:{off:'Off',setto:'Set to',mode:'Mode',fan:'Fan',eco:'Economy',yesS:'On',noS:'Off',
+ en:{today1:"Today",hist:"History",onFor:"on for",off:'Off',setto:'Set to',mode:'Mode',fan:'Fan',eco:'Economy',yesS:'On',noS:'Off',
   settings:'Settings',louvers:'Louvers',swing:'Louver swing',step:'Move one step',week:'Schedule',
   weekOff:'Off',weekNone:'No events',weekClock:'Waiting for the time',today:'today',tomorrow:'tomorrow',
   wOn:'On',wOff:'Off',
@@ -228,7 +237,7 @@ const TX={
   err:'Unit error',wd:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   modes:{auto:'Auto',cool:'Cool',heat:'Heat',dry:'Dry',fan:'Fan only'},
   fans:{auto:'Auto',quiet:'Quiet',low:'Low',med:'Medium',high:'High'}},
- es:{off:'Apagado',setto:'Ajustada',mode:'Modo',fan:'Ventilador',eco:'Economy',yesS:'Activo',noS:'No activo',
+ es:{today1:"Evolución de hoy",hist:"Historial",onFor:"encendido",off:'Apagado',setto:'Ajustada',mode:'Modo',fan:'Ventilador',eco:'Economy',yesS:'Activo',noS:'No activo',
   settings:'Ajustes',louvers:'Lamas',swing:'Oscilación de lamas',step:'Mover un paso',week:'Programa',
   weekOff:'No activo',weekNone:'Sin horarios',weekClock:'Esperando la hora',today:'hoy',tomorrow:'mañana',
   wOn:'Enciende',wOff:'Apaga',
@@ -240,7 +249,7 @@ const TX={
   err:'Error de la unidad',wd:['lun','mar','mié','jue','vie','sáb','dom'],
   modes:{auto:'Auto',cool:'Frío',heat:'Calor',dry:'Deshumidificar',fan:'Solo ventilador'},
   fans:{auto:'Auto',quiet:'Silencioso',low:'Baja',med:'Media',high:'Alta'}},
- de:{off:'Aus',setto:'Eingestellt',mode:'Modus',fan:'Lüfter',eco:'Economy',yesS:'Ein',noS:'Aus',
+ de:{today1:"Verlauf heute",hist:"Verlauf",onFor:"ein",off:'Aus',setto:'Eingestellt',mode:'Modus',fan:'Lüfter',eco:'Economy',yesS:'Ein',noS:'Aus',
   settings:'Einstellungen',louvers:'Lamellen',swing:'Lamellen schwenken',step:'Einen Schritt bewegen',week:'Zeitplan',
   weekOff:'Aus',weekNone:'Keine Zeiten',weekClock:'Wartet auf die Uhrzeit',today:'heute',tomorrow:'morgen',
   wOn:'Ein',wOff:'Aus',
@@ -252,7 +261,7 @@ const TX={
   err:'Gerätefehler',wd:['Mo','Di','Mi','Do','Fr','Sa','So'],
   modes:{auto:'Auto',cool:'Kühlen',heat:'Heizen',dry:'Entfeuchten',fan:'Nur Lüfter'},
   fans:{auto:'Auto',quiet:'Leise',low:'Niedrig',med:'Mittel',high:'Hoch'}},
- fr:{off:"Éteint",setto:"Réglée à",mode:"Mode",fan:"Ventilateur",eco:"Economy",yesS:"Actif",noS:"Inactif",
+ fr:{today1:"Évolution du jour",hist:"Historique",onFor:"allumé",off:"Éteint",setto:"Réglée à",mode:"Mode",fan:"Ventilateur",eco:"Economy",yesS:"Actif",noS:"Inactif",
   settings:"Réglages",louvers:"Volets",swing:"Oscillation des volets",step:"Déplacer d'un cran",week:"Programme",
   weekOff:"Inactif",weekNone:"Aucun horaire",weekClock:"En attente de l'heure",today:"aujourd'hui",tomorrow:"demain",
   wOn:"Allume",wOff:"Éteint",
@@ -328,9 +337,10 @@ function render(){
  if(nf&&$('cNew').dataset.f!=nf){$('newTxt').textContent=TX.newf+F[nf].name+TX.newq;$('cNew').dataset.f=nf}
 }
 async function load(){
+ const was=st&&st.today;
  try{const r=await fetch('/api/state',{cache:'no-store'});if(r.status==401){location='/login';return}if(!r.ok)throw 0;st=await r.json();down=false}
  catch(e){down=true;$('status').textContent=TX.neterr;$('status').className='err'}
- render()
+ render();if(st&&st.today!=was)loadDay()
 }
 async function post(u,p){try{const r=await fetch(u,{method:'POST',body:new URLSearchParams(p)});if(r.status==401)location='/login';return r.ok?await r.json():{}}catch(e){return{}}}
 function send(p){
@@ -391,6 +401,27 @@ $('newYes').onclick=async()=>{const f=$('cNew').dataset.f;$('newTxt').textConten
 $('newNo').onclick=async()=>{const f=$('cNew').dataset.f;$('cNew').classList.add('hide');await post('/api/feature',{f,dismiss:1});load()};
 load();setInterval(()=>{if(!document.hidden)load()},2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+// chart of today: line = temperature, coloured band = unit on, by mode
+let dayB=null;
+function drawDay(){
+ const l=[],c=$('dayC');let on=0;
+ if(dayB&&st.today)for(let i=0;i<48;i++){const a=dayB[2*i],b=dayB[2*i+1];if(a<255){l.push({i,a:a/4,m:b>>5,n:b&31});on+=b&31}}
+ $('day').classList.toggle('min',!l.length);   // no data, or hidden in Settings
+ if(!l.length){$('dayV').textContent=TX.hist;return}
+ const v=l.map(p=>p.a),mn=Math.min(...v),mx=Math.max(...v),r=x=>Math.round(x)+'°',h=Math.floor(on/60);
+ $('dayV').textContent=(r(mn)==r(mx)?r(mn):Math.round(mn)+'–'+r(mx))+(on?' · '+TX.onFor+' '+(h?h+' h ':'')+(on%60||!h?on%60+' min':''):'');
+ const w=c.clientWidth,X=i=>+(28+i/48*(w-30)).toFixed(1);let lo=Math.floor(mn-.3),hi=Math.ceil(mx+.3),s=1;while((hi-lo)/s>3)s++;hi=lo+Math.ceil((hi-lo)/s)*s;
+ const Y=t=>+(6+(hi-t)/(hi-lo)*94).toFixed(1);let g='';
+ for(let t=lo;t<=hi;t+=s)g+='<path class="g" d="M28 '+Y(t)+'H'+w+'"/><text x="0" y="'+(Y(t)+4)+'">'+t+'°</text>';
+ [0,6,12,18,24].forEach(t=>g+='<text x="'+X(t*2)+'" y="140" text-anchor="'+(t==24?'end':'middle')+'">'+t+'</text>');
+ g+='<svg x="3" y="107" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--tx2)" stroke-width="2.4" stroke-linecap="round"><use href="#i-power"/></svg><rect x="28" y="111" width="'+(w-30)+'" height="7" rx="3.5" fill="var(--fill)"/>';
+ let q='';l.forEach((p,j)=>{const prev=l[j-1];q+=(prev&&prev.i==p.i-1?'L':(prev?'H'+X(prev.i+1):'')+'M'+X(p.i)+' '+Y(p.a)+'L')+X(p.i+.5)+' '+Y(p.a);
+  // a half hour that is only partly on: the band touches the neighbour that is on
+  if(p.n){const f=p.n/30,nx=l[j+1],end=f<1&&nx&&nx.n?1-f:0;g+='<rect x="'+X(p.i+end)+'" y="111" width="'+Math.max(2,(w-30)/48*f+.4)+'" height="7" fill="var(--c'+p.m+')"/>'}});
+ c.innerHTML=g+'<path class="v" d="'+q+'"/>'}
+async function loadDay(){if(st&&st.today)try{const r=await fetch('/api/today',{cache:'no-store'});if(!r.ok)throw 0;dayB=new Uint8Array(await r.arrayBuffer());if(dayB.length<96)dayB=null}catch(e){}drawDay()}
+setInterval(()=>{if(!document.hidden)loadDay()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadDay()});addEventListener('resize',drawDay);
 </script></body></html>)HTML";
 
 // ------------------------------------------------------------------
@@ -591,6 +622,285 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('ed').
 </script></body></html>)HTML";
 
 // ------------------------------------------------------------------
+// History page. The format of the data is described in history.h
+// ------------------------------------------------------------------
+static const char HISTORY_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
+.top{display:flex;flex-direction:column;gap:6px;max-width:460px;margin:0 auto 12px}
+.seg{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg button{border:0;padding:0;border-radius:13px;min-height:44px;background:var(--card);font-size:15px;box-shadow:var(--sh)}
+.seg button.sel{background:var(--ac);color:var(--on);font-weight:600}
+.nav{display:flex;align-items:center;gap:8px}
+.nav b{flex:1;text-align:center;font-size:17px;font-weight:600}
+.nav small{display:block;font-size:13px;font-weight:400;color:var(--tx2);min-height:18px}.nav small:empty{display:none}#per::first-letter{text-transform:uppercase}
+.nav button{width:46px;height:46px;border:0;border-radius:15px;padding:0;background:none;display:grid;place-items:center}
+.nav button:disabled{opacity:.25}
+.rd{display:flex;align-items:center;gap:10px;min-height:73px;align-items:flex-start;margin-bottom:4px}
+.rd div{flex:1;min-width:0}.rd b{display:block;font-size:30px;line-height:1.15}.rd small{display:block;font-size:14px;color:var(--tx2);margin-top:2px;min-height:20px}
+.st{display:flex;gap:6px}.st button{width:46px;height:46px;border:0;border-radius:15px;padding:0;background:var(--fill);display:grid;place-items:center}
+.go{border:0;border-radius:99px;min-height:44px;padding:0 16px;background:var(--tint);color:var(--ac);font-size:14px;font-weight:600;flex:none}
+.cu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;min-height:46px;margin-bottom:8px;font-size:14px;align-content:center}
+.cu span{color:var(--tx2);min-width:0}.cu b{color:var(--tx);font-weight:600}.cu p{grid-column:1/-1;margin:0;color:var(--tx2)}
+.ch{display:block;width:100%;touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:8px}
+.ch,.ch:focus-visible{outline:0}.kb .ch:focus{outline:2px solid var(--ac);outline-offset:2px}
+.ch text{fill:var(--tx2);font-size:12px;font-variant-numeric:tabular-nums}
+.v{fill:none;stroke:var(--ac);stroke-linejoin:round;stroke-linecap:round}
+.ch .g{stroke:var(--line)}.ch .x{stroke:var(--tx2)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px;color:var(--tx2)}
+.lg span{display:flex;align-items:center;gap:6px}.lg b{color:var(--tx);font-weight:600}
+.lg svg{flex:none}
+details{margin-top:12px;border-top:1px solid var(--line)}
+summary{padding:12px 0 0;font-size:15px;color:var(--ac);cursor:pointer;min-height:32px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:7px 0 7px 6px;border-top:1px solid var(--line);font-weight:400}
+th{color:var(--tx2);border:0;font-size:13px}td:first-child,th:first-child{text-align:left;padding-left:0}
+.note{font-size:13px;color:var(--tx2);line-height:1.4;margin:12px 0 0}.full{width:100%}
+@media(max-width:374px){.cu{min-height:63px}.seg button{font-size:13px}}
+#msg{text-align:center;font-weight:600}#msg:empty{display:none}
+:root{--cool:#257de0;--heat:#f47230;--dry:#00b894;--fan:#6a4ce2;--auto:#f2a600}
+@media(prefers-color-scheme:dark){:root{--cool:#338ced;--heat:#e76624;--dry:#00a888;--fan:#9887ef;--auto:#d28e05}}
+</style></head><body>
+<header class="head"><a class="hb" id="back" href="/">)HTML" WEB_BACK R"HTML(<h1 data-t="title"></h1></header>
+<div class="card" id="msg" role="status"></div>
+<div id="main" class="hide">
+<div class="top">
+  <div class="seg" id="seg"></div>
+  <div class="nav"><button id="prev"><svg class="ic" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><b aria-live="polite"><span id="per" style="display:inline-block"></span><small id="res"></small></b><button id="next"><svg class="ic" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button></div>
+</div>
+<div class="card">
+  <p class="lbl" data-t="room"></p>
+  <div class="rd"><div aria-live="polite"><b id="t1"></b><small id="t2"></small></div><span class="st hide" id="ts"><button id="sp"><svg class="ic" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button id="sn"><svg class="ic" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button></span><button class="go hide" id="tg"></button></div>
+  <div class="cu" id="cu"></div>
+  <svg class="ch" id="tc" tabindex="0" role="img"></svg>
+  <div class="lg" id="tl"></div>
+</div>
+<div class="card">
+  <p class="lbl" data-t="run"></p>
+  <div class="rd"><div aria-live="polite"><b id="r1"></b><small id="r2"></small></div><button class="go hide" id="rg"></button></div>
+  <svg class="ch" id="rc" tabindex="0" role="img"></svg>
+  <div class="lg" id="rl"></div>
+</div>
+<div class="card">
+  <button class="btn2 full" id="csv" data-t="csv"></button>
+  <details id="det"><summary data-t="table"></summary><div id="tb"></div></details>
+  <p class="note" data-t="note"></p>
+</div>
+</div>
+
+<script>
+const LANG='%LANG%';
+const TX={
+ it:{hint:'Scorri il dito sul grafico per vedere modalità, temperatura impostata, ventola e opzioni.',cu:['Modalità','Impostata','Ventola','Opzioni'],no:'Nessuna',swing:'Alette',fans:['Auto','Silenziosa','Bassa','Media','Alta'],title:'Storico',res:['un dato al minuto','un dato ogni mezz\'ora','un dato all\'ora'],v:['Giorno','Settimana','Mese','Anno'],room:'Temperatura ambiente',run:'Ore di accensione',avg:'media',set:'impostata',off:'Spento',none:'Nessun dato',
+  today:'Oggi',yest:'Ieri',last:'Ultimi 12 mesi',goD:'Apri giorno',goM:'Apri mese',perDay:'al giorno',csv:'Scarica tutti i dati in CSV',table:'Mostra la tabella',when:'Quando',on:'Acceso',
+  prev:'Precedente',next:'Successivo',load:'Caricamento…',fail:'Dati non disponibili: riprova',empty:'Lo storico comincia adesso: il primo dato arriva tra un minuto.',
+  note:'L\'Atom registra un dato al minuto per questa settimana e la precedente, uno ogni mezz\'ora per questo mese e il precedente, uno all\'ora per il resto dell\'anno. Quando lo spazio finisce si cancellano i dati più vecchi. L\'unità comunica la temperatura a gradi interi: i decimali sono medie. Le ore contano il tempo in cui l\'unità è accesa, non il consumo.',
+  modes:['Auto','Freddo','Caldo','Deumidifica','Solo ventola'],h:['data e ora','durata (min)','media','minima','massima','impostata','modalità','minuti acceso','ventola','economy','oscillazione alette']},
+ en:{hint:'Slide your finger on the chart to see mode, set temperature, fan and options.',cu:['Mode','Set to','Fan','Options'],no:'None',swing:'Swing',fans:['Auto','Quiet','Low','Medium','High'],title:'History',res:['one value per minute','one value every half hour','one value per hour'],v:['Day','Week','Month','Year'],room:'Room temperature',run:'Running hours',avg:'average',set:'set to',off:'Off',none:'No data',
+  today:'Today',yest:'Yesterday',last:'Last 12 months',goD:'Open day',goM:'Open month',perDay:'per day',csv:'Download all data as CSV',table:'Show the table',when:'When',on:'On',
+  prev:'Previous',next:'Next',load:'Loading…',fail:'Data not available: try again',empty:'The history starts now: the first value arrives in a minute.',
+  note:'The Atom stores one value per minute for this week and the previous one, one every half hour for this month and the previous one, and one per hour for the rest of the year. When the space runs out, the oldest data is erased. The unit reports whole degrees: decimals are averages. Hours count the time the unit is on, not its consumption.',
+  modes:['Auto','Cool','Heat','Dry','Fan only'],h:['date and time','duration (min)','average','minimum','maximum','set to','mode','minutes on','fan','economy','louver swing']},
+ es:{hint:'Desliza el dedo por el gráfico para ver modo, temperatura ajustada, ventilador y opciones.',cu:['Modo','Ajustada','Ventilador','Opciones'],no:'Ninguna',swing:'Lamas',fans:['Auto','Silencioso','Baja','Media','Alta'],title:'Historial',res:['un dato por minuto','un dato cada media hora','un dato por hora'],v:['Día','Semana','Mes','Año'],room:'Temperatura interior',run:'Horas de encendido',avg:'media',set:'ajustada',off:'Apagado',none:'Sin datos',
+  today:'Hoy',yest:'Ayer',last:'Últimos 12 meses',goD:'Abrir día',goM:'Abrir mes',perDay:'al día',csv:'Descargar todos los datos en CSV',table:'Mostrar la tabla',when:'Cuándo',on:'Encendido',
+  prev:'Anterior',next:'Siguiente',load:'Cargando…',fail:'Datos no disponibles: inténtalo de nuevo',empty:'El historial empieza ahora: el primer dato llega en un minuto.',
+  note:'El Atom guarda un dato por minuto de esta semana y la anterior, uno cada media hora de este mes y el anterior, y uno por hora del resto del año. Cuando se acaba el espacio, se borran los datos más antiguos. La unidad comunica grados enteros: los decimales son medias. Las horas cuentan el tiempo en que la unidad está encendida, no el consumo.',
+  modes:['Auto','Frío','Calor','Deshumidificar','Solo ventilador'],h:['fecha y hora','duración (min)','media','mínima','máxima','ajustada','modo','minutos encendido','ventilador','economy','oscilación de lamas']},
+ de:{hint:'Mit dem Finger über das Diagramm streichen: Modus, eingestellte Temperatur, Lüfter und Optionen.',cu:['Modus','Eingestellt','Lüfter','Optionen'],no:'Keine',swing:'Lamellen',fans:['Auto','Leise','Niedrig','Mittel','Hoch'],title:'Verlauf',res:['ein Wert pro Minute','ein Wert pro halbe Stunde','ein Wert pro Stunde'],v:['Tag','Woche','Monat','Jahr'],room:'Raumtemperatur',run:'Betriebsstunden',avg:'Mittel',set:'eingestellt',off:'Aus',none:'Keine Daten',
+  today:'Heute',yest:'Gestern',last:'Letzte 12 Monate',goD:'Tag öffnen',goM:'Monat öffnen',perDay:'pro Tag',csv:'Alle Daten als CSV laden',table:'Tabelle anzeigen',when:'Wann',on:'Ein',
+  prev:'Zurück',next:'Weiter',load:'Wird geladen…',fail:'Daten nicht verfügbar: versuche es erneut',empty:'Der Verlauf beginnt jetzt: Der erste Wert kommt in einer Minute.',
+  note:'Der Atom speichert für diese und die vorige Woche einen Wert pro Minute, für diesen und den vorigen Monat einen pro halbe Stunde und für den Rest des Jahres einen pro Stunde. Wenn der Platz ausgeht, werden die ältesten Daten gelöscht. Das Gerät meldet ganze Grad: Nachkommastellen sind Mittelwerte. Gezählt wird die eingeschaltete Zeit, nicht der Verbrauch.',
+  modes:['Auto','Kühlen','Heizen','Entfeuchten','Nur Lüfter'],h:['Datum und Uhrzeit','Dauer (min)','Mittel','Minimum','Maximum','eingestellt','Modus','Minuten ein','Lüfter','Economy','Lamellen schwenken']},
+ fr:{hint:'Glissez le doigt sur le graphique pour voir mode, température réglée, ventilateur et options.',cu:['Mode','Réglée à','Ventilateur','Options'],no:'Aucune',swing:'Volets',fans:['Auto','Silencieux','Faible','Moyen','Fort'],title:"Historique",res:['une valeur par minute','une valeur par demi-heure','une valeur par heure'],v:["Jour",'Semaine',"Mois","Année"],room:"Température intérieure",run:"Heures de marche",avg:"moyenne",set:"réglée à",off:"Éteint",none:"Aucune donnée",
+  today:"Aujourd'hui",yest:"Hier",last:"12 derniers mois",goD:"Ouvrir le jour",goM:"Ouvrir le mois",perDay:"par jour",csv:"Télécharger les données en CSV",table:"Afficher le tableau",when:"Quand",on:"Allumé",
+  prev:"Précédent",next:"Suivant",load:"Chargement…",fail:"Données indisponibles : réessayez",empty:'L\'historique commence maintenant : la première valeur arrive dans une minute.',
+  note:"L'Atom enregistre une valeur par minute pour cette semaine et la précédente, une par demi-heure pour ce mois et le précédent, et une par heure pour le reste de l'année. Quand il n'y a plus de place, les données les plus anciennes sont effacées. L'unité communique des degrés entiers : les décimales sont des moyennes. Les heures comptent le temps où l'unité est allumée, pas la consommation.",
+  modes:["Auto","Froid","Chaud","Déshumidifier","Ventilation"],h:["date et heure",'durée (min)',"moyenne","minimum","maximum","réglée à","mode","minutes allumé",'ventilateur','economy','oscillation des volets']}
+}[LANG];
+document.documentElement.lang=LANG;
+const $=id=>document.getElementById(id);
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
+$('back').ariaLabel={it:'Indietro',en:'Back',es:'Atrás',de:'Zurück',fr:'Retour'}[LANG];
+$('prev').ariaLabel=TX.prev;$('next').ariaLabel=TX.next;$('tc').ariaLabel=TX.room;$('rc').ariaLabel=TX.run;
+
+// /api/history: the 8 blocks of history.h, then the hour and the half hour in progress (16 bytes each)
+const ORD=[1,2,3,4,0],COL=['auto','cool','heat','dry','fan'];
+const DF=(o,d)=>new Intl.DateTimeFormat(LANG,o).format(d);
+const nf=(n,k=1)=>n.toLocaleString(LANG,{minimumFractionDigits:k,maximumFractionDigits:k});
+const p2=n=>String(n).padStart(2,'0');
+const dur=m=>{m=Math.round(m);const h=Math.floor(m/60);return h>99?Math.round(m/60).toLocaleString(LANG)+' h':(h?h+' h ':'')+(m%60||!h?m%60+' min':'')};
+const D=(y,m,d)=>new Date(y,m,d,12),key=d=>d.getFullYear()*372+d.getMonth()*31+d.getDate()-1;
+let s0,days=new Map(),first,last,view=0,cur,T=[],R=[],sT=-1,sR=-1,G={};
+
+const one=(i,n)=>[0,1,2,3,4].map(j=>j==i?n:0);
+function sum(l){ // l: samples, or sums of them. w: minutes that a sample stands for
+ const s={n:0,w:0,a:0,lo:99,hi:0,on:0,m:[0,0,0,0,0],f:[0,0,0,0,0],s0:99,s1:0,eco:0,sw:0};
+ for(const r of l)if(r&&r.n){s.n+=r.n;s.w+=r.w;s.a+=r.a*r.w;s.lo=Math.min(s.lo,r.lo);s.hi=Math.max(s.hi,r.hi);s.on+=r.on;s.eco+=r.eco;s.sw+=r.sw;
+  for(let i=0;i<5;i++){s.m[i]+=r.m[i];s.f[i]+=r.f[i]}s.s0=Math.min(s.s0,r.s0);s.s1=Math.max(s.s1,r.s1)}
+ if(s.n)s.a/=s.w;return s}
+// k: 0 minutes, 1 half hours, 2 hours
+const SL=[1440,48,24],W=[1,30,60];
+function add(k,time,r){
+ const d=new Date(time*W[k]*6e4),y=key(d);if(!days.has(y))days.set(y,[[],[],[]]);
+ const l=days.get(y)[k],i=Math.floor((d.getHours()*60+d.getMinutes())/W[k]);l[i]=l[i]&&k?sum([l[i],r]):r}
+function sample(a,lo,hi,set,mode,fan,eco,sw,on,w){set=on?set:0;return{n:1,w,a,lo,hi,on,s0:set||99,s1:set,eco:eco*on,sw:sw*on,m:one(mode,on),f:one(fan,on)}}
+function take(b){
+ const u=new Uint8Array(b),u4=o=>(u[o]|u[o+1]<<8|u[o+2]<<16|u[o+3]<<24)>>>0;days=new Map();if(!u.length)return;
+ const bits=(o,e,k)=>{let t=u4(o),p=(o+8)*8,a=80,on=0,q=[];if(t==0xFFFFFFFF)return;s0[k]=Math.min(s0[k],t);
+  const b=n=>{let v=0;while(n--){v=v*2+(p<e*8?u[p>>3]>>7-(p&7)&1:1);p++}return v};
+  for(;;){let n=0;while(n<10&&b(1))n++;
+   if(n>9)return;if(n==9){t+=b(14);continue}
+   const z=2**n-1+b(n);a+=z&1?-(z+1)/2:z/2;
+   let lo=Math.floor(a/4),hi=Math.ceil(a/4);if(b(1)){lo-=b(2);hi+=b(2)}
+   if(b(1))on=b(1)?b(6):on?0:W[k];
+   if(on&&b(1))q=[b(4),b(3),b(3),b(1),b(1)];
+   add(k,t++,sample(a/4,lo,hi,q[0]&&q[0]+15,q[1],q[2],q[3],q[4],on,W[k]))}};
+ s0=[1e12,1e12,1e12];
+ for(let i=0;i<6;i++)bits(i*4096,(i+1)*4096,i<4?2:1);
+ bits(32768,32784,2);bits(32784,32800,1);
+ const now=Math.floor(Date.now()/6e4);let s,m;
+ [6,7].map(i=>i*4096).filter(o=>u4(o)!=0xFFFFFFFF).sort((x,y)=>u4(x)-u4(y)).forEach(o=>{
+  const e=o+4096;let c=u4(o),r=null;s0[0]=Math.min(s0[0],c);
+  const to=n=>{if(r)while(m<n)add(0,m++,r);m=n};
+  if(s&&c-m<=10)r=s,to(c);r=null;m=c;
+  for(let q=o+8;q<e&&u[q]<255;){
+   const x=u[q];
+   if(x==0xC0){r=null;m=u4(q+1);q+=5;continue}
+   if(x>127){const v=(u[q]<<24|u[q+1]<<16|u[q+2]<<8|u[q+3])>>>0,g=(p,n)=>v>>>p&(1<<n)-1;to(m+g(25,5));
+    const T=g(19,6),st=g(14,4);r=sample(T,T,T,st&&st+15,g(11,3),g(8,3),g(7,1),g(6,1),g(18,1),1);q+=4}
+   else{to(m+(x&31));const d=[0,1,-1][x>>5];if(d&&r)r={...r,a:r.a+d,lo:r.a+d,hi:r.a+d};q++}}
+  s=r});
+ if(s)for(const e=Math.min(now,m+10);m<=e;)add(0,m++,s);
+ days.forEach(x=>x.s=sum(x[2]));
+ const f=[...days.keys()].sort((a,b)=>a-b)[0],l=new Date();
+ first=D(Math.floor(f/372),Math.floor(f%372/31),f%31+1);last=D(l.getFullYear(),l.getMonth(),l.getDate());if(!cur)cur=last}
+const day=d=>(days.get(key(d))||{}).s,dim=d=>new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),plus=(d,n)=>D(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const age=d=>Math.round((last-d)/864e5),monday=d=>plus(d,-((d.getDay()+6)%7));
+// minutes in the current and in the previous week, half hours in the current and in the previous month, then hours
+// (or the next level, if the finer one was already erased)
+const fine=d=>{let k=d>=plus(monday(last),-7)?0:d>=D(last.getFullYear(),last.getMonth()-1,1)?1:2;while(k<2&&s0[k]*W[k]*6e4>d-432e5&&key(d)!=key(first))k++;return k};
+
+// T: points of the temperature chart, R: bars. x from 0 to 1
+const clock=m=>p2(Math.floor(m/60))+':'+p2(m%60),WD={weekday:'short',day:'numeric',month:'short'};let kT;
+function slots(d,k,f){const x=days.get(key(d)),l=[];for(let i=0;i<SL[k];i++)l.push(f({s:x&&x[k][i]},i*W[k],i));return l}
+function build(){
+ const y=cur.getFullYear(),m=cur.getMonth();T=[];R=[];kT=-1;
+ const hours=k=>slots(cur,k,(p,a,i)=>({...p,x:(i+.5)/SL[k],t:clock(a)+(k?'–'+clock(a+W[k]):''),k:clock(a)}));
+ if(view==0){kT=fine(cur);R=hours(kT||1);T=kT?R:hours(0)}
+ else if(view==1){kT=fine(monday(cur))||1;
+  for(let j=0;j<7;j++){const d=plus(monday(cur),j),w=DF({weekday:'short'},d);
+   T.push(...slots(d,kT,(p,a,i)=>({...p,d,x:(j+(i+.5)/SL[kT])/7,t:w+' '+clock(a)+'–'+clock(a+W[kT])})));
+   R.push({x:(j+.5)/7,d,s:day(d),t:DF(WD,d),k:DF({weekday:'short',day:'numeric'},d),l:w})}}
+ else if(view==2){const n=dim(cur);
+  for(let i=1;i<=n;i++){const d=D(y,m,i);T.push({x:(i-.5)/n,d,s:day(d),t:DF(WD,d),k:DF({weekday:'short',day:'numeric'},d)})}R=T}
+ else for(let i=0;i<12;i++){const a=D(last.getFullYear(),last.getMonth()-11+i,1),n=dim(a),l=[];
+  for(let j=1;j<=n;j++){const d=D(a.getFullYear(),a.getMonth(),j),s=day(d);l.push(s);T.push({x:(i+(j-.5)/n)/12,d,s,t:DF(WD,d)})}
+  R.push({x:(i+.5)/12,d:a,s:sum(l),nd:l.filter(s=>s&&s.n).length,t:DF({month:'short',year:'numeric'},a),k:DF({month:'short',year:'2-digit'},a)})}
+}
+const L=30,H=168,B=22,P=8,has=p=>p&&p.s&&p.s.n;
+function step(r,l){return l.find(x=>r/x<=4)||l[l.length-1]}
+function frame(id,lo,hi,st,u){
+ const w=$(id).clientWidth,X=x=>L+x*(w-L-2),Y=v=>P+(hi-v)/(hi-lo)*(H-B-P);
+ $(id).setAttribute('viewBox','0 0 '+w+' '+H);$(id).setAttribute('height',H);
+ let g='';for(let v=lo;v<=hi+.01;v+=st)g+='<path class="g" d="M'+L+' '+Y(v)+'H'+w+'"/><text x="0" y="'+(Y(v)+4)+'">'+v+u+'</text>';
+ const t=(x,s,a='middle')=>g+='<text x="'+X(x)+'" y="'+(H-4)+'" text-anchor="'+a+'">'+s+'</text>';
+ if(view==0)[0,6,12,18,24].forEach(h=>t(h/24,h,h==24?'end':'middle'));
+ else if(view==1)R.forEach(p=>t(p.x,p.l));
+ else if(view==2)[1,8,15,22,29].forEach(i=>i<=T.length&&t((i-.5)/T.length,i));
+ else R.forEach(p=>t(p.x,DF({month:'narrow'},p.d)));
+ return{w,X,Y,g}}
+let okT;
+function drawT(){
+ const ok=okT=T.filter(has);let lo=99,hi=0;
+ ok.forEach(({s})=>{lo=Math.min(lo,s.lo,view?99:s.s0);hi=Math.max(hi,s.hi,view?0:s.s1)});
+ if(!ok.length){lo=16;hi=28}
+ const st=step(hi-lo+1,[1,2,5,10]);lo=Math.floor((lo-.5)/st)*st;hi=Math.ceil((hi+.5)/st)*st;
+ const f=frame('tc',lo,hi,st,'°'),X=x=>+f.X(x).toFixed(1),Y=v=>+f.Y(v).toFixed(1),e=.5/T.length;let g=f.g,q=[],z='';
+ // steps: a horizontal line for each run of equal values
+ const steps=val=>{let d='',pv=0;T.forEach((p,i)=>{const v=has(p)?val(p.s):0;if(v!=pv){if(pv)d+='H'+X(p.x-e);if(v)d+=(pv?'V':'M'+X(p.x-e)+' ')+Y(v)}pv=v;if(v&&i==T.length-1)d+='H'+X(1)});return d};
+ const flush=()=>{if(q.length){const n=q.length,x0=X(q[0].x-e),x1=X(q[n-1].x+e),l=v=>x0+' '+Y(v(q[0].s))+'L'+q.map(p=>X(p.x)+' '+Y(v(p.s))).join('L')+'L'+x1+' '+Y(v(q[n-1].s));
+   g+='<path d="M'+l(s=>s.hi)+'L'+l(s=>s.lo).split('L').reverse().join('L')+'z" fill="var(--ac)" opacity=".2"/><path d="M'+l(s=>s.a)+'" class="v" stroke-width="'+(T.length>99?1.5:2.5)+'"/>'}q=[]};
+ if(kT)T.forEach(p=>has(p)?q.push(p):flush()),flush();
+ else g+='<path d="'+steps(s=>s.a)+'" class="v" stroke-width="2.5"/>';
+ if(!view)z=steps(s=>s.on&&s.s1);
+ if(z)g+='<path d="'+z+'" fill="none" stroke="var(--tx)" stroke-width="1.5" stroke-dasharray="6 4"/>';
+ $('tc').innerHTML=g+'<g id="to"></g>';G.t=f;
+ const k=(i,t)=>'<span><svg width="18" height="12">'+i+'</svg>'+t+'</span>';
+ $('tl').innerHTML=ok.length?k('<path d="M1 6h16" class="v" stroke-width="2.5"/>',kT?TX.avg:TX.room)+(kT?k('<path d="M0 0h18v12H0z" fill="var(--ac)" opacity=".25"/>','min–max'):'')+(z?k('<path d="M0 6h18" stroke="var(--tx)" stroke-width="1.5" stroke-dasharray="6 4"/>',TX.set):''):'';
+ readT()}
+function readT(){
+ const p=T[sT],{X,Y}=G.t,s=p?p.s:sum(okT.map(p=>p.s)),y=s&&s.n,one=p&&!kT;
+ $('to').innerHTML=p?'<path class="x" d="M'+X(p.x)+' '+P+'V'+(H-B)+'"/>'+(y?'<circle cx="'+X(p.x)+'" cy="'+Y(s.a)+'" r="6" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/>':''):'';
+ $('t1').textContent=y?nf(s.a,one?0:1)+'°':'–';
+ $('t2').textContent=[p&&p.t,!y?TX.none:p?'':TX.avg,y&&!one&&!(p&&s.lo==s.hi)&&'min '+s.lo+'° · max '+s.hi+'°'].filter(x=>x).join(' · ');
+ cursor(p&&s);$('ts').classList.toggle('hide',!!view||!p);
+ $('tg').classList.toggle('hide',!view||!y||!p);$('tg').textContent=TX.goD}
+// values under the cursor: for a day or a month mode and fan are the ones used longest
+function cursor(s){
+ const c=$('cu'),y=s&&s.n,on=y&&s.on,top=a=>a.indexOf(Math.max(...a)),q=(m,t)=>t+(view>1?' '+dur(m):'');
+ if(!y){c.innerHTML='<p>'+TX.hint+'</p>';return}
+ const o=[s.eco&&q(s.eco,'Economy'),s.sw&&q(s.sw,TX.swing)].filter(x=>x).join(', ');
+ c.innerHTML=[on?TX.modes[top(s.m)]:TX.off,on&&s.s1?(s.s0<s.s1?s.s0+'–':'')+s.s1+'°':'–',on?TX.fans[top(s.f)]:'–',on?o||TX.no:'–'].map((v,i)=>'<span>'+TX.cu[i]+' <b>'+v+'</b></span>').join('')}
+function drawR(){
+ const u=view?60:1,top=Math.max(...R.map(p=>has(p)?p.s.on/u:0));
+ const st=view?step(Math.max(top,1),[1,2,4,6,10,20,50,100,200]):R.length<48?30:10,hi=view?Math.max(st,Math.ceil(top/st)*st):R.length<48?60:30;
+ const f=frame('rc',0,hi,st,view?'':"'"),{X,Y}=f,sl=(f.w-L-2)/R.length,bw=Math.min(24,sl-2);let g=f.g;
+ const p=R[sR];g+=p?'<rect x="'+(X(p.x)-sl/2)+'" y="'+P+'" width="'+sl+'" height="'+(H-B-P)+'" rx="4" fill="var(--tx2)" opacity=".18"/>':'';
+ R.forEach(p=>{if(!has(p)||!p.s.on)return;
+  const x=X(p.x)-bw/2,l=ORD.filter(i=>p.s.m[i]);let v=0;
+  l.forEach((i,j)=>{const a=Y(v/u),b=Y((v+=p.s.m[i])/u),e=j==l.length-1,h=Math.max(1,a-b-(j?2:0)),y=a-(j?2:0)-h,r=e?Math.min(4,bw/2,h):0;
+   g+='<path d="M'+x+' '+(y+h)+'V'+(y+r)+'q0 '+-r+' '+r+' '+-r+'h'+(bw-2*r)+'q'+r+' 0 '+r+' '+r+'V'+(y+h)+'z" fill="var(--'+COL[i]+')"/>'})});
+ $('rc').innerHTML=g;
+ const ok=R.filter(has),s=p?p.s||{}:sum(ok.map(p=>p.s)),n=view==3?(p?p.nd:R.reduce((a,p)=>a+p.nd,0)):p?0:ok.length;
+ $('r1').textContent=s.n?s.on?dur(s.on):TX.off:'–';
+ $('r2').textContent=[p&&p.t,!s.n?TX.none:view&&n&&s.on?dur(s.on/n)+' '+TX.perDay:''].filter(x=>x).join(' · ');
+ $('rl').innerHTML=s.n?ORD.filter(i=>s.m[i]).map(i=>'<span><svg width="12" height="12"><rect width="12" height="12" rx="3" fill="var(--'+COL[i]+')"/></svg>'+TX.modes[i]+' <b>'+dur(s.m[i])+'</b></span>').join(''):'';
+ $('rg').classList.toggle('hide',!view||!s.n||!p);$('rg').textContent=view==3?TX.goM:TX.goD}
+function table(){
+ if(!$('det').open)return;
+ $('tb').innerHTML='<table><tr>'+[TX.when,TX.avg,'min–max',TX.on].map(x=>'<th>'+x+'</th>').join('')+'</tr>'+
+  R.filter(has).map(p=>'<tr><td>'+p.k+'</td><td>'+nf(p.s.a)+'°</td><td>'+p.s.lo+'–'+p.s.hi+'°</td><td>'+(p.s.on?dur(p.s.on):'–')+'</td></tr>').join('')+'</table>'}
+const move=n=>{const d=view<2?plus(cur,view?7*n:n):D(cur.getFullYear(),cur.getMonth()+n,1);return d};
+const inside=d=>view==1?monday(d)<=last&&plus(monday(d),6)>=first:view==2?D(d.getFullYear(),d.getMonth(),dim(d))>=first&&D(d.getFullYear(),d.getMonth(),1)<=last:d>=first&&d<=last;
+function show(){
+ [...$('seg').children].forEach((b,i)=>{b.classList.toggle('sel',i==view);b.setAttribute('aria-pressed',i==view)});
+ const n=age(cur),dm=d=>DF({day:'numeric',month:'short'},d);
+ build();
+ $('per').textContent=view==3?TX.last:view==2?DF({month:'long',year:'numeric'},cur):view?dm(monday(cur))+' – '+dm(plus(monday(cur),6)):n==0?TX.today:n==1?TX.yest:DF({...WD,year:cur.getFullYear()==last.getFullYear()?undefined:'numeric'},cur);
+ $('res').textContent=view?'':TX.res[kT];
+ ['prev','next'].forEach((b,i)=>{const n=i?1:-1;$(b).style.visibility=view==3?'hidden':'';$(b).disabled=!inside(move(n))});
+ drawT();drawR();table()}
+const go=(v,d)=>{view=v;cur=d||cur;sT=sR=-1;show()};
+TX.v.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>go(i);$('seg').append(b)});
+$('prev').onclick=()=>go(view,move(-1));$('next').onclick=()=>go(view,move(1));
+$('tg').onclick=()=>go(0,T[sT].d);$('rg').onclick=()=>go(view==3?2:0,R[sR].d);
+$('sp').onclick=()=>pick('tc',sT-1);$('sn').onclick=()=>pick('tc',sT+1);$('sp').ariaLabel=TX.prev;$('sn').ariaLabel=TX.next;
+// a tap or a drag selects; the charts follow each other
+function pick(id,i){
+ const l=id=='tc'?T:R;i=Math.max(0,Math.min(l.length-1,i));
+ if(id=='tc'){sT=i;sR=Math.floor(T[i].x*R.length)}else{sR=i;sT=view%2?-1:Math.floor(R[i].x*T.length)}
+ readT();drawR()}
+['tc','rc'].forEach(id=>{const e=$(id),at=v=>{const r=e.getBoundingClientRect(),n=(id=='tc'?T:R).length;pick(id,Math.floor((v.clientX-r.left-L)/(r.width-L-2)*n))};
+ let dn=0;e.onpointerdown=v=>{dn=1;try{e.setPointerCapture(v.pointerId)}catch(x){}at(v)};e.onpointermove=v=>{if(dn)at(v)};e.onpointerup=e.onpointercancel=()=>dn=0;
+ e.onkeydown=v=>{const k={ArrowLeft:-1,ArrowRight:1}[v.key],s=id=='tc'?sT:sR;if(k){v.preventDefault();pick(id,s<0?(k>0?0:999):s+k)}}});
+document.addEventListener('keydown',()=>document.body.classList.add('kb'),true);document.addEventListener('pointerdown',()=>document.body.classList.remove('kb'),true);
+document.addEventListener('click',e=>{if(sR>=0&&!e.target.closest('.ch,button,summary')){sT=sR=-1;readT();drawR()}});
+$('det').ontoggle=table;addEventListener('resize',()=>days.size&&show());
+
+function saveFile(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+$('csv').onclick=()=>{const en=LANG=='en',s=en?',':';',n=x=>en?String(x):String(x).replace('.',',');
+ const t=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),o=[];
+ for(let d=first;d<=last;d=plus(d,1)){const k=fine(d),x=days.get(key(d)),top=a=>a.indexOf(Math.max(...a));
+  if(x)x[k].forEach((r,i)=>o.push([t(d)+' '+clock(i*W[k]),W[k],n(r.a),r.lo,r.hi,r.s1||'',r.on?TX.modes[top(r.m)]:TX.off,r.on,...r.on?[TX.fans[top(r.f)],r.eco?1:0,r.sw?1:0]:['','','']].join(s)))}
+ saveFile('fuji-atom-'+t(last)+'.csv','\ufeff'+TX.h.join(s)+'\r\n'+o.join('\r\n')+'\r\n')};
+async function load(){
+ if(!days.size)$('msg').textContent=TX.load;
+ try{const r=await fetch('/api/history',{cache:'no-store'});if(r.status==401){location='/login?r=/history';return}if(!r.ok)throw 0;take(await r.arrayBuffer());
+  $('msg').textContent=days.size?'':TX.empty;$('main').classList.toggle('hide',!days.size);if(days.size)show()}
+ catch(e){$('msg').textContent=TX.fail}}
+load();let seen=Date.now();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-seen>6e5){seen=Date.now();load()}});
+</script></body></html>)HTML";
+
+// ------------------------------------------------------------------
 // Firmware update page
 // ------------------------------------------------------------------
 static const char UPDATE_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
@@ -732,6 +1042,11 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card">
+  <p class="lbl" data-t="main"></p>
+  <div class="row"><div><div class="t" data-t="day"></div><div class="d" data-t="dayD"></div></div><button class="sw" id="today"></button></div>
+</div>
+
+<div class="card">
   <p class="lbl">Matter</p>
   <div class="hstat"><span class="dot" id="hdot"></span><span id="hstat">…</span></div>
   <div class="d note" id="hsub"></div>
@@ -784,6 +1099,8 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 <div class="card">
   <p class="lbl" data-t="diagnostics"></p>
   <div class="row"><div><div class="t" data-t="diag"></div><div class="d" data-t="diagD"></div></div><button class="sw" id="diag"></button></div>
+  <div class="row"><div><div class="t" data-t="cr"></div><div class="d" id="crD"></div></div></div>
+  <div id="crB" class="hide"><button class="act" id="crG" data-t="crGo"></button><div class="note" data-t="crNote"></div></div>
 </div>
 
 <div class="card">
@@ -796,7 +1113,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 <script>
 const LANG='%LANG%';
 const TX={
- it:{title:'Impostazioni',region:'Lingua e ora',lang:'Lingua',wifi:'Reti salvate e hotspot',
+ it:{main:"Pagina principale",day:"Grafico di oggi",dayD:"Se lo nascondi resta il tasto Storico e i dati si registrano comunque. Vale solo per questo dispositivo.",cr:"Ultimo blocco del firmware",crNo:"Nessuno registrato.",crYes:"Registrato",crGo:"Scarica la diagnostica",crNote:"Il file serve a capire la causa. Può contenere dati riservati, come la password del WiFi: non pubblicarlo.",crErr:"Non disponibile: riprova",title:'Impostazioni',region:'Lingua e ora',lang:'Lingua',wifi:'Reti salvate e hotspot',
   pass:'Password',passDef:'Stai usando la password iniziale, che è pubblica: cambiala.',passCur:'Password attuale',passNew:'Nuova password',passRep:'Ripeti la nuova password',passGo:'Cambia password',
   passNote:'Vale per queste pagine e per l\'hotspot. Gli altri dispositivi dovranno accedere di nuovo.',
   passOk:'Password cambiata',passWrong:'La password attuale non è corretta',passDiff:'Le due password nuove sono diverse',passBad:'Usa da 8 a 63 caratteri, senza lettere accentate',passErr:'Password non cambiata: riprova',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
@@ -814,7 +1131,7 @@ const TX={
   mCode:'Cambia codice di abbinamento',mUnpair:'Rimuovi tutti gli abbinamenti Matter',mConfirm:'Rimuovere tutti gli abbinamenti Matter? L\'accessorio andrà aggiunto di nuovo in ogni app. WiFi, programma e impostazioni restano.',
   dry:'Deumidificazione',dryD:'Aggiunge una presa nelle app. Riavvia l\'Atom. In Casa compare solo se la attivi prima dell\'abbinamento, e il nome va cambiato lì.',err:'Non riuscito, riprova',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
- en:{title:'Settings',region:'Language and time',lang:'Language',wifi:'Saved networks and hotspot',
+ en:{main:"Main page",day:"Chart of today",dayD:"If you hide it, the History button stays and the data is still recorded. It applies to this device only.",cr:"Last firmware crash",crNo:"None recorded.",crYes:"Recorded",crGo:"Download the crash report",crNote:"The file helps to find the cause. It may contain private data, such as the WiFi password: do not publish it.",crErr:"Not available: try again",title:'Settings',region:'Language and time',lang:'Language',wifi:'Saved networks and hotspot',
   pass:'Password',passDef:'You are using the initial password, which is public: change it.',passCur:'Current password',passNew:'New password',passRep:'Repeat the new password',passGo:'Change password',
   passNote:'It is used for these pages and for the hotspot. Other devices will have to sign in again.',
   passOk:'Password changed',passWrong:'The current password is not correct',passDiff:'The two new passwords are different',passBad:'Use 8 to 63 characters, without accented letters',passErr:'Password not changed: try again',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
@@ -832,7 +1149,7 @@ const TX={
   mCode:'Change the pairing code',mUnpair:'Remove all Matter pairings',mConfirm:'Remove all Matter pairings? The accessory must be added again in every app. WiFi, schedule and settings are kept.',
   dry:'Dry',dryD:'Adds an outlet in the apps. Restarts the Atom. Apple Home shows it only if you turn it on before pairing, and the name is to be changed there.',err:'It did not work, try again',
   desc:{swing:'Continuous louver swing',louver:'Moves the louvers one step, like the button on the wired remote'}},
- es:{title:'Ajustes',region:'Idioma y hora',lang:'Idioma',
+ es:{main:"Página principal",day:"Gráfico de hoy",dayD:"Si lo ocultas, queda el botón Historial y los datos se siguen registrando. Vale solo para este dispositivo.",cr:"Último fallo del firmware",crNo:"Ninguno registrado.",crYes:"Registrado",crGo:"Descargar el diagnóstico",crNote:"El archivo ayuda a encontrar la causa. Puede contener datos privados, como la contraseña del WiFi: no lo publiques.",crErr:"No disponible: inténtalo de nuevo",title:'Ajustes',region:'Idioma y hora',lang:'Idioma',
   wifi:'Redes guardadas y punto de acceso',
   pass:'Contraseña',passDef:'Estás usando la contraseña inicial, que es pública: cámbiala.',passCur:'Contraseña actual',passNew:'Nueva contraseña',passRep:'Repite la nueva contraseña',passGo:'Cambiar contraseña',
   passNote:'Sirve para estas páginas y para el punto de acceso. Los demás dispositivos tendrán que entrar de nuevo.',
@@ -851,7 +1168,7 @@ const TX={
   mCode:'Cambiar el código de enlace',mUnpair:'Eliminar todos los enlaces Matter',mConfirm:'¿Eliminar todos los enlaces Matter? Habrá que añadir de nuevo el accesorio en cada app. WiFi, programa y ajustes se conservan.',
   dry:'Deshumidificación',dryD:'Añade un enchufe en las apps. Reinicia el Atom. En Casa solo aparece si lo activas antes de enlazar, y el nombre se cambia allí.',err:'No ha funcionado, inténtalo de nuevo',
   desc:{swing:'Oscilación continua de las lamas',louver:'Mueve las lamas un paso, como el botón del mando con cable'}},
- de:{title:'Einstellungen',region:'Sprache und Uhrzeit',lang:'Sprache',
+ de:{main:"Hauptseite",day:"Diagramm von heute",dayD:"Wenn du es ausblendest, bleibt die Taste Verlauf und die Daten werden weiter aufgezeichnet. Gilt nur für dieses Gerät.",cr:"Letzter Firmware-Absturz",crNo:"Keiner aufgezeichnet.",crYes:"Aufgezeichnet",crGo:"Diagnose herunterladen",crNote:"Die Datei hilft, die Ursache zu finden. Sie kann private Daten wie das WLAN-Passwort enthalten: Veröffentliche sie nicht.",crErr:"Nicht verfügbar: versuche es erneut",title:'Einstellungen',region:'Sprache und Uhrzeit',lang:'Sprache',
   wifi:'Gespeicherte Netzwerke und Hotspot',
   pass:'Passwort',passDef:'Du verwendest das öffentlich bekannte Startpasswort: Ändere es.',passCur:'Aktuelles Passwort',passNew:'Neues Passwort',passRep:'Neues Passwort wiederholen',passGo:'Passwort ändern',
   passNote:'Gilt für diese Seiten und für den Hotspot. Andere Geräte müssen sich neu anmelden.',
@@ -870,7 +1187,7 @@ const TX={
   mCode:'Kopplungscode ändern',mUnpair:'Alle Matter-Kopplungen entfernen',mConfirm:'Alle Matter-Kopplungen entfernen? Das Gerät muss in jeder App neu hinzugefügt werden. WLAN, Zeitplan und Einstellungen bleiben erhalten.',
   dry:'Entfeuchten',dryD:'Fügt in den Apps eine Steckdose hinzu. Startet den Atom neu. In Home erscheint sie nur, wenn du sie vor dem Koppeln aktivierst, und der Name wird dort geändert.',err:'Fehlgeschlagen, versuche es erneut',
   desc:{swing:'Lamellen schwenken dauerhaft',louver:'Bewegt die Lamellen einen Schritt, wie die Taste der Kabelfernbedienung'}},
- fr:{title:"Réglages",region:"Langue et heure",lang:"Langue",
+ fr:{main:"Page principale",day:"Graphique du jour",dayD:"Si vous le masquez, le bouton Historique reste et les données sont toujours enregistrées. Valable pour cet appareil seulement.",cr:"Dernier plantage du firmware",crNo:"Aucun enregistré.",crYes:"Enregistré",crGo:"Télécharger le diagnostic",crNote:"Le fichier aide à trouver la cause. Il peut contenir des données privées, comme le mot de passe Wi-Fi : ne le publiez pas.",crErr:"Indisponible : réessayez",title:"Réglages",region:"Langue et heure",lang:"Langue",
   wifi:"Réseaux enregistrés et point d'accès",
   pass:"Mot de passe",passDef:"Vous utilisez le mot de passe initial, qui est public : changez-le.",passCur:"Mot de passe actuel",passNew:"Nouveau mot de passe",passRep:"Répétez le nouveau mot de passe",passGo:"Changer le mot de passe",
   passNote:"Il sert pour ces pages et pour le point d'accès. Les autres appareils devront se reconnecter.",
@@ -914,7 +1231,9 @@ function render(){
  $('tz').value=st.tz;
  const ck=st.clock;$('tzNow').textContent=ck.ok?TX.tzNow+String(Math.floor(ck.min/60)).padStart(2,'0')+':'+String(ck.min%60).padStart(2,'0'):TX.tzNone;
  $('defpass').classList.toggle('hide',!st.defpass);
- $('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
+ $('today').classList.toggle('on',st.today);$('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
+ const cr=st.crash;$('crB').classList.toggle('hide',!cr);
+ $('crD').textContent=cr?TX.crYes+(cr.time?' '+new Date(cr.time*1000).toLocaleString(LANG,{dateStyle:'medium',timeStyle:'short'}):'')+' · '+Math.ceil(cr.size/1024)+' KB':TX.crNo;
  const box=$('feats');box.innerHTML='';
  for(const k in st.feat){const f=st.feat[k];
   const row=document.createElement('div');row.className='row';
@@ -930,8 +1249,15 @@ function render(){
 }
 async function load(){const r=await fetch('/api/state',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
  st=await r.json();render()}
+$('today').onclick=async()=>{st.today=!st.today;render();await post('/api/settings',{today:st.today?1:0});say(TX.saved)};
 $('autodet').onclick=async()=>{st.autodet=!st.autodet;render();await post('/api/settings',{autodet:st.autodet?1:0});say(TX.saved)};
 $('diag').onclick=async()=>{st.diag=!st.diag;render();await post('/api/settings',{diag:st.diag?1:0});say(TX.saved)};
+function saveFile(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+$('crG').onclick=async()=>{$('crG').disabled=true;
+ try{const r=await fetch('/api/crash',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}if(!r.ok)throw 0;
+  saveFile('fuji-atom-crash'+(st.crash.time?'-'+new Date(st.crash.time*1000).toISOString().slice(0,10):'')+'.bin',await r.blob())}
+ catch(e){say(TX.crErr)}
+ $('crG').disabled=false};
 $('reset').onclick=async()=>{await post('/api/settings',{reset:1});say(TX.resetok);load()};
 
 const fmt=c=>c?c.slice(0,3)+'-'+c.slice(3,5)+'-'+c.slice(5):'';
