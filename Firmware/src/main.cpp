@@ -36,7 +36,7 @@
 #include "wifi_manager.h"
 
 #ifdef USE_MATTER
-#define FW_VERSION "3.0.0-beta3"
+#define FW_VERSION "3.0.0-beta4"
 #else
 #define FW_VERSION "2.4.0"
 #endif

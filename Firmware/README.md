@@ -526,7 +526,8 @@ To save light, the LED switches off 60 seconds after the last state change.
 ```bash
 pio run -e m5stack-atom -t upload      # Atom Lite
 pio run -e m5stack-atoms3 -t upload    # AtomS3 Lite (untested on the interface)
-pio run -e m5stack-atom-matter -t upload  # Atom Lite, Matter instead of HomeKit (beta)
+pio run -e m5stack-atom-matter -t upload    # Atom Lite, Matter instead of HomeKit (beta)
+pio run -e m5stack-atoms3-matter -t upload  # AtomS3 Lite, same (never run on a real one)
 pio device monitor                     # serial monitor
 ```
 

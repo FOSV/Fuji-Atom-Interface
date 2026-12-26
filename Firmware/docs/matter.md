@@ -12,7 +12,8 @@ timers, weekly schedule, hotspot, updates from the browser and HTTP API.
 
 ## Requirements and limits
 
-- **Atom Lite only.** On the AtomS3 Lite the firmware does not fit in the update slot.
+- **AtomS3 Lite**: there is a build, tried only in an emulator. Its partitions use the whole 8 MB flash and differ from
+  the HomeKit build, so the first installation is over USB (`firmware-atoms3-matter.factory.bin` at `0x0`, all the settings are lost).
 - The accessory is **not certified** and uses the test vendor id `0xFFF1`: the apps show a warning. Google Home
   may ask to register the test product in its developer console first.
 - Each system needs its own Matter controller at home (HomePod or Apple TV, Nest Hub, Echo, Home Assistant...).
@@ -22,7 +23,7 @@ timers, weekly schedule, hotspot, updates from the browser and HTTP API.
 ## Installation
 
 - **First time**: flash `firmware.factory.bin` at `0x0`, as in the [HomeKit guide](../README.md#1-flash-the-firmware-first-time).
-- **From the HomeKit firmware, and back**: upload the `firmware.bin` of the other build from **Settings → Firmware
+- **From the HomeKit firmware, and back** (Atom Lite): upload the `firmware.bin` of the other build from **Settings → Firmware
   update**. The partitions are the same, a full flash is not needed. WiFi networks, password, language, schedule and
   features are kept. The pairings of the two builds are stored in different places: going back, the previous one is
   still there. *(By design: this switch has not been tried on a real Atom yet.)*
@@ -44,10 +45,13 @@ While one build runs, the accessory of the other one shows *No Response* in the 
 |---|---|
 | Thermostat | Off, Heat, Cool, Auto, setpoint 16-30 °C, room temperature. Fan only and Dry in the apps that support them |
 | Fan | Auto and 4 speeds: 25 % Quiet, 50 % Low, 75 % Medium, 100 % High. Rocking, only with the *Louver swing* feature |
-| Dry (optional) | Switch, enabled in Settings |
-| Economy (optional) | Switch, enabled in Settings |
-| Louver step (optional) | Momentary switch, only with the *Louver step* feature |
+| Dry (optional) | Outlet, enabled in Settings |
+| Economy (optional) | Outlet, enabled in Settings |
+| Louver step (optional) | Momentary outlet, only with the *Louver step* feature |
 
+- The optional devices are grouped under a Matter bridge, because Apple Home takes the names only of bridged devices. The
+  name is in the language of the web app when the device is added; later it can be changed in the app. They should also
+  appear and disappear without a new pairing. *(To be confirmed with Apple Home.)*
 - The unit has a single setpoint: in Auto the heating and the cooling one are always equal.
 - With the unit off, turning the fan on starts *Fan only*. Turning the fan off stops the unit only in *Fan only*;
   in the other modes the command is ignored and the app goes back to the real state.
@@ -83,7 +87,8 @@ The API is the one of the [HomeKit firmware](../README.md#http-api), except for:
 ## Building
 
 ```bash
-pio run -e m5stack-atom-matter -t upload
+pio run -e m5stack-atom-matter -t upload     # Atom Lite
+pio run -e m5stack-atoms3-matter -t upload   # AtomS3 Lite
 ```
 
 The Matter code is in `include/link_matter.h`. The pairings are stored in the `spiffs` partition, that the HomeKit
