@@ -41,10 +41,17 @@ While one build runs, the accessory of the other one shows *No Response* in the 
 
 ## What the apps show
 
+**Settings → Matter → Device type** chooses how the unit appears. After a change remove the accessory from every app and pair it again.
+
+- **Thermostat** (default), recommended for Apple Home: a thermostat and a separate fan.
+- **Air conditioner**, recommended for Alexa, which shows every part as a separate device: a single device with on/off,
+  mode, setpoint and fan. In Apple Home the *Auto* mode of this type
+  [becomes Cool](https://developer.apple.com/forums/thread/851099). *(Tried only with the Home Assistant controller.)*
+
 | Device | Controls |
 |---|---|
-| Thermostat | Off, Heat, Cool, Auto, setpoint 16-30 °C, room temperature. Fan only and Dry in the apps that support them |
-| Fan | Auto and 4 speeds: 25 % Quiet, 50 % Low, 75 % Medium, 100 % High. Rocking, only with the *Louver swing* feature |
+| Thermostat, or air conditioner with the fan | Off, Heat, Cool, Auto, setpoint 16-30 °C, room temperature. Fan only and Dry in the apps that support them |
+| Fan (part of the air conditioner with that type) | Auto and 4 speeds: 25 % Quiet, 50 % Low, 75 % Medium, 100 % High. Rocking, only with the *Louver swing* feature |
 | Dry (optional) | Outlet, enabled in Settings |
 | Economy (optional) | Outlet, enabled in Settings |
 | Louver step (optional) | Momentary outlet, only with the *Louver step* feature |
@@ -80,8 +87,8 @@ firmware can be installed without reaching the Atom.
 The API is the one of the [HomeKit firmware](../README.md#http-api), except for:
 
 - `GET /api/pairing`: `kind` (`matter`), `state` (`wait`, `on`, `safe`, `fail`), `systems` (list), `paired`, `window`
-  (seconds left to pair, 0 = closed), `code`, `payload`, `dry`, `eco`.
-- `POST /api/pairing`: `open=1|0`, `newcode=1`, `unpair=1`, `dry=0|1`, `eco=0|1`, `retry=1` (leaves safe mode).
+  (seconds left to pair, 0 = closed), `code`, `payload`, `dry`, `eco`, `type`.
+- `POST /api/pairing`: `open=1|0`, `newcode=1`, `unpair=1`, `dry=0|1`, `eco=0|1`, `type=thermostat|ac`, `retry=1` (leaves safe mode).
 - The Atom announces itself on the network (mDNS) as `_fujiatom._tcp`, port 8080, with `id` and `fw` in the TXT record.
 
 ## Building

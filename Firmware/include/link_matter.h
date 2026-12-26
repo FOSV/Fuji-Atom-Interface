@@ -9,11 +9,14 @@
 //   3  Dry switch            optional, off by default (Settings page)
 //   4  Economy switch        optional, off by default (Settings page)
 //   5  Louver step switch    only with the "louver" feature
+// With the type "air conditioner" (Settings page) endpoint 1 is a room air conditioner
+// that includes the fan, and there is no endpoint 2.
 // The numbers never change, so enabling a switch does not move the others.
 //
-// - Thermostat and fan are two devices, not one "room air conditioner": with that
-//   type Apple Home sends Cool when Auto is chosen
-//   (https://developer.apple.com/forums/thread/851099).
+// - By default thermostat and fan are two devices, not one "room air conditioner": with
+//   that type Apple Home sends Cool when Auto is chosen
+//   (https://developer.apple.com/forums/thread/851099). It is an option for Alexa,
+//   which shows every endpoint as a separate device.
 // - Dry and Economy are parts of the same accessory. Apple Home ignores the names of
 //   the parts ("Outlet 1") and, once paired, does not see new ones. As devices of a
 //   bridge they had their names, but showed up as separate accessories (beta4-beta6).
@@ -60,6 +63,8 @@ static TaskHandle_t mainTask = nullptr;
 
 enum MatterEp : uint16_t { EP_THERMO = 1, EP_FAN, EP_DRY, EP_ECO, EP_LOUVER };
 static bool extDry = false, extEco = false;
+static bool typeAc = false;            // room air conditioner instead of thermostat and fan
+static uint16_t fanEp() { return typeAc ? EP_THERMO : EP_FAN; }
 
 struct ChipLock {
   bool ok;
@@ -404,7 +409,13 @@ static esp_err_t onAttribute(ma::callback_type_t type, uint16_t ep, uint32_t clu
   if (type != ma::PRE_UPDATE || !matterOn) return ESP_OK;
   if (xTaskGetCurrentTaskHandle() == mainTask) return ESP_OK;      // written by matterSync
   if (ep == EP_THERMO && cluster == mc::Thermostat::Id) return thermoCommand(attr, *v);
-  if (ep == EP_FAN && cluster == mc::FanControl::Id) return fanEpCommand(attr, *v);
+  if (ep == EP_THERMO && cluster == mc::OnOff::Id && attr == mc::OnOff::Attributes::OnOff::Id) {     // air conditioner
+    bool on = v->val.b;
+    queueCmd(kOnOffUpdateMask, [&](AcState &s) { s.on = on; });
+    WEBLOG("Matter: %s", on ? "ON" : "OFF");
+    return ESP_OK;
+  }
+  if (ep == fanEp() && cluster == mc::FanControl::Id) return fanEpCommand(attr, *v);
   if (ep >= EP_DRY && ep <= EP_LOUVER && cluster == mc::OnOff::Id && attr == mc::OnOff::Attributes::OnOff::Id) switchCommand(ep, v->val.b);
   return ESP_OK;
 }
@@ -454,6 +465,7 @@ static void matterSync() {
       else if (fm != FujiMode::FAN) run |= 2;
     }
     put(EP_THERMO, C, ThermostatRunningState::Id, esp_matter_bitmap16(run));
+    if (typeAc) put(EP_THERMO, mc::OnOff::Id, mc::OnOff::Attributes::OnOff::Id, esp_matter_bool(st.on));
   }
   {
     using namespace mc::FanControl::Attributes;
@@ -461,13 +473,13 @@ static void matterSync() {
     uint8_t s = fanToSpeed(st.fan);
     bool autoFan = st.on && !s;
     if (!st.on) s = 0;
-    put(EP_FAN, C, FanMode::Id, esp_matter_enum8(st.on ? speedToFanMode(s) : 0));
-    put(EP_FAN, C, PercentSetting::Id, autoFan ? esp_matter_nullable_uint8(nullable<uint8_t>()) : esp_matter_nullable_uint8(s * 25));
-    put(EP_FAN, C, SpeedSetting::Id, autoFan ? esp_matter_nullable_uint8(nullable<uint8_t>()) : esp_matter_nullable_uint8(s));
+    put(fanEp(), C, FanMode::Id, esp_matter_enum8(st.on ? speedToFanMode(s) : 0));
+    put(fanEp(), C, PercentSetting::Id, autoFan ? esp_matter_nullable_uint8(nullable<uint8_t>()) : esp_matter_nullable_uint8(s * 25));
+    put(fanEp(), C, SpeedSetting::Id, autoFan ? esp_matter_nullable_uint8(nullable<uint8_t>()) : esp_matter_nullable_uint8(s));
     uint8_t cur = autoFan ? 2 : s;                 // the bus does not tell the real speed in Auto
-    put(EP_FAN, C, PercentCurrent::Id, esp_matter_uint8(cur * 25));
-    put(EP_FAN, C, SpeedCurrent::Id, esp_matter_uint8(cur));
-    if (featOn(F_SWING)) put(EP_FAN, C, RockSetting::Id, esp_matter_bitmap8(st.swing ? 2 : 0));
+    put(fanEp(), C, PercentCurrent::Id, esp_matter_uint8(cur * 25));
+    put(fanEp(), C, SpeedCurrent::Id, esp_matter_uint8(cur));
+    if (featOn(F_SWING)) put(fanEp(), C, RockSetting::Id, esp_matter_bitmap8(st.swing ? 2 : 0));
   }
   if (extDry) put(EP_DRY, mc::OnOff::Id, mc::OnOff::Attributes::OnOff::Id, esp_matter_bool(st.on && st.mode == static_cast<uint8_t>(FujiMode::DRY)));
   if (extEco) put(EP_ECO, mc::OnOff::Id, mc::OnOff::Attributes::OnOff::Id, esp_matter_bool(st.economy));
@@ -485,18 +497,27 @@ static bool createEndpoints() {
 
   {
     namespace tf = cluster::thermostat;
-    endpoint::thermostat::config_t c;
-    c.thermostat.system_mode = 0;
-    c.thermostat.control_sequence_of_operation = 4;          // cooling and heating
-    c.thermostat.heating.occupied_heating_setpoint = 2200;
-    c.thermostat.cooling.occupied_cooling_setpoint = 2200;
-    endpoint_t *ep = endpoint::thermostat::create(node, &c, ENDPOINT_FLAG_NONE, nullptr);
+    cluster::thermostat::config_t t;
+    t.system_mode = 0;
+    t.control_sequence_of_operation = 4;                     // cooling and heating
+    t.heating.occupied_heating_setpoint = 2200;
+    t.cooling.occupied_cooling_setpoint = 2200;
+    endpoint_t *ep;
+    if (typeAc) {
+      endpoint::room_air_conditioner::config_t c;
+      c.thermostat = t;
+      ep = endpoint::room_air_conditioner::create(node, &c, ENDPOINT_FLAG_NONE, nullptr);
+    } else {
+      endpoint::thermostat::config_t c;
+      c.thermostat = t;
+      ep = endpoint::thermostat::create(node, &c, ENDPOINT_FLAG_NONE, nullptr);
+    }
     if (!ep || endpoint::get_id(ep) != EP_THERMO) return false;
     cluster_t *cl = cluster::get(ep, mc::Thermostat::Id);
-    tf::feature::heating::add(cl, &c.thermostat.heating);
-    tf::feature::cooling::add(cl, &c.thermostat.cooling);
-    c.thermostat.auto_mode.min_setpoint_dead_band = 0;
-    tf::feature::auto_mode::add(cl, &c.thermostat.auto_mode);
+    tf::feature::heating::add(cl, &t.heating);
+    tf::feature::cooling::add(cl, &t.cooling);
+    t.auto_mode.min_setpoint_dead_band = 0;
+    tf::feature::auto_mode::add(cl, &t.auto_mode);
     const int16_t lo = TEMP_MIN * 100, hi = TEMP_MAX * 100;
     tf::attribute::create_abs_min_heat_setpoint_limit(cl, lo);
     tf::attribute::create_abs_max_heat_setpoint_limit(cl, hi);
@@ -512,8 +533,13 @@ static bool createEndpoints() {
     namespace ff = cluster::fan_control::feature;
     endpoint::fan::config_t c;
     c.fan_control.fan_mode_sequence = 2;                     // off, low, medium, high, auto
-    endpoint_t *ep = endpoint::fan::create(node, &c, ENDPOINT_FLAG_NONE, nullptr);
+    endpoint_t *ep = endpoint::fan::create(node, &c, ENDPOINT_FLAG_DESTROYABLE, nullptr);
     if (!ep || endpoint::get_id(ep) != EP_FAN) return false;
+    if (typeAc) {                                            // the fan goes with the thermostat
+      endpoint::destroy(node, ep);                           // its number stays reserved
+      ep = endpoint::get(node, EP_THERMO);
+      if (!cluster::fan_control::create(ep, &c.fan_control, CLUSTER_FLAG_SERVER)) return false;
+    }
     cluster_t *cl = cluster::get(ep, mc::FanControl::Id);
     ff::multi_speed::config_t ms;
     ms.speed_max = 4;
@@ -651,6 +677,7 @@ static String linkPairingJson() {
   j += windowOpen ? max(1, MATTER_WINDOW_S - (int)((millis() - windowSince) / 1000)) : 0;
   j += ",\"code\":\"" + pairDigits() + "\",\"payload\":\"" + linkPayload() + "\"";
   j += ",\"dry\":"; j += extDry ? "true" : "false";
+  j += ",\"type\":\""; j += typeAc ? "ac" : "thermostat"; j += "\"";
   j += ",\"eco\":"; j += extEco ? "true" : "false";
   j += "}";
   return j;
@@ -662,6 +689,7 @@ static bool restartAfterPost = false, eraseAfterPost = false;
 // newcode=1 change the pairing code
 // unpair=1  remove every system (restarts)
 // dry=0|1   eco=0|1   optional switches (restarts)
+// type=thermostat|ac   how the unit is shown to the apps (restarts)
 // retry=1   start Matter again after repeated errors (restarts)
 static const char *linkPairingPost() {
   if (web.hasArg("newcode")) {
@@ -679,6 +707,15 @@ static const char *linkPairingPost() {
     Preferences pr;
     pr.begin("fujiatom", false);
     pr.putBool(k[0] == 'd' ? "m_dry" : "m_eco", web.arg(k) == "1");
+    pr.end();
+    restartAfterPost = true;
+  }
+  if (web.hasArg("type")) {
+    bool ac = web.arg("type") == "ac";
+    if (!ac && web.arg("type") != "thermostat") return "E_TYPE";
+    Preferences pr;
+    pr.begin("fujiatom", false);
+    pr.putBool("m_ac", ac);
     pr.end();
     restartAfterPost = true;
   }
@@ -832,6 +869,7 @@ static void linkLoad() {
   setupDisc = pr.getUShort("m_disc", 0);
   extDry    = pr.getBool("m_dry", false);
   extEco    = pr.getBool("m_eco", false);
+  typeAc    = pr.getBool("m_ac", false);
   pr.end();
 }
 

@@ -744,6 +744,8 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
   <div id="mBox" class="hide">
     <button class="act" id="mOpen"></button>
     <button class="act" id="mCode" data-t="mCode"></button>
+    <div class="f" style="margin:14px 0 12px"><label for="mType" data-t="mType"></label><select id="mType"><option value="thermostat"></option><option value="ac"></option></select>
+      <div class="note" id="mTypeD"></div></div>
     <div class="row"><div><div class="t" data-t="dry"></div><div class="d" data-t="dryD"></div></div><button class="sw" id="mDry"></button></div>
     <div class="row"><div><div class="t">Economy</div><div class="d" data-t="dryD"></div></div><button class="sw" id="mEco"></button></div>
   </div>
@@ -821,6 +823,8 @@ const TX={
   mWait:'In attesa del WiFi',mFail:'Matter non si è avviato: guarda la pagina di stato',mSafe:'Matter disattivato dopo errori ripetuti. Puoi riprovare o installare un altro firmware.',
   mPaired:'Abbinato',mOpenNow:'Abbinamento aperto ancora per ',min:' min',mOpen:'Aggiungi un altro sistema',mClose:'Chiudi abbinamento',mRetry:'Riprova ad avviare Matter',
   mScan:'Nell\'app (Casa, Google Home, Alexa, SmartThings, Home Assistant) scegli di aggiungere un dispositivo Matter e inquadra il QR o scrivi il codice. L\'app dirà che l\'accessorio non è certificato: è normale.',
+  mType:'Tipo di dispositivo',mTypes:['Termostato','Condizionatore'],mTypeD:{thermostat:'Consigliato per Casa di Apple: termostato e ventola separati.',ac:'Consigliato per Alexa: un solo dispositivo, ventola compresa. In Casa di Apple, Auto diventa Freddo.'},
+  mTypeC:'Cambiare tipo? L\'Atom si riavvia. Poi elimina l\'accessorio da ogni app e abbinalo di nuovo.',
   mCode:'Cambia codice di abbinamento',mUnpair:'Rimuovi tutti gli abbinamenti Matter',mConfirm:'Rimuovere tutti gli abbinamenti Matter? L\'accessorio andrà aggiunto di nuovo in ogni app. WiFi, programma e impostazioni restano.',
   dry:'Deumidificazione',dryD:'Aggiunge una presa nelle app. Riavvia l\'Atom. In Casa compare solo se la attivi prima dell\'abbinamento, e il nome va cambiato lì.',err:'Non riuscito, riprova',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
@@ -844,6 +848,8 @@ const TX={
   mWait:'Waiting for WiFi',mFail:'Matter could not start: see the status page',mSafe:'Matter disabled after repeated errors. You can try again or install another firmware.',
   mPaired:'Paired',mOpenNow:'Pairing open for ',min:' more min',mOpen:'Add another system',mClose:'Close pairing',mRetry:'Try to start Matter again',
   mScan:'In the app (Home, Google Home, Alexa, SmartThings, Home Assistant) choose to add a Matter device and scan the QR code or type the code. The app will say that the accessory is not certified: this is normal.',
+  mType:'Device type',mTypes:['Thermostat','Air conditioner'],mTypeD:{thermostat:'Recommended for Apple Home: separate thermostat and fan.',ac:'Recommended for Alexa: a single device, fan included. In Apple Home, Auto becomes Cool.'},
+  mTypeC:'Change the type? The Atom restarts. Then remove the accessory from every app and pair it again.',
   mCode:'Change the pairing code',mUnpair:'Remove all Matter pairings',mConfirm:'Remove all Matter pairings? The accessory must be added again in every app. WiFi, schedule and settings are kept.',
   dry:'Dry',dryD:'Adds an outlet in the apps. Restarts the Atom. Apple Home shows it only if you turn it on before pairing, and the name is to be changed there.',err:'It did not work, try again',
   desc:{swing:'Continuous louver swing',louver:'Moves the louvers one step, like the button on the wired remote'}},
@@ -868,6 +874,8 @@ const TX={
   mWait:'Esperando el WiFi',mFail:'Matter no se ha iniciado: mira la página de estado',mSafe:'Matter desactivado tras errores repetidos. Puedes reintentar o instalar otro firmware.',
   mPaired:'Enlazado',mOpenNow:'Enlace abierto durante ',min:' min más',mOpen:'Añadir otro sistema',mClose:'Cerrar el enlace',mRetry:'Volver a iniciar Matter',
   mScan:'En la app (Casa, Google Home, Alexa, SmartThings, Home Assistant) elige añadir un dispositivo Matter y escanea el código QR o escribe el código. La app dirá que el accesorio no está certificado: es normal.',
+  mType:'Tipo de dispositivo',mTypes:['Termostato','Aire acondicionado'],mTypeD:{thermostat:'Recomendado para Casa de Apple: termostato y ventilador separados.',ac:'Recomendado para Alexa: un solo dispositivo, ventilador incluido. En Casa de Apple, Auto pasa a Frío.'},
+  mTypeC:'¿Cambiar el tipo? El Atom se reinicia. Después elimina el accesorio de cada app y enlázalo de nuevo.',
   mCode:'Cambiar el código de enlace',mUnpair:'Eliminar todos los enlaces Matter',mConfirm:'¿Eliminar todos los enlaces Matter? Habrá que añadir de nuevo el accesorio en cada app. WiFi, programa y ajustes se conservan.',
   dry:'Deshumidificación',dryD:'Añade un enchufe en las apps. Reinicia el Atom. En Casa solo aparece si lo activas antes de enlazar, y el nombre se cambia allí.',err:'No ha funcionado, inténtalo de nuevo',
   desc:{swing:'Oscilación continua de las lamas',louver:'Mueve las lamas un paso, como el botón del mando con cable'}},
@@ -892,6 +900,8 @@ const TX={
   mWait:'Wartet auf WLAN',mFail:'Matter konnte nicht starten: siehe Statusseite',mSafe:'Matter nach wiederholten Fehlern deaktiviert. Du kannst es erneut versuchen oder eine andere Firmware installieren.',
   mPaired:'Gekoppelt',mOpenNow:'Kopplung noch offen für ',min:' min',mOpen:'Weiteres System hinzufügen',mClose:'Kopplung schließen',mRetry:'Matter erneut starten',
   mScan:'Wähle in der App (Home, Google Home, Alexa, SmartThings, Home Assistant) ein Matter-Gerät hinzuzufügen und scanne den QR-Code oder gib den Code ein. Die App meldet, dass das Gerät nicht zertifiziert ist: Das ist normal.',
+  mType:'Gerätetyp',mTypes:['Thermostat','Klimaanlage'],mTypeD:{thermostat:'Empfohlen für Apple Home: Thermostat und Lüfter getrennt.',ac:'Empfohlen für Alexa: ein einziges Gerät, mit Lüfter. In Apple Home wird aus Auto Kühlen.'},
+  mTypeC:'Typ ändern? Der Atom startet neu. Entferne danach das Gerät aus jeder App und kopple es erneut.',
   mCode:'Kopplungscode ändern',mUnpair:'Alle Matter-Kopplungen entfernen',mConfirm:'Alle Matter-Kopplungen entfernen? Das Gerät muss in jeder App neu hinzugefügt werden. WLAN, Zeitplan und Einstellungen bleiben erhalten.',
   dry:'Entfeuchten',dryD:'Fügt in den Apps eine Steckdose hinzu. Startet den Atom neu. In Home erscheint sie nur, wenn du sie vor dem Koppeln aktivierst, und der Name wird dort geändert.',err:'Fehlgeschlagen, versuche es erneut',
   desc:{swing:'Lamellen schwenken dauerhaft',louver:'Bewegt die Lamellen einen Schritt, wie die Taste der Kabelfernbedienung'}},
@@ -916,6 +926,8 @@ const TX={
   mWait:"En attente du Wi-Fi",mFail:"Matter n'a pas démarré : consultez la page d'état",mSafe:"Matter désactivé après des erreurs répétées. Vous pouvez réessayer ou installer un autre firmware.",
   mPaired:"Jumelé",mOpenNow:"Jumelage encore ouvert pendant ",min:" min",mOpen:"Ajouter un autre système",mClose:"Fermer le jumelage",mRetry:"Relancer Matter",
   mScan:"Dans l'app (Maison, Google Home, Alexa, SmartThings, Home Assistant), choisissez d'ajouter un appareil Matter et scannez le code QR ou saisissez le code. L'app dira que l'accessoire n'est pas certifié : c'est normal.",
+  mType:"Type d'appareil",mTypes:["Thermostat","Climatiseur"],mTypeD:{thermostat:"Conseillé pour Maison d'Apple : thermostat et ventilateur séparés.",ac:"Conseillé pour Alexa : un seul appareil, ventilateur compris. Dans Maison d'Apple, Auto devient Froid."},
+  mTypeC:"Changer le type ? L'Atom redémarre. Supprimez ensuite l'accessoire de chaque app et jumelez-le à nouveau.",
   mCode:"Changer le code de jumelage",mUnpair:"Supprimer tous les jumelages Matter",mConfirm:"Supprimer tous les jumelages Matter ? Il faudra ajouter à nouveau l'accessoire dans chaque app. Le Wi-Fi, le programme et les réglages sont conservés.",
   dry:"Déshumidification",dryD:"Ajoute une prise dans les apps. Redémarre l'Atom. Dans Maison, elle n'apparaît que si vous l'activez avant le jumelage, et son nom se change là-bas.",err:"Échec, réessayez",
   desc:{swing:"Oscillation continue des volets",louver:"Déplace les volets d'un cran, comme la touche de la télécommande filaire"}}
@@ -1005,6 +1017,9 @@ function loadMatter(p){
  $('mOpen').textContent=!on?TX.mRetry:open?TX.mClose:TX.mOpen;
  $('mCode').classList.toggle('hide',!open);
  $('unpair').classList.toggle('hide',!on||!p.paired);
+ if(document.activeElement!=$('mType'))$('mType').value=p.type;
+ $('mTypeD').textContent=TX.mTypeD[p.type];
+ [...$('mType').options].forEach((o,i)=>o.textContent=TX.mTypes[i]);
  $('mDry').classList.toggle('on',p.dry);$('mEco').classList.toggle('on',p.eco);
 }
 async function mPost(a,restart){
@@ -1013,6 +1028,9 @@ async function mPost(a,restart){
  if(restart){$('msg').textContent=TX.restarting;setTimeout(()=>location.reload(),15000)}else{say(TX.saved);loadPair()}}
 $('mOpen').onclick=()=>pm.state!='on'?mPost({retry:1},1):mPost({open:pm.window>0?0:1});
 $('mCode').onclick=()=>mPost({newcode:1});
+$('mType').onchange=()=>{const t=$('mType').value;$('mType').blur();
+ if(pm.paired&&!confirm(TX.mTypeC)){$('mType').value=pm.type;return}
+ mPost({type:t},1)};
 $('mDry').onclick=()=>mPost({dry:pm.dry?0:1},1);
 $('mEco').onclick=()=>mPost({eco:pm.eco?0:1},1);
 $('unpair').onclick=async()=>{
