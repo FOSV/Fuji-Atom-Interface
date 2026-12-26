@@ -5,7 +5,7 @@ The Atom pairs directly with Apple Home, Alexa and the other Matter systems, als
 and has a web app that works from any browser, without cloud or bridges.
 
 <p align="center">
-  <img src="docs/images/web-overview.png" alt="Web interface: controls with the chart of today, compact view in dark mode, history of a day and of a year" width="900">
+  <img src="docs/images/web-screens.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
 
 **Features**
@@ -254,7 +254,6 @@ All the pages ask for the password.
 <p align="center">
   <img src="docs/images/web-control-light.png" width="260" alt="Control page with the chart of today">
   <img src="docs/images/web-control-dark.png" width="260" alt="Control page in the compact view, dark mode">
-  <img src="docs/images/web-control-it.png" width="260" alt="Control page in Italian">
 </p>
 
 ### Login

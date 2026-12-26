@@ -13,9 +13,9 @@ and the wired remote keeps working.
 **[📖 Firmware guide](Firmware/README.md)**
 
 <p align="center">
-  <img src="Firmware/docs/images/web-overview.png" alt="Web app: controls with the chart of today, compact view in dark mode, history of a day and of a year" width="900">
+  <img src="Firmware/docs/images/web-screens.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
-<p align="center"><sub>The web app, served by the Atom. The chart of today can be hidden for a more compact view, as in the dark picture. The pictures show simulated data.</sub></p>
+<p align="center"><sub>The web app, served by the Atom. The chart of today can be hidden for a more compact view, as in the second picture. Light or dark follows your device. The pictures show simulated data.</sub></p>
 
 | I want to... | Go to |
 | ------------ | ----- |
