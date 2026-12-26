@@ -10,7 +10,7 @@
 //       no data for the next (14 bits) values; 10 ones = end
 //       0 = minimum and maximum are the average rounded down and up; 1 = other degrees below (2 bits) and above (2 bits)
 //       minutes on: 0 = as before; 10 = from off to always on, or from on to off; 11 = number (6 bits)
-//       only if on: 0 = settings as before; 1 = set - 15 (4 bits, 0 = none), mode (3), fan (3), economy (1), swing (1),
+//       only if on: 0 = settings as before; 1 = set - 15 (4 bits, 0 = none), mode (3), fan (3), economy (1), swing (1, not recorded since 3.1.2),
 //       the ones used longest
 //  6-7  minutes, only the changes: one byte 0ttddddd, d minutes after the previous one: t 0 nothing changed (at least
 //       every 10 minutes), 1 temperature +1, 2 temperature -1; or 4 bytes, first bits 10, with d (5 bits), temperature (6),

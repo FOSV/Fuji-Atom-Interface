@@ -30,7 +30,7 @@
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.1.1"
+#define FW_VERSION "3.1.2"
 
 // ------------------------------------------------------------------
 // Language of the web pages and of the names, stored in NVS.
@@ -761,7 +761,6 @@ static void historyTick() {
   s.fan   = indexOf(FAN_KEYS, st.fan);
   s.set   = tempMode(st.mode) ? st.temp : 0;
   s.eco   = st.economy;
-  s.swing = st.swing;
   history.add(minute, s);
 }
 

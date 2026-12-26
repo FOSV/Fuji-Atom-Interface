@@ -638,7 +638,7 @@ static const char HISTORY_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .rd div{flex:1;min-width:0}.rd b{display:block;font-size:30px;line-height:1.15}.rd small{display:block;font-size:14px;color:var(--tx2);margin-top:2px;min-height:20px}
 .st{display:flex;gap:6px}.st button{width:46px;height:46px;border:0;border-radius:15px;padding:0;background:var(--fill);display:grid;place-items:center}
 .go{border:0;border-radius:99px;min-height:44px;padding:0 16px;background:var(--tint);color:var(--ac);font-size:14px;font-weight:600;flex:none}
-.cu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;min-height:46px;margin-bottom:8px;font-size:14px;align-content:center}
+.cu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;min-height:51px;margin-bottom:8px;font-size:14px;align-content:center}
 .cu span{color:var(--tx2);min-width:0}.cu b{color:var(--tx);font-weight:600}.cu p{grid-column:1/-1;margin:0;color:var(--tx2)}
 .ch{display:block;width:100%;touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:8px}
 .ch,.ch:focus-visible{outline:0}.kb .ch:focus{outline:2px solid var(--ac);outline-offset:2px}
@@ -654,7 +654,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;font-var
 td,th{text-align:right;padding:7px 0 7px 6px;border-top:1px solid var(--line);font-weight:400}
 th{color:var(--tx2);border:0;font-size:13px}td:first-child,th:first-child{text-align:left;padding-left:0}
 .note{font-size:13px;color:var(--tx2);line-height:1.4;margin:12px 0 0}.full{width:100%}
-@media(max-width:374px){.cu{min-height:63px}.seg button{font-size:13px}}
+@media(max-width:374px){.cu{min-height:72px}.seg button{font-size:13px}}
 #msg{text-align:center;font-weight:600}#msg:empty{display:none}
 :root{--cool:#257de0;--heat:#f47230;--dry:#00b894;--fan:#6a4ce2;--auto:#f2a600}
 @media(prefers-color-scheme:dark){:root{--cool:#338ced;--heat:#e76624;--dry:#00a888;--fan:#9887ef;--auto:#d28e05}}
@@ -689,31 +689,31 @@ th{color:var(--tx2);border:0;font-size:13px}td:first-child,th:first-child{text-a
 <script>
 const LANG='%LANG%';
 const TX={
- it:{hint:'Scorri il dito sul grafico per vedere modalità, temperatura impostata, ventola e opzioni.',cu:['Modalità','Impostata','Ventola','Opzioni'],no:'Nessuna',swing:'Alette',fans:['Auto','Silenziosa','Bassa','Media','Alta'],title:'Storico',res:['un dato al minuto','un dato ogni mezz\'ora','un dato all\'ora'],v:['Giorno','Settimana','Mese','Anno'],room:'Temperatura ambiente',run:'Ore di accensione',avg:'media',set:'impostata',off:'Spento',none:'Nessun dato',
+ it:{hint:'Scorri il dito sul grafico per vedere modalità, temperatura impostata, ventola ed Economy.',cu:['Modalità','Impostata','Ventola','Economy'],yes:'Attivo',no:'Non attivo',fans:['Auto','Silenziosa','Bassa','Media','Alta'],title:'Storico',res:['un dato al minuto','un dato ogni mezz\'ora','un dato all\'ora'],v:['Giorno','Settimana','Mese','Anno'],room:'Temperatura ambiente',run:'Ore di accensione',avg:'media',set:'impostata',off:'Spento',none:'Nessun dato',
   today:'Oggi',yest:'Ieri',last:'Ultimi 12 mesi',goD:'Apri giorno',goM:'Apri mese',perDay:'al giorno',csv:'Scarica tutti i dati in CSV',table:'Mostra la tabella',when:'Quando',on:'Acceso',
   prev:'Precedente',next:'Successivo',load:'Caricamento…',fail:'Dati non disponibili: riprova',empty:'Lo storico comincia adesso: il primo dato arriva tra un minuto.',
   note:'L\'Atom registra un dato al minuto per questa settimana e la precedente, uno ogni mezz\'ora per questo mese e il precedente, uno all\'ora per il resto dell\'anno. Quando lo spazio finisce si cancellano i dati più vecchi. L\'unità comunica la temperatura a gradi interi: i decimali sono medie. Le ore contano il tempo in cui l\'unità è accesa, non il consumo.',
-  modes:['Auto','Freddo','Caldo','Deumidifica','Solo ventola'],h:['data e ora','durata (min)','media','minima','massima','impostata','modalità','minuti acceso','ventola','economy','oscillazione alette']},
- en:{hint:'Slide your finger on the chart to see mode, set temperature, fan and options.',cu:['Mode','Set to','Fan','Options'],no:'None',swing:'Swing',fans:['Auto','Quiet','Low','Medium','High'],title:'History',res:['one value per minute','one value every half hour','one value per hour'],v:['Day','Week','Month','Year'],room:'Room temperature',run:'Running hours',avg:'average',set:'set to',off:'Off',none:'No data',
+  modes:['Auto','Freddo','Caldo','Deumidifica','Solo ventola'],h:['data e ora','durata (min)','media','minima','massima','impostata','modalità','minuti acceso','ventola','economy']},
+ en:{hint:'Slide your finger on the chart to see mode, set temperature, fan and Economy.',cu:['Mode','Set to','Fan','Economy'],yes:'On',no:'Off',fans:['Auto','Quiet','Low','Medium','High'],title:'History',res:['one value per minute','one value every half hour','one value per hour'],v:['Day','Week','Month','Year'],room:'Room temperature',run:'Running hours',avg:'average',set:'set to',off:'Off',none:'No data',
   today:'Today',yest:'Yesterday',last:'Last 12 months',goD:'Open day',goM:'Open month',perDay:'per day',csv:'Download all data as CSV',table:'Show the table',when:'When',on:'On',
   prev:'Previous',next:'Next',load:'Loading…',fail:'Data not available: try again',empty:'The history starts now: the first value arrives in a minute.',
   note:'The Atom stores one value per minute for this week and the previous one, one every half hour for this month and the previous one, and one per hour for the rest of the year. When the space runs out, the oldest data is erased. The unit reports whole degrees: decimals are averages. Hours count the time the unit is on, not its consumption.',
-  modes:['Auto','Cool','Heat','Dry','Fan only'],h:['date and time','duration (min)','average','minimum','maximum','set to','mode','minutes on','fan','economy','louver swing']},
- es:{hint:'Desliza el dedo por el gráfico para ver modo, temperatura ajustada, ventilador y opciones.',cu:['Modo','Ajustada','Ventilador','Opciones'],no:'Ninguna',swing:'Lamas',fans:['Auto','Silencioso','Baja','Media','Alta'],title:'Historial',res:['un dato por minuto','un dato cada media hora','un dato por hora'],v:['Día','Semana','Mes','Año'],room:'Temperatura interior',run:'Horas de encendido',avg:'media',set:'ajustada',off:'Apagado',none:'Sin datos',
+  modes:['Auto','Cool','Heat','Dry','Fan only'],h:['date and time','duration (min)','average','minimum','maximum','set to','mode','minutes on','fan','economy']},
+ es:{hint:'Desliza el dedo por el gráfico para ver modo, temperatura ajustada, ventilador y Economy.',cu:['Modo','Ajustada','Ventilador','Economy'],yes:'Activo',no:'No activo',fans:['Auto','Silencioso','Baja','Media','Alta'],title:'Historial',res:['un dato por minuto','un dato cada media hora','un dato por hora'],v:['Día','Semana','Mes','Año'],room:'Temperatura interior',run:'Horas de encendido',avg:'media',set:'ajustada',off:'Apagado',none:'Sin datos',
   today:'Hoy',yest:'Ayer',last:'Últimos 12 meses',goD:'Abrir día',goM:'Abrir mes',perDay:'al día',csv:'Descargar todos los datos en CSV',table:'Mostrar la tabla',when:'Cuándo',on:'Encendido',
   prev:'Anterior',next:'Siguiente',load:'Cargando…',fail:'Datos no disponibles: inténtalo de nuevo',empty:'El historial empieza ahora: el primer dato llega en un minuto.',
   note:'El Atom guarda un dato por minuto de esta semana y la anterior, uno cada media hora de este mes y el anterior, y uno por hora del resto del año. Cuando se acaba el espacio, se borran los datos más antiguos. La unidad comunica grados enteros: los decimales son medias. Las horas cuentan el tiempo en que la unidad está encendida, no el consumo.',
-  modes:['Auto','Frío','Calor','Deshumidificar','Solo ventilador'],h:['fecha y hora','duración (min)','media','mínima','máxima','ajustada','modo','minutos encendido','ventilador','economy','oscilación de lamas']},
- de:{hint:'Mit dem Finger über das Diagramm streichen: Modus, eingestellte Temperatur, Lüfter und Optionen.',cu:['Modus','Eingestellt','Lüfter','Optionen'],no:'Keine',swing:'Lamellen',fans:['Auto','Leise','Niedrig','Mittel','Hoch'],title:'Verlauf',res:['ein Wert pro Minute','ein Wert pro halbe Stunde','ein Wert pro Stunde'],v:['Tag','Woche','Monat','Jahr'],room:'Raumtemperatur',run:'Betriebsstunden',avg:'Mittel',set:'eingestellt',off:'Aus',none:'Keine Daten',
+  modes:['Auto','Frío','Calor','Deshumidificar','Solo ventilador'],h:['fecha y hora','duración (min)','media','mínima','máxima','ajustada','modo','minutos encendido','ventilador','economy']},
+ de:{hint:'Mit dem Finger über das Diagramm streichen: Modus, eingestellte Temperatur, Lüfter und Economy.',cu:['Modus','Eingestellt','Lüfter','Economy'],yes:'Ein',no:'Aus',fans:['Auto','Leise','Niedrig','Mittel','Hoch'],title:'Verlauf',res:['ein Wert pro Minute','ein Wert pro halbe Stunde','ein Wert pro Stunde'],v:['Tag','Woche','Monat','Jahr'],room:'Raumtemperatur',run:'Betriebsstunden',avg:'Mittel',set:'eingestellt',off:'Aus',none:'Keine Daten',
   today:'Heute',yest:'Gestern',last:'Letzte 12 Monate',goD:'Tag öffnen',goM:'Monat öffnen',perDay:'pro Tag',csv:'Alle Daten als CSV laden',table:'Tabelle anzeigen',when:'Wann',on:'Ein',
   prev:'Zurück',next:'Weiter',load:'Wird geladen…',fail:'Daten nicht verfügbar: versuche es erneut',empty:'Der Verlauf beginnt jetzt: Der erste Wert kommt in einer Minute.',
   note:'Der Atom speichert für diese und die vorige Woche einen Wert pro Minute, für diesen und den vorigen Monat einen pro halbe Stunde und für den Rest des Jahres einen pro Stunde. Wenn der Platz ausgeht, werden die ältesten Daten gelöscht. Das Gerät meldet ganze Grad: Nachkommastellen sind Mittelwerte. Gezählt wird die eingeschaltete Zeit, nicht der Verbrauch.',
-  modes:['Auto','Kühlen','Heizen','Entfeuchten','Nur Lüfter'],h:['Datum und Uhrzeit','Dauer (min)','Mittel','Minimum','Maximum','eingestellt','Modus','Minuten ein','Lüfter','Economy','Lamellen schwenken']},
- fr:{hint:'Glissez le doigt sur le graphique pour voir mode, température réglée, ventilateur et options.',cu:['Mode','Réglée à','Ventilateur','Options'],no:'Aucune',swing:'Volets',fans:['Auto','Silencieux','Faible','Moyen','Fort'],title:"Historique",res:['une valeur par minute','une valeur par demi-heure','une valeur par heure'],v:["Jour",'Semaine',"Mois","Année"],room:"Température intérieure",run:"Heures de marche",avg:"moyenne",set:"réglée à",off:"Éteint",none:"Aucune donnée",
+  modes:['Auto','Kühlen','Heizen','Entfeuchten','Nur Lüfter'],h:['Datum und Uhrzeit','Dauer (min)','Mittel','Minimum','Maximum','eingestellt','Modus','Minuten ein','Lüfter','Economy']},
+ fr:{hint:'Glissez le doigt sur le graphique pour voir mode, température réglée, ventilateur et Economy.',cu:['Mode','Réglée à','Ventilateur','Economy'],yes:'Actif',no:'Inactif',fans:['Auto','Silencieux','Faible','Moyen','Fort'],title:"Historique",res:['une valeur par minute','une valeur par demi-heure','une valeur par heure'],v:["Jour",'Semaine',"Mois","Année"],room:"Température intérieure",run:"Heures de marche",avg:"moyenne",set:"réglée à",off:"Éteint",none:"Aucune donnée",
   today:"Aujourd'hui",yest:"Hier",last:"12 derniers mois",goD:"Ouvrir le jour",goM:"Ouvrir le mois",perDay:"par jour",csv:"Télécharger les données en CSV",table:"Afficher le tableau",when:"Quand",on:"Allumé",
   prev:"Précédent",next:"Suivant",load:"Chargement…",fail:"Données indisponibles : réessayez",empty:'L\'historique commence maintenant : la première valeur arrive dans une minute.',
   note:"L'Atom enregistre une valeur par minute pour cette semaine et la précédente, une par demi-heure pour ce mois et le précédent, et une par heure pour le reste de l'année. Quand il n'y a plus de place, les données les plus anciennes sont effacées. L'unité communique des degrés entiers : les décimales sont des moyennes. Les heures comptent le temps où l'unité est allumée, pas la consommation.",
-  modes:["Auto","Froid","Chaud","Déshumidifier","Ventilation"],h:["date et heure",'durée (min)',"moyenne","minimum","maximum","réglée à","mode","minutes allumé",'ventilateur','economy','oscillation des volets']}
+  modes:["Auto","Froid","Chaud","Déshumidifier","Ventilation"],h:["date et heure",'durée (min)',"moyenne","minimum","maximum","réglée à","mode","minutes allumé",'ventilateur','economy']}
 }[LANG];
 document.documentElement.lang=LANG;
 const $=id=>document.getElementById(id);
@@ -732,8 +732,8 @@ let s0,days=new Map(),first,last,view=0,cur,T=[],R=[],sT=-1,sR=-1,G={};
 
 const one=(i,n)=>[0,1,2,3,4].map(j=>j==i?n:0);
 function sum(l){ // l: samples, or sums of them. w: minutes that a sample stands for
- const s={n:0,w:0,a:0,lo:99,hi:0,on:0,m:[0,0,0,0,0],f:[0,0,0,0,0],s0:99,s1:0,eco:0,sw:0};
- for(const r of l)if(r&&r.n){s.n+=r.n;s.w+=r.w;s.a+=r.a*r.w;s.lo=Math.min(s.lo,r.lo);s.hi=Math.max(s.hi,r.hi);s.on+=r.on;s.eco+=r.eco;s.sw+=r.sw;
+ const s={n:0,w:0,a:0,lo:99,hi:0,on:0,m:[0,0,0,0,0],f:[0,0,0,0,0],s0:99,s1:0,eco:0};
+ for(const r of l)if(r&&r.n){s.n+=r.n;s.w+=r.w;s.a+=r.a*r.w;s.lo=Math.min(s.lo,r.lo);s.hi=Math.max(s.hi,r.hi);s.on+=r.on;s.eco+=r.eco;
   for(let i=0;i<5;i++){s.m[i]+=r.m[i];s.f[i]+=r.f[i]}s.s0=Math.min(s.s0,r.s0);s.s1=Math.max(s.s1,r.s1)}
  if(s.n)s.a/=s.w;return s}
 // k: 0 minutes, 1 half hours, 2 hours
@@ -741,7 +741,7 @@ const SL=[1440,48,24],W=[1,30,60];
 function add(k,time,r){
  const d=new Date(time*W[k]*6e4),y=key(d);if(!days.has(y))days.set(y,[[],[],[]]);
  const l=days.get(y)[k],i=Math.floor((d.getHours()*60+d.getMinutes())/W[k]);l[i]=l[i]&&k?sum([l[i],r]):r}
-function sample(a,lo,hi,set,mode,fan,eco,sw,on,w){set=on?set:0;return{n:1,w,a,lo,hi,on,s0:set||99,s1:set,eco:eco*on,sw:sw*on,m:one(mode,on),f:one(fan,on)}}
+function sample(a,lo,hi,set,mode,fan,eco,on,w){set=on?set:0;return{n:1,w,a,lo,hi,on,s0:set||99,s1:set,eco:eco*on,m:one(mode,on),f:one(fan,on)}}
 function take(b){
  const u=new Uint8Array(b),u4=o=>(u[o]|u[o+1]<<8|u[o+2]<<16|u[o+3]<<24)>>>0;days=new Map();if(!u.length)return;
  const bits=(o,e,k)=>{let t=u4(o),p=(o+8)*8,a=80,on=0,q=[];if(t==0xFFFFFFFF)return;s0[k]=Math.min(s0[k],t);
@@ -751,8 +751,8 @@ function take(b){
    const z=2**n-1+b(n);a+=z&1?-(z+1)/2:z/2;
    let lo=Math.floor(a/4),hi=Math.ceil(a/4);if(b(1)){lo-=b(2);hi+=b(2)}
    if(b(1))on=b(1)?b(6):on?0:W[k];
-   if(on&&b(1))q=[b(4),b(3),b(3),b(1),b(1)];
-   add(k,t++,sample(a/4,lo,hi,q[0]&&q[0]+15,q[1],q[2],q[3],q[4],on,W[k]))}};
+   if(on&&b(1))q=[b(4),b(3),b(3),b(1),b(1)];   // the last one is not used
+   add(k,t++,sample(a/4,lo,hi,q[0]&&q[0]+15,q[1],q[2],q[3],on,W[k]))}};
  s0=[1e12,1e12,1e12];
  for(let i=0;i<6;i++)bits(i*4096,(i+1)*4096,i<4?2:1);
  bits(32768,32784,2);bits(32784,32800,1);
@@ -765,7 +765,7 @@ function take(b){
    const x=u[q];
    if(x==0xC0){r=null;m=u4(q+1);q+=5;continue}
    if(x>127){const v=(u[q]<<24|u[q+1]<<16|u[q+2]<<8|u[q+3])>>>0,g=(p,n)=>v>>>p&(1<<n)-1;to(m+g(25,5));
-    const T=g(19,6),st=g(14,4);r=sample(T,T,T,st&&st+15,g(11,3),g(8,3),g(7,1),g(6,1),g(18,1),1);q+=4}
+    const T=g(19,6),st=g(14,4);r=sample(T,T,T,st&&st+15,g(11,3),g(8,3),g(7,1),g(18,1),1);q+=4}
    else{to(m+(x&31));const d=[0,1,-1][x>>5];if(d&&r)r={...r,a:r.a+d,lo:r.a+d,hi:r.a+d};q++}}
   s=r});
  if(s)for(const e=Math.min(now,m+10);m<=e;)add(0,m++,s);
@@ -835,10 +835,9 @@ function readT(){
  $('tg').classList.toggle('hide',!view||!y||!p);$('tg').textContent=TX.goD}
 // values under the cursor: for a day or a month mode and fan are the ones used longest
 function cursor(s){
- const c=$('cu'),y=s&&s.n,on=y&&s.on,top=a=>a.indexOf(Math.max(...a)),q=(m,t)=>t+(view>1?' '+dur(m):'');
+ const c=$('cu'),y=s&&s.n,on=y&&s.on,top=a=>a.indexOf(Math.max(...a)),eco=s&&s.eco?view>1?dur(s.eco):TX.yes:TX.no;
  if(!y){c.innerHTML='<p>'+TX.hint+'</p>';return}
- const o=[s.eco&&q(s.eco,'Economy'),s.sw&&q(s.sw,TX.swing)].filter(x=>x).join(', ');
- c.innerHTML=[on?TX.modes[top(s.m)]:TX.off,on&&s.s1?(s.s0<s.s1?s.s0+'–':'')+s.s1+'°':'–',on?TX.fans[top(s.f)]:'–',on?o||TX.no:'–'].map((v,i)=>'<span>'+TX.cu[i]+' <b>'+v+'</b></span>').join('')}
+ c.innerHTML=[on?TX.modes[top(s.m)]:TX.off,on&&s.s1?(s.s0<s.s1?s.s0+'–':'')+s.s1+'°':'–',on?TX.fans[top(s.f)]:'–',on?eco:'–'].map((v,i)=>'<span>'+TX.cu[i]+' <b>'+v+'</b></span>').join('')}
 function drawR(){
  const u=view?60:1,top=Math.max(...R.map(p=>has(p)?p.s.on/u:0));
  const st=view?step(Math.max(top,1),[1,2,4,6,10,20,50,100,200]):R.length<48?30:10,hi=view?Math.max(st,Math.ceil(top/st)*st):R.length<48?60:30;
@@ -889,7 +888,7 @@ function saveFile(name,text){const a=document.createElement('a');a.href=URL.crea
 $('csv').onclick=()=>{const en=LANG=='en',s=en?',':';',n=x=>en?String(x):String(x).replace('.',',');
  const t=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),o=[];
  for(let d=first;d<=last;d=plus(d,1)){const k=fine(d),x=days.get(key(d)),top=a=>a.indexOf(Math.max(...a));
-  if(x)x[k].forEach((r,i)=>o.push([t(d)+' '+clock(i*W[k]),W[k],n(r.a),r.lo,r.hi,r.s1||'',r.on?TX.modes[top(r.m)]:TX.off,r.on,...r.on?[TX.fans[top(r.f)],r.eco?1:0,r.sw?1:0]:['','','']].join(s)))}
+  if(x)x[k].forEach((r,i)=>o.push([t(d)+' '+clock(i*W[k]),W[k],n(r.a),r.lo,r.hi,r.s1||'',r.on?TX.modes[top(r.m)]:TX.off,r.on,...r.on?[TX.fans[top(r.f)],r.eco?1:0]:['','']].join(s)))}
  saveFile('fuji-atom-'+t(last)+'.csv','\ufeff'+TX.h.join(s)+'\r\n'+o.join('\r\n')+'\r\n')};
 async function load(){
  if(!days.size)$('msg').textContent=TX.load;
