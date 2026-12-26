@@ -5,7 +5,7 @@ The Atom pairs directly with Apple Home, Alexa and the other Matter systems, als
 and has a web app that works from any browser, without cloud or bridges.
 
 <p align="center">
-  <img src="docs/images/preview.png" alt="Web interface: controls (light and dark), timers, weekly schedule" width="900">
+  <img src="docs/images/preview.png" alt="Web interface: controls with the chart of today, weekly schedule, history of a day and of a year" width="900">
 </p>
 
 **Features**
@@ -14,6 +14,7 @@ and has a web app that works from any browser, without cloud or bridges.
 - All indoor unit modes: Auto, Cool, Heat, Dry, Fan only; 4 fan speeds plus Auto; Economy
 - Web control page for any browser, installable as a web app on iPhone and Android
 - On/off timers and weekly schedule with temperature changes and days off, run by the Atom itself
+- History of the last 12 months: room temperature and running hours, with CSV download
 - Setup from the phone, over a hotspot; up to 5 saved WiFi networks
 - Firmware update from the browser (no PlatformIO or Arduino IDE needed)
 - Status page with an event log

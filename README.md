@@ -1,23 +1,81 @@
-# Fuji-Atom Interface for [Matter](https://csa-iot.org/all-solutions/matter/) and [ESPHome](https://github.com/esphome/esphome)
+# Fuji-Atom Interface
 
-Control your **Fuji-Electric Air Conditioning Indoor Unit** (with 3-Wires Remote Controller) from Apple Home, Alexa,
-[Home Assistant](https://www.home-assistant.io/) and the other Matter systems, or from any browser,
-with an [Atom Lite](https://shop.m5stack.com/collections/m5-controllers/products/atom-lite-esp32-development-kit) (ESP32 based) and this interface board.
+Control your **Fuji Electric indoor unit** (with 3-wire remote controller) from **Apple Home, Alexa and other
+[Matter](https://csa-iot.org/all-solutions/matter/) systems**, from [Home Assistant](https://www.home-assistant.io/) or from any browser.
+
+This repository has everything you need: an open interface board for the
+[M5Stack Atom Lite](https://shop.m5stack.com/collections/m5-controllers/products/atom-lite-esp32-development-kit) (ESP32), its firmware
+with a web app, and an integration for Home Assistant. It works on your local network, without a cloud service of its own,
+and the wired remote keeps working.
+
+**[⬇️ Download the latest firmware](https://github.com/FOSV/Fuji-Atom-Interface/releases/latest)** ·
+**[📦 Download the board files](Fuji_HK_V2_R2.0.zip)** ·
+**[📖 Firmware guide](Firmware/README.md)**
+
+<p align="center">
+  <img src="Firmware/docs/images/preview.png" alt="Web app: controls with the chart of today, weekly schedule, history of a day and of a year" width="900">
+</p>
+<p align="center"><sub>The web app, served by the Atom. The pictures show simulated data.</sub></p>
+
+| I want to... | Go to |
+| ------------ | ----- |
+| Know what it does and what has been tested | [Features](#features), [What has been tested](#what-has-been-tested) |
+| Start from zero | [Quick start](#quick-start) |
+| Order or build the board | [The board](#the-board-v2_rev20), [Bill of Materials](#bill-of-materials), [Assembly](#assembly) |
+| Connect it to the air conditioner | [Connection](#connection) |
+| Install, update or use the firmware | [Firmware](#firmware), [full guide](Firmware/README.md) |
+| Use it in Home Assistant with all its functions | [Home Assistant](#home-assistant) (experimental) |
+| Find the older boards | [Previous versions](Previous_versions/README.md) |
+
+## Features
+
+* **Matter**: thermostat (Off / Heat / Cool / Auto) and fan speed, optional Dry and Economy, synced with the wired remote.
+  It appears as a thermostat with a separate fan, best for Apple Home, or as a single air conditioner, best for Alexa
+* **Web app** for any browser, which can be added to the phone's home screen: all the modes, fan, Economy, settings and event log
+* **Timers and weekly schedule**, run by the Atom itself: turn on, turn off or change temperature on chosen days
+* **History** (new in v3.1): charts of room temperature and running hours by day, week, month and year, with CSV download
+* **Home Assistant integration** on the local API, without cloud or MQTT (experimental)
+* **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot when it starts; up to 5 saved networks
+* **Updates from the browser**: no PlatformIO or Arduino IDE needed
+* **Crash report** (new in v3.1), to download from the web app if the firmware crashes
+* **Optional louver controls** (swing, louver step), off by default, for units that support them (experimental)
+* **Five languages**: English, Italian, Spanish, German and French
+
+## What has been tested
+
+| Part | Status |
+| ---- | ------ |
+| Atom Lite with the [V2_Rev1.5](Previous_versions/README.md) board, on a ducted unit with the wired remote as master | ✅ Tested on a real unit |
+| Apple Home, Alexa, web app, history | ✅ Tested on a real unit |
+| **V2_Rev2.0 board** | ⚠️ Passed the design rule check, not assembled and tested yet |
+| **AtomS3 Lite** | ⚠️ Firmware available, never run on a real one |
+| **Home Assistant** | ⚠️ Tested only with a simulated Atom and an emulated one |
+| Google Home, SmartThings | ⚠️ Not tested |
+| Louver controls | ⚠️ Not tested: no unit with louvers available |
+| Crash report | ⚠️ Tested only with crashes forced in an emulator |
+
+If you try one of the parts not tested yet, please [open an issue](https://github.com/FOSV/Fuji-Atom-Interface/issues) with the result, good or bad.
+
+## Quick start
+
+1. **Get the hardware**: an Atom Lite and the [board](#the-board-v2_rev20).
+2. **Flash the Atom**, disconnected from the board: download `firmware.factory.bin` from the
+   [latest release](https://github.com/FOSV/Fuji-Atom-Interface/releases/latest) and write it at address `0x0` with the
+   [Espressif web flasher](https://espressif.github.io/esptool-js/) (Chrome or Edge).
+3. **Set up the WiFi**: join the `FujiAtom-XXXX` hotspot with your phone (password `fujiatom`) and choose your network.
+   Then change the password in **Settings**.
+4. **Turn the indoor unit off at the breaker** and connect the interface: read [Connection](#connection) first.
+5. **Pair it**: the QR code is in **Settings** of the web app, `http://<atom-ip>:8080/settings`.
+   Choose the device type, Dry and Economy *before* pairing.
+
+Every step is explained in the [firmware guide](Firmware/README.md).
+
+## The board: V2_Rev2.0
 
 <p align="center">
   <img src="docs/images/Fuji_HK_V2_R2.0_top.png" alt="V2_Rev2.0 board, top side" width="49%">
   <img src="docs/images/Fuji_HK_V2_R2.0_bottom.png" alt="V2_Rev2.0 board, bottom side" width="49%">
 </p>
-
-| I want to... | Go to |
-| ------------ | ----- |
-| Order or build the board | [The board](#the-board-v2_rev20), [Bill of Materials](#bill-of-materials), [Assembly](#assembly) |
-| Connect it to the air conditioner | [Connection](#connection) |
-| Install the Matter firmware | [Firmware](#firmware), [full guide](Firmware/README.md) |
-| Use it in Home Assistant with all its functions | [Home Assistant integration](custom_components/fuji_atom/README.md) (not tested on a real unit yet) |
-| Find the older boards | [Previous versions](Previous_versions/README.md) |
-
-## The board: V2_Rev2.0
 
 **📦 Download: [Fuji_HK_V2_R2.0.zip](Fuji_HK_V2_R2.0.zip)**
 
@@ -42,13 +100,13 @@ Older boards and their documentation are in [Previous versions](Previous_version
 
 ## Platform
 
-The tested version, so called [Atom Lite](https://shop.m5stack.com/collections/m5-controllers/products/atom-lite-esp32-development-kit), can be purchased on the official site.
+| | [Atom Lite](https://shop.m5stack.com/collections/m5-controllers/products/atom-lite-esp32-development-kit) | [AtomS3 Lite](https://shop.m5stack.com/products/atoms3-lite-esp32s3-dev-kit) |
+| --- | --- | --- |
+| Status | ✅ Tested, recommended | ⚠️ Never tested on a real one |
+| Firmware files | `firmware...` | `firmware-atoms3...` |
+| Bus pins (transmit / receive) | G22 / G19 | G5 / G6 |
 
-There is also a new version, [AtomS3 Lite](https://shop.m5stack.com/products/atoms3-lite-esp32s3-dev-kit), available for purchase on the official site.
-
-> ***Please note, I have not tested the Fuji-Atom Interface on the new AtomS3 Lite, I only notice that the power pins are unchanged and the pin-matching between the Atom Lite and the AtomS3 Lite is the following:***
-> * ***G22 (Atom Lite) -> G5 (AtomS3 Lite)***
-> * ***G19 (Atom Lite) -> G6 (AtomS3 Lite)***
+The power pins and the position of the bus pins are the same, so the AtomS3 Lite should fit the same board.
 
 ## Connection
 
@@ -108,34 +166,38 @@ Complete [Installation Manual of UTY-RNNUM Remote Controller (3-Wires)](https://
 
 ## Firmware
 
-The [`Firmware`](Firmware) folder contains a [Matter](https://csa-iot.org/all-solutions/matter/) firmware for the Atom Lite, built on the
-[FujiHeatPump](https://github.com/unreality/FujiHeatPump) library, with its own web app.
+The [`Firmware`](Firmware) folder contains the source code of the Matter firmware, built on the
+[FujiHeatPump](https://github.com/unreality/FujiHeatPump) library. The files ready to install are in the
+[Releases](https://github.com/FOSV/Fuji-Atom-Interface/releases/latest):
 
-<p align="center">
-  <img src="Firmware/docs/images/preview.png" alt="Fuji-Atom web interface" width="800">
-</p>
+| File | Use |
+| ---- | --- |
+| `firmware.factory.bin` | Atom Lite, first installation over USB |
+| `firmware.bin` | Atom Lite, updates from the web app |
+| `firmware-atoms3.factory.bin`, `firmware-atoms3.bin` | The same for the AtomS3 Lite |
+| `firmware.elf.xz`, `firmware-atoms3.elf.xz` | Only to read crash reports, not to be installed |
 
-* **Matter** (new in v3.0.0, instead of HomeKit): thermostat (Off / Heat / Cool / Auto) and fan speed, optional Dry and Economy,
-  synced with the wired remote. Tested with Apple Home and Alexa; Google Home, SmartThings and Home Assistant are not tested yet
-* **Two device types**: thermostat with a separate fan for Apple Home, or a single air conditioner for Alexa
-* **Web interface**: control page for any browser, installable as a web app on iPhone, status page with event log
-* **Timers and weekly schedule** run by the Atom: on/off timers, turn on, turn off or change temperature on chosen days
-* **History** (new in v3.1): room temperature and running hours of the last 12 months, recorded by the Atom, with CSV download
-* **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot; up to 5 saved networks
-* **Updates from the browser**: no PlatformIO or Arduino IDE needed after the first installation
-* **Optional louver controls** (swing, louver step) for units that support them, enabled by hand or suggested by passive auto-detection (experimental)
-* **Five languages**: English, Italian, Spanish, German and French
+* **Updating from v3.0.0 or later**: upload `firmware.bin` at `http://<atom-ip>:8080/update`. Pairings and settings are kept.
+* **Coming from v2.x (HomeKit)?** Matter replaces HomeKit and the Atom has to be paired again: see [Updating from v2.x](Firmware/README.md#updating-from-v2x).
+* **Not certified**: this is a do-it-yourself Matter accessory, so the apps show a warning when you pair it.
 
-Coming from v2.x (HomeKit)? See [Updating from v2.x](Firmware/README.md#updating-from-v2x): the Atom has to be paired again.
+What the apps show, web app, HTTP API, building from source and troubleshooting: **[Firmware/README.md](Firmware/README.md)**.
 
-**Quick start**
+The board can also be used with other firmware, for example your own [ESPHome](https://github.com/esphome/esphome) configuration.
+This repository does not include one.
 
-1. Download `firmware.factory.bin` from the [Releases](https://github.com/FOSV/Fuji-Atom-Interface/releases) page.
-2. Flash it at address `0x0` with the [Espressif web flasher](https://espressif.github.io/esptool-js/) (Chrome or Edge).
-3. Join the `FujiAtom-XXXX` hotspot with your phone (password `fujiatom`) and choose your WiFi network.
-4. Connect the interface to the indoor unit (see [Connection](#connection)) and pair it with your app: the QR code is in **Settings** of the web page, `http://<atom-ip>:8080/settings`.
+## Home Assistant
 
-Full instructions, what the apps show, web interface and troubleshooting: **[Firmware/README.md](Firmware/README.md)**.
+> ⚠️ **Experimental**: tested with a simulated Atom and with the firmware in an emulator, not with a real Atom yet.
+
+The [Fuji-Atom integration](custom_components/fuji_atom/README.md) uses the local API of the firmware (v3.0.0 or later recommended),
+so it does not need the cloud, MQTT or the Matter integration. It works alongside the apps already paired and gives you:
+
+* climate entity with all the modes, fan speeds and Economy as a preset
+* on and off timers, and the weekly schedule stored on the Atom, also from automations
+* room temperature, connection and error sensors
+
+To install it, copy the `custom_components/fuji_atom` folder into your Home Assistant configuration and restart: see the [guide](custom_components/fuji_atom/README.md#install).
 
 ## Bill of Materials
 
@@ -196,7 +258,7 @@ So basically, you will need three things:
 - Solder paste
 - Tweezers 
 
-Here's a [cheap Heating Plate on AliExpress](https://it.aliexpress.com/item/1005005424633746.html?spm=a2g0o.detail.1000014.2.208a5652LquwCk&gps-id=pcDetailBottomMoreOtherSeller&scm=1007.40000.326746.0&scm_id=1007.40000.326746.0&scm-url=1007.40000.326746.0&pvid=6fe93237-1ef7-4de2-b9d2-0f43d336fd63&_t=gps-id:pcDetailBottomMoreOtherSeller,scm-url:1007.40000.326746.0,pvid:6fe93237-1ef7-4de2-b9d2-0f43d336fd63,tpp_buckets:668%232846%238109%23254&pdp_npi=3%40dis%21EUR%2155.57%2121.67%21%21%21%21%21%40211b440316839759510703220e4299%2112000033015765110%21rec%21IT%21136216182).
+Here's a [cheap Heating Plate on AliExpress](https://it.aliexpress.com/item/1005005424633746.html).
 
 ## Schematic
 
