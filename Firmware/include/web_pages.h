@@ -42,7 +42,7 @@ body[data-m=fan]{--ac:#5c6b78;--tint:#dde4ea}
  body[data-m=dry]{--ac:#7cc7c9;--tint:#1f4041}
  body[data-m=fan]{--ac:#a9b8c5;--tint:#303b44}
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:manipulation}
 body{font-family:ui-rounded,"SF Pro Rounded",Montserrat,Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
  background:var(--bg);margin:0;color:var(--tx);
  padding:0 14px calc(16px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}

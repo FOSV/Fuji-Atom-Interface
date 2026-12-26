@@ -30,7 +30,7 @@
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.1.0-beta1"
+#define FW_VERSION "3.1.0-beta2"
 
 // ------------------------------------------------------------------
 // Language of the web pages and of the names, stored in NVS.
