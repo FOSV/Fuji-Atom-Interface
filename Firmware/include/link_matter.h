@@ -155,6 +155,21 @@ extern "C" void __wrap__ZN4chip11DeviceLayer29SetDeviceInstanceInfoProviderEPNS0
   __real__ZN4chip11DeviceLayer29SetDeviceInstanceInfoProviderEPNS0_26DeviceInstanceInfoProviderE(&boardInfo);
 }
 
+#if CONFIG_ENABLE_CHIPOBLE
+// The Matter libraries of the AtomS3 also start Bluetooth, used only to give the
+// WiFi network to a new device: here the network is already known. It would take
+// memory, and with Bluetooth on the WiFi driver stops the Atom if its power saving
+// is off. So the calls to the Bluetooth manager of Matter do nothing.
+#define BLE_MGR(name) __wrap__ZN4chip11DeviceLayer8Internal14BLEManagerImpl##name
+extern "C" CHIP_ERROR BLE_MGR(5_InitEv)(void *) { return CHIP_NO_ERROR; }
+extern "C" void       BLE_MGR(9_ShutdownEv)(void *) {}
+extern "C" CHIP_ERROR BLE_MGR(22_SetAdvertisingEnabledEb)(void *, bool) { return CHIP_NO_ERROR; }
+extern "C" CHIP_ERROR BLE_MGR(19_SetAdvertisingModeENS0_19ConnectivityManager18BLEAdvertisingModeE)(void *, int) { return CHIP_NO_ERROR; }
+extern "C" CHIP_ERROR BLE_MGR(14_SetDeviceNameEPKc)(void *, const char *) { return CHIP_NO_ERROR; }
+extern "C" void       BLE_MGR(16_OnPlatformEventEPKNS0_15ChipDeviceEventE)(void *, const void *) {}
+#undef BLE_MGR
+#endif
+
 // Software version of the Basic Information cluster: the one of this firmware
 extern "C" const esp_app_desc_t *__real_esp_app_get_description(void);
 extern "C" const esp_app_desc_t *__wrap_esp_app_get_description(void) {
