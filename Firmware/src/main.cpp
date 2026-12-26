@@ -21,37 +21,59 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 #include "config.h"
-#include "web_pages.h"
+#include "web_pages_gz.h"  // web_pages.h compressed by tools/gen_pages.py
 #include "web_icons.h"
 #include "schedule.h"
 
-#define FW_VERSION "2.3.0"
+#define FW_VERSION "2.3.2"
 
 // ------------------------------------------------------------------
-// Language (it/en) of HomeKit names and web pages, stored in NVS
+// Language of HomeKit names and web pages, stored in NVS.
+// The event log and the status page are in Italian or English only.
 // ------------------------------------------------------------------
 
-static bool langEn = false;
+enum Lang : uint8_t { L_IT, L_EN, L_ES, L_DE, L_FR, L_COUNT };
+static const char *const LANG_CODES[L_COUNT] = {"it", "en", "es", "de", "fr"};
+
+static uint8_t lang    = L_EN;
+static bool    langSet = false;   // false until the user chooses a language
+
+static int langOf(const String &code) {
+  for (int i = 0; i < L_COUNT; i++)
+    if (code.equalsIgnoreCase(LANG_CODES[i])) return i;
+  return -1;
+}
 
 static void loadLang() {
   Preferences pr;
   pr.begin("fujiatom", true);
-  langEn = pr.getString("lang", DEFAULT_LANG) == "en";
+  int l = langOf(pr.getString("lang", ""));
   pr.end();
+  langSet = l >= 0;
+  if (l < 0) l = langOf(DEFAULT_LANG);
+  lang = l < 0 ? L_EN : l;
 }
 
-static void saveLang(bool en) {
+static void saveLang(int l) {
+  if (l < 0 || l >= L_COUNT) return;
   Preferences pr;
   pr.begin("fujiatom", false);
-  pr.putString("lang", en ? "en" : "it");
+  pr.putString("lang", LANG_CODES[l]);
   pr.end();
-  langEn = en;
+  lang = l;
+  langSet = true;
 }
 
-#define TR(it, en) (langEn ? (en) : (it))
+#define TR(it, en) (lang == L_IT ? (it) : (en))
 
-static const char *accName() { return TR("Condizionatore", "Air Conditioner"); }
-static const char *appName() { return TR("Clima", "A/C"); }
+// Names shown by the web pages and by the Home app
+typedef const char *const Names[L_COUNT];
+static Names ACC_NAME = {"Condizionatore", "Air Conditioner", "Aire acondicionado", "Klimaanlage", "Climatiseur"};
+static Names APP_NAME = {"Clima", "A/C", "Clima", "Klima", "Clim"};
+static Names FAN_NAME = {"Ventola", "Fan", "Ventilador", "L\u00fcfter", "Ventilateur"};
+static Names DRY_NAME = {"Deumidificazione", "Dry", "Deshumidificaci\u00f3n", "Entfeuchten", "D\u00e9shumidification"};
+
+static const char *accName() { return ACC_NAME[lang]; }
 
 
 // ------------------------------------------------------------------
@@ -110,16 +132,17 @@ enum FeatureId { F_SWING = 0, F_LOUVER, F_COUNT };
 
 struct Feature {
   const char *key;        // NVS / API key
-  const char *nameIt;
-  const char *nameEn;
+  Names name;
   bool enabled;           // enabled by the user
   bool detected;          // seen on the bus
   bool dismissed;         // suggestion dismissed by the user
 };
 
 static Feature features[F_COUNT] = {
-  {"swing",  "Oscillazione alette", "Louver swing", false, false, false},
-  {"louver", "Sposta alette",       "Louver step",  false, false, false},
+  {"swing",  {"Oscillazione alette", "Louver swing", "Oscilaci\u00f3n de lamas", "Lamellen schwenken", "Oscillation des volets"},
+   false, false, false},
+  {"louver", {"Sposta alette", "Louver step", "Mover lamas", "Lamellen bewegen", "D\u00e9placer les volets"},
+   false, false, false},
 };
 
 static bool autoDetect = true;
@@ -396,7 +419,7 @@ struct FujiFan : Service::Fan {
   uint32_t lastSync = 0;
 
   FujiFan() : Service::Fan() {
-    new Characteristic::ConfiguredName(TR("Ventola", "Fan"));
+    new Characteristic::ConfiguredName(FAN_NAME[lang]);
     active = new Characteristic::Active(0);
     speed  = new Characteristic::RotationSpeed(100);
     speed->setRange(0, 100, 20);
@@ -463,7 +486,7 @@ struct LouverStepSwitch : Service::Switch {
   uint32_t onSince = 0;
 
   LouverStepSwitch() : Service::Switch() {
-    new Characteristic::ConfiguredName(TR("Sposta alette", "Louver step"));
+    new Characteristic::ConfiguredName(features[F_LOUVER].name[lang]);
     on = new Characteristic::On(0);
   }
 
@@ -493,7 +516,7 @@ struct DrySwitch : Service::Switch {
   const uint8_t DRY = static_cast<uint8_t>(FujiMode::DRY);
 
   DrySwitch() : Service::Switch() {
-    new Characteristic::ConfiguredName(TR("Deumidificazione", "Dry"));
+    new Characteristic::ConfiguredName(DRY_NAME[lang]);
     on = new Characteristic::On(0);
   }
 
@@ -1160,12 +1183,16 @@ static void cmdSetPass(const char *buf) {
   ESP.restart();
 }
 
-// Serial command:  @L it  /  @L en
+// Serial command:  @L it|en|es|de|fr
 static void cmdSetLang(const char *buf) {
   String l = String(buf + 1);
   l.trim();
-  saveLang(l == "en");
-  Serial.printf("\n*** Language: %s. Restarting to apply it to HomeKit names...\n\n", langEn ? "English" : "Italiano");
+  if (langOf(l) < 0) {
+    Serial.printf("\n*** Language: %s. Use  @L it|en|es|de|fr\n\n", LANG_CODES[lang]);
+    return;
+  }
+  saveLang(langOf(l));
+  Serial.printf("\n*** Language: %s. Restarting to apply it to HomeKit names...\n\n", LANG_CODES[lang]);
   delay(500);
   ESP.restart();
 }
@@ -1191,18 +1218,33 @@ static void cmdFeatures(const char *buf) {
     if (on) f.dismissed = false;
     saveFeatures();
     if (changed) {
-      Serial.printf("\n*** %s %s. Restarting...\n\n", f.nameEn, on ? "enabled" : "disabled");
+      Serial.printf("\n*** %s %s. Restarting...\n\n", f.name[L_EN], on ? "enabled" : "disabled");
       delay(500);
       ESP.restart();
     }
   }
   Serial.printf("\n*** Auto-detection: %s   Diagnostic log: %s\n", autoDetect ? "ON" : "OFF", diagLog ? "ON" : "OFF");
   for (auto &f : features)
-    Serial.printf("    %-7s %-14s enabled=%s detected=%s\n", f.key, f.nameEn, f.enabled ? "yes" : "no", f.detected ? "yes" : "no");
+    Serial.printf("    %-7s %-14s enabled=%s detected=%s\n", f.key, f.name[L_EN], f.enabled ? "yes" : "no", f.detected ? "yes" : "no");
   Serial.printf("\n");
 }
 
-static void sendPage(const char *tpl);
+static void sendPage(const GzPage &p);
+
+// Language of the web pages: the chosen one or, until there is one, the first
+// language of the browser that the pages have.
+static int pageLang() {
+  if (langSet) return lang;
+  String a = web.header("Accept-Language");
+  for (int i = 0; i >= 0 && i < (int)a.length();) {
+    while (a[i] == ' ') i++;
+    int l = isalpha(a[i + 2]) ? -1 : langOf(a.substring(i, i + 2));
+    if (l >= 0) return l;
+    i = a.indexOf(',', i);
+    if (i >= 0) i++;
+  }
+  return lang;
+}
 
 static String loadToken() {
   Preferences pr;
@@ -1273,7 +1315,7 @@ static void sendIcon(const uint8_t *d, size_t n) {
 }
 
 static void handleManifest() {
-  String m = String("{\"name\":\"") + accName() + "\",\"short_name\":\"" + appName() + "\","
+  String m = String("{\"name\":\"") + ACC_NAME[pageLang()] + "\",\"short_name\":\"" + APP_NAME[pageLang()] + "\","
              "\"start_url\":\"/\",\"display\":\"standalone\","
              "\"background_color\":\"#e6edf1\",\"theme_color\":\"#e6edf1\","
              "\"icons\":[{\"src\":\"/apple-touch-icon.png?v=2\",\"sizes\":\"180x180\",\"type\":\"image/png\"},"
@@ -1281,23 +1323,27 @@ static void handleManifest() {
   web.send(200, "application/manifest+json", m);
 }
 
-static void sendPage(const char *tpl) {
-  String p = tpl;
-  p.replace("%LANG%", langEn ? "en" : "it");
-  p.replace("%NAME%", accName());
-  p.replace("%APP%", appName());
-  p.replace("%VER%", FW_VERSION);
-  p.replace("%TMIN%", String(TEMP_MIN));
-  p.replace("%TMAX%", String(TEMP_MAX));
+static void sendPage(const GzPage &p) {
   web.sendHeader("Cache-Control", "no-store");
-  web.send(200, "text/html; charset=utf-8", p);
+  web.sendHeader("Content-Encoding", "gzip");
+  web.send_P(200, "text/html; charset=utf-8", (const char *)p.data, p.len);
+}
+
+// The values that change are here, so the pages can stay compressed
+static void handlePageJs() {
+  int l = pageLang();
+  String j = String("const PL='") + LANG_CODES[l] + "',PN='" + ACC_NAME[l] + "',PA='" + APP_NAME[l] +
+             "',PV='" FW_VERSION "';" + PAGE_JS;
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "text/javascript; charset=utf-8", j);
 }
 
 static void handleControlPage() { if (auth()) sendPage(CONTROL_PAGE); }
 static void handleUpdatePage()  { if (auth()) sendPage(UPDATE_PAGE); }
 
 static void handleLang() {
-  saveLang(web.arg("l") == "en");
+  if (!auth()) return;
+  saveLang(langOf(web.arg("l")));
   String r = web.arg("r");
   web.sendHeader("Location", (r.startsWith("/") && !r.startsWith("//")) ? r : "/");
   web.send(302);
@@ -1320,7 +1366,7 @@ static void handleState() {
   for (int i = 0; i < F_COUNT; i++) {
     const Feature &f = features[i];
     if (i) out += ",";
-    out += "\""; out += f.key; out += "\":{\"name\":\""; out += TR(f.nameIt, f.nameEn);
+    out += "\""; out += f.key; out += "\":{\"name\":\""; out += f.name[pageLang()];
     out += "\",\"on\":";  out += f.enabled ? "true" : "false";
     out += ",\"det\":";    out += f.detected ? "true" : "false";
     out += ",\"dis\":";    out += f.dismissed ? "true" : "false";
@@ -1431,7 +1477,7 @@ static void handleFeature() {
   f.enabled = on;
   if (on) f.dismissed = false;
   saveFeatures();
-  WEBLOG("%s: %s %s", TR("Funzione", "Feature"), TR(f.nameIt, f.nameEn), on ? "ON" : "OFF");
+  WEBLOG("%s: %s %s", TR("Funzione", "Feature"), TR(f.name[L_IT], f.name[L_EN]), on ? "ON" : "OFF");
   web.send(200, "application/json", changed ? "{\"ok\":true,\"restart\":true}" : "{\"ok\":true,\"restart\":false}");
   if (changed) restartSoon();
 }
@@ -1560,8 +1606,8 @@ static void onConnect(int count) {
   if (webStarted) return;
   webPass = loadWebPass();
   webToken = loadToken();
-  const char *hdrs[] = {"Cookie"};
-  web.collectHeaders(hdrs, 1);
+  const char *hdrs[] = {"Cookie", "Accept-Language"};
+  web.collectHeaders(hdrs, 2);
   web.on("/login",     HTTP_GET,  handleLoginPage);
   web.on("/login",     HTTP_POST, handleLoginPost);
   web.on("/logout",    HTTP_GET,  handleLogout);
@@ -1577,6 +1623,7 @@ static void onConnect(int count) {
   web.on("/api/schedule", HTTP_GET,  handleScheduleGet);
   web.on("/api/schedule", HTTP_POST, handleSchedulePost);
   web.on("/api/timer",    HTTP_POST, handleTimer);
+  web.on("/page.js",   HTTP_GET,  handlePageJs);
   web.on("/lang",      HTTP_GET,  handleLang);
   web.on("/update",    HTTP_GET,  handleUpdatePage);
   web.on("/update",    HTTP_POST, handleUpdateDone, handleUpdateUpload);
@@ -1630,7 +1677,7 @@ void setup() {
           .setWebLogCallback(webStatus);
   homeSpan.setConnectionCallback(onConnect);
   new SpanUserCommand('P', "<password> - set the web pages password", cmdSetPass);
-  new SpanUserCommand('L', "<it|en> - set the language of HomeKit names and web pages", cmdSetLang);
+  new SpanUserCommand('L', "<it|en|es|de|fr> - set the language of HomeKit names and web pages", cmdSetLang);
   new SpanUserCommand('F', "[swing|louver|auto|diag 1|0] - optional features, auto-detection, diagnostic log", cmdFeatures);
 
   homeSpan.begin(Category::AirConditioners, accName(), "FujiAtom", "Fuji-Atom HK");
@@ -1664,8 +1711,8 @@ static void processDetection() {
       if (!f.detected && !f.enabled) {
         f.detected = true;
         dirty = true;
-        WEBLOG("%s: %s", TR("Rilevata funzione", "Feature detected"), TR(f.nameIt, f.nameEn));
-        LOG0("*** Feature detected on the bus: %s (enable it from the web page or with @F %s 1)\n", f.nameEn, f.key);
+        WEBLOG("%s: %s", TR("Rilevata funzione", "Feature detected"), TR(f.name[L_IT], f.name[L_EN]));
+        LOG0("*** Feature detected on the bus: %s (enable it from the web page or with @F %s 1)\n", f.name[L_EN], f.key);
       }
     }
   }
