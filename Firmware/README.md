@@ -88,7 +88,7 @@ Choose one of the two ways.
 
 ### A. From the hotspot (no computer needed)
 
-> New in v2.4.0: compiled and tested with a simulated radio, **not tested on a real Atom yet**.
+> New in v3.0.0: compiled and tested with a simulated radio, **not tested on a real Atom yet**.
 
 1. Power the Atom. Without a saved network it opens the hotspot **`FujiAtom-XXXX`** within a few seconds.
 2. Join it with your phone. The password is the one of the web pages: **`fujiatom`** until you change it.
@@ -126,7 +126,7 @@ Open a serial monitor at **115200 baud** that sends a newline after each line
 - Once connected, the hotspot does **not** open if the router goes off later. To open it, turn the
   power of the unit off and on, or use the button (Action 3).
 - The control page and the firmware update also work from the hotspot, at `http://10.47.80.1:8080/`, with the usual sign in.
-- If your web password was set before v2.4.0 and has fewer than 8 characters, the hotspot uses `fujiatom`
+- If your web password was set before v3.0.0 and has fewer than 8 characters, the hotspot uses `fujiatom`
   and the WiFi page asks for your web password too.
 
 When the Atom is connected to WiFi and waiting to be paired, the LED **blinks twice every 3 seconds**.
@@ -457,7 +457,10 @@ that are not ESP32 firmware. If the upload fails, the Atom keeps running the pre
 
 ### Other way
 
-- **USB**: flash `firmware.factory.bin` at `0x0` as in step 1, **without** *Erase Flash* to keep the settings.
+- **USB, keeping the settings**: without *Erase Flash*, flash two files: `boot_app0.bin` at `0xe000` (from the
+  [Arduino core](https://github.com/espressif/arduino-esp32/blob/master/tools/partitions/boot_app0.bin)) and `firmware.bin` at `0x10000`.
+- **USB, from scratch**: flash `firmware.factory.bin` at `0x0` as in step 1. It also covers the area of the settings:
+  WiFi, password, schedule and HomeKit pairing are lost, even without *Erase Flash*.
 
 HomeSpan's own OTA (Arduino IDE / espota) is disabled since v2.1.1 to save resources: use the web page.
 
@@ -560,6 +563,7 @@ Firmware/
 │   ├── link_homekit.h  HomeKit services and pairing
 │   ├── link_matter.h   Matter devices and pairing
 │   ├── web_pages.h     HTML/CSS/JS of the web pages
+│   ├── patient_web_server.h  web server that ignores idle connections
 │   ├── wifi_manager.h saved networks, automatic hotspot
 │   ├── wifi_known.h   list of saved networks
 │   ├── schedule.h      weekly schedule: format and date logic

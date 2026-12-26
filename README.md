@@ -118,12 +118,12 @@ The [`Firmware`](Firmware) folder contains a native HomeKit firmware for the Ato
 * **HomeKit**: thermostat (Off / Heat / Cool / Auto), fan speed with Auto, Fan only, Dry and Economy, synced with the wired remote
 * **Web interface**: control page for any browser, installable as a web app on iPhone, status page with event log
 * **Timers and weekly schedule** run by the Atom: on/off timers, turn on, turn off or change temperature on chosen days (new in v2.3.0)
-* **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot; up to 5 saved networks (new in v2.4.0, not tested on a real unit yet)
+* **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot; up to 5 saved networks (new in v3.0.0, not tested on a real unit yet)
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed after the first installation
 * **HomeKit pairing from the web page**: status, QR code, pairing code, unpair
 * **Optional louver controls** (swing, louver step) for units that support them, enabled by hand or suggested by passive auto-detection (experimental)
 * **Matter build** (beta, never run on a real Atom yet): Apple Home, Google Home, Alexa, SmartThings and Home Assistant, see [its guide](Firmware/docs/matter.md)
-* **Five languages**: English, Italian, Spanish, German and French (new in v2.3.2)
+* **Five languages**: English, Italian, Spanish, German and French (new in v3.0.0)
 
 **Quick start**
 
