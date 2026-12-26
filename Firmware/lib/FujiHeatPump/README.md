@@ -6,7 +6,8 @@ Copy of [unreality/FujiHeatPump](https://github.com/unreality/FujiHeatPump)
 - an `onFrame` callback that receives every frame read from the bus,
   used for feature auto-detection and for the diagnostic log of unknown bits
 - `updateFields` is initialized: a random value could send a write after power on
-- a write repeats the fields sent in the last seconds that the unit has not reported yet, not to undo them
+- a write repeats the fields sent in the last seconds that the unit has not reported yet, not to undo them.
+  A field sent twice in that time is repeated until the time is over
 - a write waits for a frame with a valid mode (up to three frames)
 
 Changes are marked with `[Fuji-Atom]`.

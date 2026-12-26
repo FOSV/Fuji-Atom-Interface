@@ -25,7 +25,7 @@
 #include "web_icons.h"
 #include "schedule.h"
 
-#define FW_VERSION "2.3.2"
+#define FW_VERSION "2.3.3"
 
 // ------------------------------------------------------------------
 // Language of HomeKit names and web pages, stored in NVS.
@@ -1151,7 +1151,65 @@ static void logChanges() {
 // Web server on WEB_PORT: controls, API, login, firmware update, language
 // ------------------------------------------------------------------
 
-static WebServer web(WEB_PORT);
+// WebServer serves one connection at a time and waits up to 5 seconds for its request.
+// Browsers also open connections in advance, without sending anything: here they wait
+// aside, so they do not hold up the others.
+class PatientWebServer : public WebServer {
+ public:
+  using WebServer::WebServer;
+
+  void handleClient() override {
+    if (_currentStatus == HC_NONE && !nextClient()) {
+      delay(1);
+      return;
+    }
+    WebServer::handleClient();
+  }
+
+ private:
+  static const int      SLOTS   = 4;
+  static const uint32_t MAX_IDLE = 5000;   // ms
+  struct { NetworkClient client; uint32_t since; bool used = false; } waiting[SLOTS];
+
+  void drop(int i) {
+    waiting[i].client = NetworkClient();
+    waiting[i].used = false;
+  }
+
+  // The first connection with a request becomes the current one
+  bool nextClient() {
+    while (_server.hasClient()) {
+      NetworkClient c = _server.accept();
+      if (!c) break;
+      c.setNoDelay(true);                  // headers and content are sent apart: do not wait between them
+      int k = 0;                           // a free place, or the one that has been idle the longest
+      for (int i = 0; i < SLOTS; i++) {
+        if (!waiting[i].used) { k = i; break; }
+        if (!waiting[i].client.available() && (waiting[k].client.available() || (int32_t)(waiting[i].since - waiting[k].since) < 0)) k = i;
+      }
+      waiting[k].client = c;
+      waiting[k].since = millis();
+      waiting[k].used = true;
+    }
+    int next = -1;
+    for (int i = 0; i < SLOTS; i++) {
+      if (!waiting[i].used) continue;
+      if (waiting[i].client.available()) {
+        if (next < 0 || (int32_t)(waiting[i].since - waiting[next].since) < 0) next = i;
+      } else if (!waiting[i].client.connected() || millis() - waiting[i].since > MAX_IDLE) {
+        drop(i);
+      }
+    }
+    if (next < 0) return false;
+    _currentClient = waiting[next].client;
+    drop(next);
+    _currentStatus = HC_WAIT_READ;
+    _statusChange = millis();
+    return true;
+  }
+};
+
+static PatientWebServer web(WEB_PORT);
 static bool      webStarted = false;
 static String    webPass;
 
@@ -1229,7 +1287,7 @@ static void cmdFeatures(const char *buf) {
   Serial.printf("\n");
 }
 
-static void sendPage(const GzPage &p);
+static void sendPage(const GzPage &p, bool keep = false);
 
 // Language of the web pages: the chosen one or, until there is one, the first
 // language of the browser that the pages have.
@@ -1273,9 +1331,16 @@ static bool auth() {
   return false;
 }
 
+// Language and build of the pages, read by the script that tools/gen_pages.py adds to them
+static void langCookie() {
+  String v = String("fa_c=") + LANG_CODES[pageLang()] + "." PAGES_BUILD;
+  if (web.header("Cookie").indexOf(v) < 0)
+    web.sendHeader("Set-Cookie", v + "; Max-Age=31536000; Path=/; SameSite=Lax");
+}
+
 // API: answer 401 when not authenticated (the page redirects to login)
 static bool authApi() {
-  if (isAuthed()) return true;
+  if (isAuthed()) { langCookie(); return true; }
   web.send(401, "text/plain", "E_AUTH");
   return false;
 }
@@ -1323,27 +1388,24 @@ static void handleManifest() {
   web.send(200, "application/manifest+json", m);
 }
 
-static void sendPage(const GzPage &p) {
-  web.sendHeader("Cache-Control", "no-store");
+// "keep": the browser opens the page again without asking. When firmware or language
+// change, the cookie tells the page to reload itself (see tools/gen_pages.py).
+static void sendPage(const GzPage &p, bool keep) {
+  langCookie();
+  web.sendHeader("Cache-Control", keep ? "private, max-age=31536000" : "no-cache");
+  web.sendHeader("ETag", "\"" PAGES_BUILD "\"");
+  if (web.header("If-None-Match").indexOf(PAGES_BUILD) >= 0) { web.send(304); return; }
   web.sendHeader("Content-Encoding", "gzip");
   web.send_P(200, "text/html; charset=utf-8", (const char *)p.data, p.len);
 }
 
-// The values that change are here, so the pages can stay compressed
-static void handlePageJs() {
-  int l = pageLang();
-  String j = String("const PL='") + LANG_CODES[l] + "',PN='" + ACC_NAME[l] + "',PA='" + APP_NAME[l] +
-             "',PV='" FW_VERSION "';" + PAGE_JS;
-  web.sendHeader("Cache-Control", "no-store");
-  web.send(200, "text/javascript; charset=utf-8", j);
-}
-
-static void handleControlPage() { if (auth()) sendPage(CONTROL_PAGE); }
+static void handleControlPage() { if (auth()) sendPage(CONTROL_PAGE, true); }
 static void handleUpdatePage()  { if (auth()) sendPage(UPDATE_PAGE); }
 
 static void handleLang() {
   if (!auth()) return;
   saveLang(langOf(web.arg("l")));
+  langCookie();
   String r = web.arg("r");
   web.sendHeader("Location", (r.startsWith("/") && !r.startsWith("//")) ? r : "/");
   web.send(302);
@@ -1606,8 +1668,8 @@ static void onConnect(int count) {
   if (webStarted) return;
   webPass = loadWebPass();
   webToken = loadToken();
-  const char *hdrs[] = {"Cookie", "Accept-Language"};
-  web.collectHeaders(hdrs, 2);
+  const char *hdrs[] = {"Cookie", "Accept-Language", "If-None-Match"};
+  web.collectHeaders(hdrs, 3);
   web.on("/login",     HTTP_GET,  handleLoginPage);
   web.on("/login",     HTTP_POST, handleLoginPost);
   web.on("/logout",    HTTP_GET,  handleLogout);
@@ -1619,15 +1681,14 @@ static void onConnect(int count) {
   web.on("/",          HTTP_GET,  handleControlPage);
   web.on("/api/state", HTTP_GET,  handleState);
   web.on("/api/set",   HTTP_POST, handleSet);
-  web.on("/schedule",     HTTP_GET,  []() { if (auth()) sendPage(SCHEDULE_PAGE); });
+  web.on("/schedule",     HTTP_GET,  []() { if (auth()) sendPage(SCHEDULE_PAGE, true); });
   web.on("/api/schedule", HTTP_GET,  handleScheduleGet);
   web.on("/api/schedule", HTTP_POST, handleSchedulePost);
   web.on("/api/timer",    HTTP_POST, handleTimer);
-  web.on("/page.js",   HTTP_GET,  handlePageJs);
   web.on("/lang",      HTTP_GET,  handleLang);
   web.on("/update",    HTTP_GET,  handleUpdatePage);
   web.on("/update",    HTTP_POST, handleUpdateDone, handleUpdateUpload);
-  web.on("/settings",  HTTP_GET,  []() { if (auth()) sendPage(SETTINGS_PAGE); });
+  web.on("/settings",  HTTP_GET,  []() { if (auth()) sendPage(SETTINGS_PAGE, true); });
   web.on("/api/feature",  HTTP_POST, handleFeature);
   web.on("/api/settings", HTTP_POST, handleSettings);
   web.on("/api/pairing",  HTTP_GET,  handlePairingGet);
@@ -1681,6 +1742,7 @@ void setup() {
   new SpanUserCommand('F', "[swing|louver|auto|diag 1|0] - optional features, auto-detection, diagnostic log", cmdFeatures);
 
   homeSpan.begin(Category::AirConditioners, accName(), "FujiAtom", "Fuji-Atom HK");
+  WiFi.setSleep(false);          // answer at once: with power saving every request waits for the radio to wake up
 
   new SpanAccessory();
     new Service::AccessoryInformation();
