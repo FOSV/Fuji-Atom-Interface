@@ -117,19 +117,24 @@ void FujiHeatPump::sendPendingFrame() {
     }
 }
 
-// [Fuji-Atom] forget the sent fields that the unit reports, or all of them after a while
+// [Fuji-Atom] forget the sent fields that the unit reports, or all of them after a while.
+// A field sent again before being reported is only forgotten after a while: with "on" and then
+// "off" to a unit that is off, the state read now is the old one, not the answer to "off".
 void FujiHeatPump::checkSentFields(const FujiFrame &ff) {
     if(!sentFields) return;
     if(millis() - sentAt > kSentFieldsTimeout) {
         sentFields = 0;
+        resentFields = 0;
         return;
     }
-    if(ff.onOff       == updateState.onOff)       sentFields &= ~kOnOffUpdateMask;
-    if(ff.temperature == updateState.temperature) sentFields &= ~kTempUpdateMask;
-    if(ff.acMode      == updateState.acMode)      sentFields &= ~kModeUpdateMask;
-    if(ff.fanMode     == updateState.fanMode)     sentFields &= ~kFanModeUpdateMask;
-    if(ff.swingMode   == updateState.swingMode)   sentFields &= ~kSwingModeUpdateMask;
-    if(ff.economyMode == updateState.economyMode) sentFields &= ~kEconomyModeUpdateMask;
+    byte reported = 0;
+    if(ff.onOff       == updateState.onOff)       reported |= kOnOffUpdateMask;
+    if(ff.temperature == updateState.temperature) reported |= kTempUpdateMask;
+    if(ff.acMode      == updateState.acMode)      reported |= kModeUpdateMask;
+    if(ff.fanMode     == updateState.fanMode)     reported |= kFanModeUpdateMask;
+    if(ff.swingMode   == updateState.swingMode)   reported |= kSwingModeUpdateMask;
+    if(ff.economyMode == updateState.economyMode) reported |= kEconomyModeUpdateMask;
+    sentFields &= ~(reported & ~resentFields & ~updateFields);
 }
 
 bool FujiHeatPump::waitForFrame() {
@@ -232,6 +237,7 @@ bool FujiHeatPump::waitForFrame() {
                     ff.writeBit = 1;
                     // [Fuji-Atom] a write carries every field: without the previous changes, not
                     // reported yet, it would undo them (for example "on" followed by a new temperature)
+                    resentFields |= updateFields & sentFields;
                     updateFields |= sentFields;
                     sentFields = updateFields & ~kSwingStepUpdateMask;   // a step is sent only once
                     sentAt = millis();

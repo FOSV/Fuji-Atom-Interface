@@ -47,7 +47,10 @@ int main() {
   ok(exchange(hp, off, w) && w.on == 1 && w.temp == 25, "a new temperature does not undo 'on'");
   hp.setOnOff(false);
   ok(exchange(hp, off, w) && w.on == 0 && w.temp == 25, "off after on");
-  exchange(hp, {1, 3, 25}, w);
+  exchange(hp, off, w);                    // old state: it is not the answer to "off"
+  exchange(hp, on, w);                      // now the unit reports the "on"
+  hp.setFanMode(2);
+  ok(exchange(hp, on, w) && w.on == 0, "on, off and a third command: stays off");
   for (int i = 0; i < 25; i++) exchange(hp, on, w);
   hp.setTemp(22);
   ok(exchange(hp, on, w) && w.on == 1 && w.temp == 22, "old commands expire");
