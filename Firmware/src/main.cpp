@@ -20,14 +20,17 @@
 #include <esp_system.h>
 #include <esp_mac.h>
 #include <esp_timer.h>
+#include <esp_partition.h>
+#include <esp_core_dump.h>
 #include "config.h"
 #include "web_pages_gz.h"  // web_pages.h compressed by tools/gen_pages.py
 #include "web_icons.h"
 #include "schedule.h"
+#include "history.h"
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.0.0"
+#define FW_VERSION "3.1.0-beta1"
 
 // ------------------------------------------------------------------
 // Language of the web pages and of the names, stored in NVS.
@@ -681,6 +684,88 @@ static String schedJson() {
 }
 
 // ------------------------------------------------------------------
+// History and crash report
+//
+// They share the "coredump" partition (64 KB). When the firmware crashes, ESP-IDF
+// writes there, from the beginning, what is needed to find out why; the history
+// uses the second half (format: history.h). A crash report larger than the first
+// half wins: the blocks of the history that it covers are not used until there
+// is a smaller one.
+// ------------------------------------------------------------------
+
+#define HIST_OFFSET 0x8000
+
+static const esp_partition_t *corePart = nullptr;
+static History  history;
+static bool     histReady  = false;
+static uint32_t crashSize  = 0;        // 0 = no crash report
+static uint32_t crashTime  = 0;        // 0 = not known
+static bool     crashFresh = false;    // crash just happened: its time is saved when the clock is known
+
+static bool histRead(uint32_t at, void *b, size_t n)        { return esp_partition_read(corePart, HIST_OFFSET + at, b, n) == ESP_OK; }
+static bool histWrite(uint32_t at, const void *b, size_t n) { return esp_partition_write(corePart, HIST_OFFSET + at, b, n) == ESP_OK; }
+static bool histErase(uint32_t at)                          { return esp_partition_erase_range(corePart, HIST_OFFSET + at, HIST_BLOCK) == ESP_OK; }
+
+static void loadCrash() {
+  corePart = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, nullptr);
+  if (corePart && corePart->size < HIST_OFFSET + HIST_BLOCKS * HIST_BLOCK) corePart = nullptr;
+  size_t addr = 0, size = 0;
+  if (corePart && esp_core_dump_image_check() == ESP_OK && esp_core_dump_image_get(&addr, &size) == ESP_OK &&
+      addr == corePart->address && size <= corePart->size) crashSize = size;
+
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  crashTime = pr.getUInt("crash_t", 0);
+  esp_reset_reason_t r = esp_reset_reason();
+  if (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT) {
+    crashFresh = crashSize > 0;
+    if (crashTime) pr.remove("crash_t");       // it was the time of the previous one
+    crashTime = 0;
+  }
+  pr.end();
+}
+
+template <size_t N>
+static int indexOf(const KeyMap (&m)[N], uint8_t v) {
+  for (size_t i = 0; i < N; i++) if (m[i].val == v) return i;
+  return 0;
+}
+
+static void historyTick() {
+  static uint32_t last = 0;
+  if (!corePart || millis() - last < 1000) return;
+  last = millis();
+  if (!clockValid()) return;
+  time_t now = time(nullptr);
+  if (crashFresh) {
+    crashFresh = false;
+    crashTime = now;
+    Preferences pr;
+    pr.begin("fujiatom", false);
+    pr.putUInt("crash_t", crashTime);
+    pr.end();
+  }
+  uint32_t minute = now / 60;
+  if (!histReady || minute + 60 < history.lastMinute()) {      // first time, or the clock was moved back
+    int busy = crashSize > HIST_OFFSET ? (crashSize - HIST_OFFSET + HIST_BLOCK - 1) / HIST_BLOCK : 0;
+    history.begin({histRead, histWrite, histErase}, minute, busy);
+    histReady = true;
+  }
+  if (minute <= history.lastMinute()) return;
+  AcState st;
+  if (!readShared(st) || !st.bound || !st.roomTemp) return;
+  HistState s;
+  s.temp  = st.roomTemp;
+  s.on    = st.on;
+  s.mode  = indexOf(MODE_KEYS, st.mode);
+  s.fan   = indexOf(FAN_KEYS, st.fan);
+  s.set   = tempMode(st.mode) ? st.temp : 0;
+  s.eco   = st.economy;
+  s.swing = st.swing;
+  history.add(minute, s);
+}
+
+// ------------------------------------------------------------------
 // Health: connection housekeeping and self-recovery
 //
 // The ESP32 has 16 sockets. There is no way to
@@ -1203,6 +1288,69 @@ static String boardId() {
   return b;
 }
 
+// GET /api/history  The history as it is in flash, see history.h
+static void handleHistory() {
+  if (!authApi()) return;
+  web.sendHeader("Cache-Control", "no-store");
+  web.setContentLength(HIST_BLOCKS * HIST_BLOCK + 2 * HIST_TAIL);
+  web.send(200, "application/octet-stream", "");
+  uint8_t b[1024];
+  for (int k = 0; k < HIST_BLOCKS; k++) {
+    bool ok = histReady && history.usable(k) && history.blockTime(k) != HIST_NONE;
+    for (uint32_t o = 0; o < HIST_BLOCK; o += sizeof(b)) {
+      if (!ok || !histRead(k * HIST_BLOCK + o, b, sizeof(b))) memset(b, 0xFF, sizeof(b));
+      web.sendContent((const char *)b, sizeof(b));
+    }
+    linkFeedWatchdog();
+  }
+  for (int k = 0; k < 2; k++) {
+    memset(b, 0xFF, HIST_TAIL);
+    if (histReady) history.tail(k, b);
+    web.sendContent((const char *)b, HIST_TAIL);
+  }
+}
+
+// GET /api/today  2 bytes for each half hour of today: average temperature x4 (255 = no data), mode * 32 + minutes on
+static void handleToday() {
+  if (!authApi()) return;
+  uint8_t b[96];
+  memset(b, 0xFF, sizeof(b));
+  if (histReady) {
+    time_t now = time(nullptr);
+    struct tm today;
+    localtime_r(&now, &today);
+    history.halves(now / 1800 - 50, [&](uint32_t t, const HistValue &v) {
+      time_t s = (time_t)t * 1800;
+      struct tm d;
+      localtime_r(&s, &d);
+      if (d.tm_yday != today.tm_yday || d.tm_year != today.tm_year) return;
+      int i = d.tm_hour * 2 + (d.tm_min >= 30);
+      b[2 * i] = v.avg4;
+      b[2 * i + 1] = (v.settings >> 5 & 7) << 5 | v.on;
+    });
+  }
+  web.sendHeader("Cache-Control", "no-store");
+  web.setContentLength(sizeof(b));
+  web.send(200, "application/octet-stream", "");
+  web.sendContent((const char *)b, sizeof(b));
+}
+
+// GET /api/crash  Last crash report (ESP-IDF core dump). It can contain private data.
+static void handleCrash() {
+  if (!authApi()) return;
+  if (!crashSize) { web.send(404, "text/plain", "E_NONE"); return; }
+  web.sendHeader("Cache-Control", "no-store");
+  web.setContentLength(crashSize);
+  web.send(200, "application/octet-stream", "");
+  uint8_t b[1024];
+  for (uint32_t o = 0; o < crashSize; o += sizeof(b)) {
+    uint32_t n = min<uint32_t>(sizeof(b), crashSize - o);
+    if (esp_partition_read(corePart, o, b, n) != ESP_OK) memset(b, 0xFF, n);
+    web.sendContent((const char *)b, n);
+    linkFeedWatchdog();
+  }
+}
+
 static void handleState() {
   if (!authApi()) return;
   AcState st;
@@ -1218,6 +1366,8 @@ static void handleState() {
   out += "\"autodet\":"; out += autoDetect ? "true" : "false";
   out += ",\"diag\":";   out += diagLog ? "true" : "false";
   out += ",\"defpass\":"; out += webPass == WEB_DEFAULT_PASS ? "true" : "false";
+  out += ",\"crash\":";
+  out += crashSize ? "{\"size\":" + String(crashSize) + ",\"time\":" + String(crashTime) + "}" : String("null");
   out += ",\"feat\":{";
   for (int i = 0; i < F_COUNT; i++) {
     const Feature &f = features[i];
@@ -1590,6 +1740,10 @@ static void startWeb() {
   web.on("/schedule",     HTTP_GET,  []() { if (auth()) sendPage(SCHEDULE_PAGE, true); });
   web.on("/api/schedule", HTTP_GET,  handleScheduleGet);
   web.on("/api/schedule", HTTP_POST, handleSchedulePost);
+  web.on("/history",      HTTP_GET,  []() { if (auth()) sendPage(HISTORY_PAGE, true); });
+  web.on("/api/history",  HTTP_GET,  handleHistory);
+  web.on("/api/today",    HTTP_GET,  handleToday);
+  web.on("/api/crash",    HTTP_GET,  handleCrash);
   web.on("/api/timer",    HTTP_POST, handleTimer);
   web.on("/lang",      HTTP_GET,  handleLang);
   web.on("/update",    HTTP_GET,  handleUpdatePage);
@@ -1626,6 +1780,7 @@ void setup() {
   loadLang();
   loadFeatures();
   loadRestartInfo();
+  loadCrash();
   linkLoad();
   loadSchedule();
   setenv("TZ", tzStr, 1);
@@ -1682,6 +1837,7 @@ void loop() {
   logChanges();
   processDetection();
   scheduleTick();
+  historyTick();
   healthCheck();
   wifi.tick();
   if (wifi.hotspot()) startWeb();

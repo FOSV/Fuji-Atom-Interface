@@ -119,6 +119,7 @@ The [`Firmware`](Firmware) folder contains a [Matter](https://csa-iot.org/all-so
 * **Two device types**: thermostat with a separate fan for Apple Home, or a single air conditioner for Alexa
 * **Web interface**: control page for any browser, installable as a web app on iPhone, status page with event log
 * **Timers and weekly schedule** run by the Atom: on/off timers, turn on, turn off or change temperature on chosen days
+* **History** (new in v3.1.0-beta1, not yet tested on a real Atom): room temperature and running hours of the last 12 months, recorded by the Atom, with CSV download
 * **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot; up to 5 saved networks
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed after the first installation
 * **Optional louver controls** (swing, louver step) for units that support them, enabled by hand or suggested by passive auto-detection (experimental)

@@ -39,3 +39,9 @@ When the firmware restarts it prints `[restart]` and waits: start QEMU again wit
 
 What this does not tell: free memory (the real WiFi driver takes a large part of it), radio, timing and the behaviour
 of the commercial apps.
+
+## After a crash
+
+- The network of the emulator does not survive a warm restart: after a crash stop QEMU and start it again with the same flash image.
+- ESP-IDF checks the crash report at every start, 32 bytes at a time. This is very slow in the emulator: the start takes
+  about 5 minutes for a 23 KB report, twice because the firmware checks it too. It looks like a hang, but it is not.
