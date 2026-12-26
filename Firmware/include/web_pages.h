@@ -162,11 +162,11 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
   <div class="top">
     <span class="badge"><svg class="ic"><use id="mIc" href="#i-auto"/></svg></span>
     <div class="ttl"><h1 id="state">…</h1><div class="sub" id="room">&nbsp;</div></div>
-    <button class="rb" id="bTimer"><svg class="ic"><use href="#i-timer"/></svg></button>
-    <button class="rb" id="pwr"><svg class="ic"><use href="#i-power"/></svg></button>
+    <button class="rb" id="bTimer" disabled><svg class="ic"><use href="#i-timer"/></svg></button>
+    <button class="rb dis" id="pwr" disabled><svg class="ic"><use href="#i-power"/></svg></button>
   </div>
   <div id="status" role="status"></div>
-  <div class="dial" id="cTemp">
+  <div class="dial dis" id="cTemp">
     <button class="step" id="tm"><svg class="ic"><use href="#i-minus"/></svg></button>
     <div class="arc">
       <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -182,9 +182,9 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 </main>
 
 <div class="grid">
-  <button class="tile" id="tMode"><svg class="ic"><use id="mIc2" href="#i-auto"/></svg><span class="w"><small data-t="mode"></small><b id="modeV">…</b></span></button>
-  <button class="tile" id="tFan"><svg class="ic"><use href="#i-fan"/></svg><span class="w"><small data-t="fan"></small><b id="fanV">…</b></span><span class="bars" id="fanB"><i></i><i></i><i></i><i></i></span></button>
-  <button class="tile" id="tEco"><svg class="ic"><use href="#i-eco"/></svg><span class="w"><small data-t="eco"></small><b id="ecoV">…</b></span></button>
+  <button class="tile dis" id="tMode"><svg class="ic"><use id="mIc2" href="#i-auto"/></svg><span class="w"><small data-t="mode"></small><b id="modeV">…</b></span></button>
+  <button class="tile dis" id="tFan"><svg class="ic"><use href="#i-fan"/></svg><span class="w"><small data-t="fan"></small><b id="fanV">…</b></span><span class="bars" id="fanB"><i></i><i></i><i></i><i></i></span></button>
+  <button class="tile dis" id="tEco"><svg class="ic"><use href="#i-eco"/></svg><span class="w"><small data-t="eco"></small><b id="ecoV">…</b></span></button>
   <a class="tile" id="tWeek" href="/schedule"><svg class="ic"><use href="#i-cal"/></svg><span class="w"><small data-t="week"></small><b id="weekV">…</b></span></a>
   <button class="tile hide" id="tSwing"><svg class="ic"><use href="#i-louver"/></svg><span class="w"><small data-t="swing"></small><b id="swingV">…</b></span></button>
   <button class="tile hide" id="tStep"><svg class="ic"><use href="#i-louver"/></svg><span class="w"><small data-t="louvers"></small><b data-t="step"></b></span></button>
@@ -312,7 +312,7 @@ function render(){
  ['tMode','tFan','tEco','tSwing','tStep'].forEach(c=>$(c).classList.toggle('dis',!st.bound));
  // timer and schedule
  const T=st.timer;
- $('bTimer').classList.toggle('on',!!(T.on||T.off));
+ $('bTimer').disabled=false;$('bTimer').classList.toggle('on',!!(T.on||T.off));
  $('pOff').classList.toggle('hide',!T.off);$('pOn').classList.toggle('hide',!T.on);
  if(T.off)$('pOff').lastChild.textContent=TX.offAt+atTime(T.off);
  if(T.on)$('pOn').lastChild.textContent=TX.onAt+atTime(T.on);
@@ -334,6 +334,7 @@ async function load(){
 }
 async function post(u,p){try{const r=await fetch(u,{method:'POST',body:new URLSearchParams(p)});if(r.status==401)location='/login';return r.ok?await r.json():{}}catch(e){return{}}}
 function send(p){
+ if(!st)return;   // state not known yet
  const t=Date.now()+8000;
  for(const k in p){
   if(k=='power')pend.on={v:p[k]==1,t};

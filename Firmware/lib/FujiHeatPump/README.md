@@ -1,7 +1,12 @@
 # FujiHeatPump (bundled)
 
 Copy of [unreality/FujiHeatPump](https://github.com/unreality/FujiHeatPump)
-(commit 72e00ec, MIT License, see LICENSE) with one addition for Fuji-Atom:
-an `onFrame` callback that receives every frame read from the bus.
-It is used for feature auto-detection and for the diagnostic log of unknown bits.
+(commit 72e00ec, MIT License, see LICENSE) with these changes for Fuji-Atom:
+
+- an `onFrame` callback that receives every frame read from the bus,
+  used for feature auto-detection and for the diagnostic log of unknown bits
+- `updateFields` is initialized: a random value could send a write after power on
+- a write repeats the fields sent in the last seconds that the unit has not reported yet, not to undo them
+- a write waits for a frame with a valid mode (up to three frames)
+
 Changes are marked with `[Fuji-Atom]`.

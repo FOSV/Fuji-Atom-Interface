@@ -524,7 +524,7 @@ Firmware/
 │   └── FujiHeatPump/   bus protocol library (bundled, with a frame hook)
 ├── src/
 │   └── main.cpp        bus task, HomeKit services, optional features, web server
-├── test/host/          tests of schedule.h that run on a computer
+├── test/host/          tests of the schedule and of the bus library that run on a computer
 ├── tools/
 │   ├── gen_pages.py    compresses the web pages at every build
 │   └── icon_draw.py    draws the icon and regenerates web_icons.h

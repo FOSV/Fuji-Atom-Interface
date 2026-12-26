@@ -25,7 +25,7 @@
 #include "web_icons.h"
 #include "schedule.h"
 
-#define FW_VERSION "2.3.1"
+#define FW_VERSION "2.3.2"
 
 // ------------------------------------------------------------------
 // Language of HomeKit names and web pages, stored in NVS.
