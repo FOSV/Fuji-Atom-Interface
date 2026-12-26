@@ -319,7 +319,7 @@ Good to know:
 
 ### History
 
-> New in v3.1.0-beta1. Tested on a computer and in an emulator, **not yet on a real Atom**.
+> New in v3.1.0. Tested on an Atom Lite connected to a real unit; not on a real AtomS3 Lite.
 > The pictures show simulated data.
 
 <p align="center">
@@ -368,7 +368,7 @@ Good to know:
 - **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
 - **Diagnostics**: log of unknown bits, and the last **firmware crash** with a button to download its report.
   The report is a copy of part of the memory: it may contain private data such as the WiFi password, so do not publish it.
-  To read it you need the `firmware.elf` of the same build
+  To read it you need the `firmware.elf` of the same version, attached to the release. Tested only with crashes forced in an emulator
 - Links to the status page and firmware update, log out, installed version
 
 ### Install it as an app on iPhone
