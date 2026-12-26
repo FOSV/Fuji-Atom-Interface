@@ -26,6 +26,15 @@ qemu-system-xtensa -display none -machine esp32 -accel tcg,thread=single \
 The web app is at `http://<address given by dnsmasq>:8080`. To read or change the state of the unit send a JSON line
 to the control port: `echo '{"on":1,"temp":22}' | nc -q1 127.0.0.1 7002`.
 
+To turn the router off (with a reason, for example 200 or 2) and on again:
+
+```python
+import socket
+def router(on, reason=200):
+    s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW); s.bind(("tap0", 0))
+    s.send(b"\xff" * 6 + bytes([2, 0, 0, 0, 0, 1, 0x88, 0xB5, on, reason]) + bytes(46))
+```
+
 When the firmware restarts it prints `[restart]` and waits: start QEMU again with the same `flash.bin`.
 
 What this does not tell: free memory (the real WiFi driver takes a large part of it), radio, timing and the behaviour

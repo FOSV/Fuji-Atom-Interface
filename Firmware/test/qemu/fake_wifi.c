@@ -27,12 +27,27 @@
 static wifi_mode_t mode = WIFI_MODE_NULL;
 static wifi_config_t cfg[2];
 static bool started, up;
+static volatile bool router = true;       // see router_frame()
 static wifi_rxcb_t rxcb;
 static uint8_t *txbuf, *rxbuf[NRX];
 static SemaphoreHandle_t txm;
 static const uint8_t BSSID[6] = {2, 0, 0, 0, 0, 1};
 
 static void post(int32_t id, const void *d, size_t n) { esp_event_post(WIFI_EVENT, id, d, n, portMAX_DELAY); }
+
+// The host turns the router off and on with an Ethernet frame of type 0x88B5: the first
+// byte is 1 for on, 0 for off; the second is the reason of the disconnection
+static bool router_frame(const uint8_t *b, uint32_t len) {
+  if (len < 16 || b[12] != 0x88 || b[13] != 0xB5) return false;
+  router = b[14];
+  esp_rom_printf("[wifi] router %s\n", router ? "on" : "off");
+  if (!router && up) {
+    up = false;
+    wifi_event_sta_disconnected_t d = {.reason = b[15]};
+    post(WIFI_EVENT_STA_DISCONNECTED, &d, sizeof(d));
+  }
+  return true;
+}
 
 static void rx_task(void *arg) {
   int i = 0;
@@ -42,7 +57,8 @@ static void rx_task(void *arg) {
     if (v & 0x8000) { vTaskDelay(1); continue; }
     uint32_t len = v >> 16;
     uint8_t *b = malloc(len ? len : 1);
-    if (b && up && rxcb) { memcpy(b, rxbuf[i], len); rxcb(b, len, b); }
+    if (router_frame(rxbuf[i], len)) free(b);
+    else if (b && up && rxcb) { memcpy(b, rxbuf[i], len); rxcb(b, len, b); }
     else free(b);
     d[0] = 0x8000 | (i == NRX - 1 ? 0x2000 : 0);
     i = (i + 1) % NRX;
@@ -69,7 +85,7 @@ static void mac_begin(void) {
 
 static void connect_task(void *arg) {
   vTaskDelay(pdMS_TO_TICKS(300));
-  if (strcmp((char *)cfg[0].sta.ssid, QEMU_SSID)) {
+  if (!router || strcmp((char *)cfg[0].sta.ssid, QEMU_SSID)) {
     wifi_event_sta_disconnected_t d = {.reason = WIFI_REASON_NO_AP_FOUND};
     post(WIFI_EVENT_STA_DISCONNECTED, &d, sizeof(d));
   } else {
@@ -85,7 +101,7 @@ static void connect_task(void *arg) {
 
 static void scan_task(void *arg) {
   vTaskDelay(pdMS_TO_TICKS(500));
-  wifi_event_sta_scan_done_t d = {.number = 1};
+  wifi_event_sta_scan_done_t d = {.number = router};
   post(WIFI_EVENT_SCAN_DONE, &d, sizeof(d));
   vTaskDelete(NULL);
 }
@@ -134,8 +150,8 @@ esp_err_t W(esp_wifi_disconnect)(void) { TRACE();
 esp_err_t W(esp_wifi_set_config)(wifi_interface_t i, wifi_config_t *c) { TRACE(); cfg[i & 1] = *c; return ESP_OK; }
 esp_err_t W(esp_wifi_get_config)(wifi_interface_t i, wifi_config_t *c) { *c = cfg[i & 1]; return ESP_OK; }
 esp_err_t W(esp_wifi_scan_start)(const wifi_scan_config_t *c, bool block) { TRACE(); xTaskCreate(scan_task, "scan", 3072, NULL, 5, NULL); return ESP_OK; }
-esp_err_t W(esp_wifi_scan_get_ap_num)(uint16_t *n) { *n = 1; return ESP_OK; }
-esp_err_t W(esp_wifi_scan_get_ap_records)(uint16_t *n, wifi_ap_record_t *r) { if (*n) { fill_ap(r); *n = 1; } return ESP_OK; }
+esp_err_t W(esp_wifi_scan_get_ap_num)(uint16_t *n) { *n = router; return ESP_OK; }
+esp_err_t W(esp_wifi_scan_get_ap_records)(uint16_t *n, wifi_ap_record_t *r) { if (*n && router) { fill_ap(r); *n = 1; } else *n = 0; return ESP_OK; }
 esp_err_t W(esp_wifi_sta_get_ap_info)(wifi_ap_record_t *r) { if (!up) return ESP_ERR_WIFI_NOT_CONNECT; fill_ap(r); return ESP_OK; }
 esp_err_t W(esp_wifi_ap_get_sta_list)(wifi_sta_list_t *l) { memset(l, 0, sizeof(*l)); return ESP_OK; }
 esp_err_t W(esp_wifi_get_mac)(wifi_interface_t i, uint8_t *m) { return esp_read_mac(m, i == WIFI_IF_AP ? ESP_MAC_WIFI_SOFTAP : ESP_MAC_WIFI_STA); }

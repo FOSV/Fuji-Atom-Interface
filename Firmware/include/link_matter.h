@@ -777,7 +777,7 @@ static void ledAndButton() {
   bool allRight = matterOn && fabrics && netReady();
   if (!allRight) okSince = 0; else if (!okSince) okSince = millis() | 1;
   if (WiFi.getMode() & WIFI_MODE_AP)            led(0, 0, p % 500 < 250 ? 40 : 0);
-  else if (WiFi.status() != WL_CONNECTED)       led(p % 1000 < 500 ? 40 : 0, 0, 0);
+  else if (!wifiUp())                           led(p % 1000 < 500 ? 40 : 0, 0, 0);
   else if (matterSafe || matterFail)            { uint8_t v = p % 1000 < 500 ? 30 : 0; led(v, v, 0); }
   else if (!allRight)                           led(0, p < 150 || (p > 300 && p < 450) ? 40 : 0, 0);
   else                                          led(0, millis() - okSince < 60000 ? 30 : 0, 0);
@@ -899,7 +899,7 @@ static void linkLoop() {
   delay(1);
   if (crashCount && !matterSafe && millis() > 180000) crashCount = 0;
 
-  bool up = WiFi.status() == WL_CONNECTED;
+  bool up = wifiUp();
   if (up && !wasUp) {
     WEBLOG("WiFi: %s, %s, %d dBm", TR("collegato", "connected"), WiFi.localIP().toString().c_str(), WiFi.RSSI());
     onNetUp(0);

@@ -8,7 +8,10 @@
 //   visible ones refuse the connection twice, it opens the hotspot.
 // - With the hotspot open it keeps looking for the saved networks (after a power
 //   cut the Atom starts before the router) and closes it once connected.
-//   The search pauses while somebody is using the WiFi page.
+//   While a phone is on the hotspot it only looks around every 30 seconds, without
+//   disturbing it, and joins a saved network as soon as it is visible. The search
+//   pauses while somebody is using the WiFi page only if the hotspot was asked for
+//   with the button, or if a visible network has just refused the connection.
 // - Once connected, the hotspot does not open again until the next restart:
 //   a router that is off for a while does not open it.
 //
@@ -44,7 +47,7 @@ public:
       _failAt = millis();
       _failReason = r ? r : 1;
     }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-    if (openNow) { openHotspot(); used(); }
+    if (openNow) { openHotspot(); used(); _hold = true; }
     wait(0);
   }
 
@@ -76,13 +79,15 @@ public:
           if (millis() - _stAt < _waitMs) break;
           _order[0] = _single;
           _nOrder = 1;
+          _roundVisible = true;                // chosen by the user
           _single = -1;
           tryNet(0);
           break;
         }
         if (millis() - _stAt < _waitMs) break;
         if (!known.n) { openHotspot(); wait(5000); break; }
-        if (inUse()) break;
+        if (!inUse()) _hold = false;
+        if (_hold) break;
         WiFi.disconnect();
         _st = SCAN;
         startScan();
@@ -94,6 +99,8 @@ public:
         _nOrder = known.n;
         _roundVisible = visible > 0;
         _err = visible ? ERR_NONE : ERR_ABSENT;
+        if (!visible && _ap && (inUse() || WiFi.softAPgetStationNum()) && ++_quiet < 4) { wait(30000); break; }
+        _quiet = 0;
         if (!visible) openHotspot();
         if (_nOrder) tryNet(0); else wait(0);
         break;
@@ -110,7 +117,8 @@ public:
         if (_idx + 1 < _nOrder) { tryNet(_idx + 1); break; }
         if (_rounds < 255) _rounds++;
         if (_roundVisible && _rounds >= 2) openHotspot();
-        wait(_ap ? (WiFi.softAPgetStationNum() ? 120000 : 30000) : min(60000UL, 5000UL << min((int)_rounds, 4)));
+        if (_roundVisible) _hold = true;       // whoever is on the page has to correct the password
+        wait(_ap ? (_roundVisible && WiFi.softAPgetStationNum() ? 120000 : 30000) : min(30000UL, 5000UL << min((int)_rounds, 3)));
         break;
       }
     }
@@ -118,7 +126,7 @@ public:
     if (_ap && !_portal && !_everUp && _st == WAIT && _single < 0 && millis() - _stAt > 1000) openPortal();
   }
 
-  // Tell that somebody is using the WiFi page: the search waits 5 minutes
+  // Tell that somebody is using the WiFi page, for the next 5 minutes
   void used() { _usedAt = millis(); _usedOnce = true; }
 
   // Join this saved network now. When already connected it stays saved for later.
@@ -140,7 +148,9 @@ public:
 
   void askScan()        { _scanAsked = true; }
   bool scanning() const { return _scanning || _scanAsked; }
-  bool connected() const { return WiFi.status() == WL_CONNECTED; }
+  // The status alone is not enough: Arduino leaves it on "connected" when the router
+  // ends the connection with reason 2 (authentication expired)
+  bool connected() const { return WiFi.status() == WL_CONNECTED && WiFi.STA.hasIP(); }
   bool connecting() const { return !connected() && (_st == TRY || _single >= 0); }
   bool hotspot() const  { return _ap; }
   Error error() const   { return _err; }
@@ -168,6 +178,8 @@ private:
   int      _nOrder = 0, _idx = 0, _single = -1;
   uint8_t  _rounds = 0;
   bool     _roundVisible = false;
+  bool     _hold = false;               // no search while the WiFi page is in use
+  uint8_t  _quiet = 0;                  // searches without trying the networks that are not visible
   Error    _err = ERR_NONE;
   bool     _ap = false, _wasUp = false, _everUp = false;
   uint32_t _upAt = 0;

@@ -122,8 +122,10 @@ Open a serial monitor at **115200 baud** that sends a newline after each line
   refuse the connection twice (for example because the router password has changed).
 - With the hotspot open, the Atom keeps looking for the saved networks and closes it as soon as it connects.
   After a power cut, when the router starts later than the Atom, there is nothing to do.
-  The search pauses for 5 minutes when somebody opens or uses the WiFi page.
-- Once connected, the hotspot does **not** open if the router goes off later. To open it, turn the
+  With a phone on the hotspot it looks around every 30 seconds. The search pauses, for 5 minutes since the last use of
+  the WiFi page, only if you opened the hotspot with the button or if a visible network has just refused the connection.
+- Once connected, the hotspot does **not** open if the router goes off later: the Atom connects again by itself, usually
+  within a minute from when the network is back. To open it, turn the
   power of the unit off and on, or use the button (Action 3).
 - The control page and the firmware update also work from the hotspot, at `http://10.47.80.1:8080/`, with the usual sign in.
 - If your web password was set before v3.0.0 and has fewer than 8 characters, the hotspot uses `fujiatom`

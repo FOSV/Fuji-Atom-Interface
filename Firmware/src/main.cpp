@@ -36,7 +36,7 @@
 #include "wifi_manager.h"
 
 #ifdef USE_MATTER
-#define FW_VERSION "3.0.0-beta4"
+#define FW_VERSION "3.0.0-beta5"
 #else
 #define FW_VERSION "2.4.0"
 #endif
@@ -353,6 +353,7 @@ static uint8_t clampTemp(int t) { return constrain(t, TEMP_MIN, TEMP_MAX); }
 
 static PatientWebServer web(WEB_PORT);
 static void onNetUp(int);              // to call at every WiFi connection
+static bool wifiUp();
 static bool netReady();                // WiFi connected and hotspot closed
 static void requestHotspot();          // restart with the hotspot open
 static void webStatus(String &r);
@@ -1631,6 +1632,7 @@ static void onNetUp(int) {
   if (i >= 0) syncHomeSpanWifi(wifi.known.item[i]);
 }
 
+static bool wifiUp()   { return wifi.connected(); }
 static bool netReady() { return wifi.connected() && !wifi.hotspot(); }
 
 void setup() {

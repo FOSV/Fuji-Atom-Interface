@@ -19,14 +19,16 @@ struct FakeWiFi {
   bool     up = false, ap = false, scanBusy = false, joining = false;
   int      stations = 0, scans = 0, joins = 0;
   uint32_t scanEnd = 0, joinEnd = 0;
+  bool     staleStatus = false;            // status() keeps saying "connected" after the connection is lost
+  struct { FakeWiFi *w; bool hasIP() { return w->up; } } STA{this};
   bool     portalOpenAtJoin = false, scanWhileJoining = false;
   int      portals = 0;                    // open servers on port 80
   String   ssid, pwd, cur, apPwd;
   std::vector<Router> found;
 
   template <class F> void onEvent(F f, arduino_event_id_t) { cb = f; }
-  int  status() { return up ? WL_CONNECTED : WL_DISCONNECTED; }
-  bool disconnect() { up = joining = false; return true; }
+  int  status() { return up || staleStatus ? WL_CONNECTED : WL_DISCONNECTED; }
+  bool disconnect() { staleStatus = up = joining = false; return true; }
   void begin(const char *s, const char *p) { ssid = s; pwd = p; joining = true; joins++; joinEnd = fakeMs + 3000; portalOpenAtJoin |= portals > 0; }
   void scanDelete() { found.clear(); }
   int  scanNetworks(bool, bool) { scanWhileJoining |= joining; scans++; scanBusy = true; scanEnd = fakeMs + 3000; return WIFI_SCAN_RUNNING; }

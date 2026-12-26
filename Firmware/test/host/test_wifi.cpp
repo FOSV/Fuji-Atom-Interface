@@ -15,6 +15,7 @@ struct Sim {
   Sim(std::vector<Router> air, std::vector<std::pair<const char *, const char *>> saved, bool openNow = false, uint32_t t0 = 1000) {
     fakeMs = t0;
     WiFi = FakeWiFi();
+    WiFi.STA.w = &WiFi;
     WiFi.air = air;
     for (auto &s : saved) wifiPut(m->known, s.first, s.second);
     m->begin("FujiAtom-TEST", "fujiatom", 8080, "/wifi", openNow);
@@ -100,11 +101,31 @@ int main() {
     s.run(180); WiFi.air = {home};
     CHECK(s.until(up, 200) >= 0);
   }
-  { // same, with the page open since long ago
+  { // same, with the page left open or opened again and again
     Sim s({other}, {{"Home", "password1"}});
     s.run(30); WiFi.stations = 1; s.m->used();
+    int j = WiFi.joins;
+    for (int i = 0; i < 4; i++) { s.run(20); s.m->used(); CHECK(WiFi.portals == 1); }
+    CHECK(WiFi.joins == j);                          // the phone is not disturbed
     WiFi.air = {home};
-    CHECK(s.until(up, 600) >= 200);
+    CHECK(s.until(up, 90) >= 0);
+  }
+  { // same, but the saved network is hidden: tried now and then
+    Sim s({other}, {{"Hidden", "password3"}});
+    s.run(30); WiFi.stations = 1; s.m->used();
+    WiFi.air = {hidden};
+    CHECK(s.until(up, 200) >= 0);
+  }
+  { // router off and on with the Atom running, also when Arduino does not notice
+    for (bool stale : {false, true}) for (int off : {10, 120, 1800}) {
+      Sim s({home}, {{"Home", "password1"}});
+      CHECK(s.until(up, 30) >= 0);
+      s.run(60);
+      WiFi.air = {}; s.run(1); WiFi.staleStatus = stale;
+      CHECK(!s.m->connected());
+      s.run(off); WiFi.air = {home};
+      CHECK(s.until(up, 60) >= 0 && !WiFi.ap);
+    }
   }
   { // hidden network: found by trying it
     Sim s({other, hidden}, {{"Home", "password1"}, {"Hidden", "password3"}});
