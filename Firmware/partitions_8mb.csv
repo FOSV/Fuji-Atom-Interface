@@ -1,0 +1,9 @@
+# AtomS3 Lite with Matter: two 3.2 MB app slots. "spiffs" holds the Matter data
+# (128 KB like on the Atom Lite: NVS uses RAM for every page it manages).
+# Name,   Type, SubType,  Offset,   Size,     Flags
+nvs,      data, nvs,      0x9000,   0x5000,
+otadata,  data, ota,      0xe000,   0x2000,
+app0,     app,  ota_0,    0x10000,  0x330000,
+app1,     app,  ota_1,    0x340000, 0x330000,
+spiffs,   data, spiffs,   0x670000, 0x20000,
+coredump, data, coredump, 0x7F0000, 0x10000,

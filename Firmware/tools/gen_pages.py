@@ -37,10 +37,11 @@ def names(table):
 # PL language, PN and PA names, PV version. The browser keeps the pages, so the language comes
 # from the cookie fa_c=<language>.<build>, which the firmware also renews with the API answers:
 # if it no longer matches this page (new firmware or language), the page is loaded again.
+# Without cookies (WiFi page in the hotspot window of a phone) it comes from ?l=<language>.
 PAGE_JS = (
     "const PB='%BUILD%',PK=()=>(document.cookie.match(/(?:^|; )fa_c=(\\w+\\.\\w+)/)||[])[1],"
     "PNS=" + names("ACC_NAME") + ",PAS=" + names("APP_NAME") + ","
-    "PL=PNS[(PK()||'').split('.')[0]]?PK().split('.')[0]:'en',PN=PNS[PL],PA=PAS[PL],PV='" + version + "';"
+    "PQ=(PK()||new URLSearchParams(location.search).get('l')||'').split('.')[0],PL=PNS[PQ]?PQ:'en',PN=PNS[PL],PA=PAS[PL],PV='" + version + "';"
     "document.documentElement.lang=PL;document.title=PA;"
     "document.querySelector('meta[name=apple-mobile-web-app-title]').content=PA;"
     "document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('[data-v]')"

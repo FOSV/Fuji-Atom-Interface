@@ -1,7 +1,7 @@
 #pragma once
 // Web pages served on WEB_PORT.
 // tools/gen_pages.py compresses them at build time and fills the placeholders
-// %LANG% %NAME% %APP% %VER% %TMIN% %TMAX%. The language comes from the cookie fa_c.
+// %LANG% %NAME% %APP% %VER% %TMIN% %TMAX%. The language comes from the cookie fa_c or from ?l=.
 // Texts are in five languages (TX): keep the same keys in all of them.
 
 // ------------------------------------------------------------------
@@ -718,6 +718,9 @@ static const char SETTINGS_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .inrow button{flex-grow:1;border:0;border-radius:14px;padding:10px 12px;font-size:15px;background:var(--fill);color:var(--ac)}
 select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:16px}
 .danger{color:var(--red)!important}
+#pf label{display:block;font-size:14px;color:var(--tx2);margin:10px 0 4px}
+.pin{width:100%;padding:10px;border-radius:14px;border:1px solid var(--line);font-size:16px;background:transparent}
+.note.err{color:var(--red)}.note.ok{color:var(--ac)}#pmsg:empty{display:none}
 </style></head><body>
 <header class="head"><a class="hb" id="back" href="/">)HTML" WEB_BACK R"HTML(<h1 data-t="title"></h1></header><div id="msg" role="status"></div>
 
@@ -729,22 +732,41 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card">
-  <p class="lbl">HomeKit</p>
+  <p class="lbl">Matter</p>
   <div class="hstat"><span class="dot" id="hdot"></span><span id="hstat">…</span></div>
   <div class="d note" id="hsub"></div>
   <div id="pairBox" class="hide">
     <img class="qr hide" id="qr" alt="QR">
     <div class="code" id="code"></div>
-    <a class="pri hide" id="addHome" href="#" data-t="addHome"></a>
     <div class="note" id="pairNote"></div>
   </div>
-  <div class="row" style="border-top:1px solid var(--line);margin-top:12px;display:block">
-    <div class="t" data-t="newCode"></div>
-    <div class="d" data-t="newCodeD"></div>
-    <div class="inrow"><input id="codeIn" inputmode="numeric" maxlength="10" placeholder="123-45-678">
-      <button id="rnd" data-t="random"></button><button id="saveCode" data-t="save"></button></div>
+  <div id="mBox">
+    <button class="act" id="mOpen"></button>
+    <button class="act" id="mCode" data-t="mCode"></button>
+    <div class="f" style="margin:14px 0 12px"><label for="mType" data-t="mType"></label><select id="mType"><option value="thermostat"></option><option value="ac"></option></select>
+      <div class="note" id="mTypeD"></div></div>
+    <div class="row"><div><div class="t" data-t="dry"></div><div class="d" data-t="dryD"></div></div><button class="sw" id="mDry"></button></div>
+    <div class="row"><div><div class="t">Economy</div><div class="d" data-t="dryD"></div></div><button class="sw" id="mEco"></button></div>
   </div>
-  <button class="act danger" id="unpair" data-t="unpair"></button>
+  <button class="act danger" id="unpair" data-t="mUnpair"></button>
+</div>
+
+<div class="card">
+  <p class="lbl">WiFi</p>
+  <a class="link" href="/wifi" data-t="wifi"></a>
+</div>
+
+<div class="card">
+  <p class="lbl" data-t="pass"></p>
+  <div class="note err hide" id="defpass" style="margin:0 0 8px" data-t="passDef"></div>
+  <form id="pf">
+    <label for="pc" data-t="passCur"></label><input class="pin" id="pc" type="password" autocomplete="current-password" required>
+    <label for="p1" data-t="passNew"></label><input class="pin" id="p1" type="password" autocomplete="new-password" maxlength="63" required>
+    <label for="p2" data-t="passRep"></label><input class="pin" id="p2" type="password" autocomplete="new-password" maxlength="63" required>
+    <button class="act" id="pgo" data-t="passGo"></button>
+  </form>
+  <div class="note" id="pmsg" role="alert"></div>
+  <div class="note" data-t="passNote"></div>
 </div>
 
 <div class="card">
@@ -765,7 +787,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card">
-  <a class="link" id="lst" href="#" data-t="status"></a>
+  <a class="link" id="lst" href="/status" data-t="status"></a>
   <a class="link" href="/update" data-t="update"></a>
   <a class="link" href="/logout" data-t="logout"></a>
 </div>
@@ -774,83 +796,98 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 <script>
 const LANG='%LANG%';
 const TX={
- it:{title:'Impostazioni',region:'Lingua e ora',lang:'Lingua',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
+ it:{title:'Impostazioni',region:'Lingua e ora',lang:'Lingua',wifi:'Reti salvate e hotspot',
+  pass:'Password',passDef:'Stai usando la password iniziale, che è pubblica: cambiala.',passCur:'Password attuale',passNew:'Nuova password',passRep:'Ripeti la nuova password',passGo:'Cambia password',
+  passNote:'Vale per queste pagine e per l\'hotspot. Gli altri dispositivi dovranno accedere di nuovo.',
+  passOk:'Password cambiata',passWrong:'La password attuale non è corretta',passDiff:'Le due password nuove sono diverse',passBad:'Usa da 8 a 63 caratteri, senza lettere accentate',passErr:'Password non cambiata: riprova',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
   featNote:'Attiva solo le funzioni che la tua unità supporta. Attivare o disattivare una funzione riavvia l\'Atom (circa 10 s).',
   auto:'Riconoscimento automatico',autoD:'Osserva il bus senza inviare nulla: se il comando a filo usa una funzione non attiva, ti propone di abilitarla.',
   reset:'Azzera i rilevamenti',diag:'Registra i bit sconosciuti',diagD:'Scrive nella pagina di stato i frame del bus quando cambiano bit non ancora decodificati. Utile per scoprire nuove funzioni.',
   status:'Pagina di stato e registro eventi',update:'Aggiornamento firmware',logout:'Esci',
   detected:'rilevata',notdet:'non rilevata',restarting:'Riavvio in corso…',saved:'Salvato',resetok:'Rilevamenti azzerati',
-  paired:'Abbinato a Casa',notPaired:'Non abbinato',devices:'dispositivi Apple abbinati',conns:'connessioni attive',
-  pairedNote:'Per abbinarlo a un\'altra casa, rimuovi prima l\'abbinamento.',
-  scan:'Inquadra il QR con la fotocamera dell\'iPhone, oppure in Casa scegli Aggiungi accessorio e inserisci il codice.',
-  unknown:'Codice sconosciuto: è stato impostato dal monitor seriale. Se non l\'hai mai cambiato è 466-37-726. Puoi impostarne uno nuovo qui sotto.',
-  addHome:'Aggiungi a Casa',newCode:'Codice di abbinamento',newCodeD:'8 cifre. Serve per i nuovi abbinamenti, quelli esistenti restano validi.',
-  random:'Casuale',save:'Salva',unpair:'Rimuovi abbinamento HomeKit',codeOk:'Codice salvato',codeBad:'Codice non valido: 8 cifre, non banali',
-  confirmUnpair:'Rimuovere l\'abbinamento con Casa? L\'accessorio dovrà essere aggiunto di nuovo e stanza, scene e automazioni andranno rifatte.',
-  unpaired:'Abbinamento rimosso. In Casa elimina l\'accessorio rimasto, poi aggiungilo di nuovo.',
+  notPaired:'Non abbinato',
+  mWait:'In attesa del WiFi',mFail:'Matter non si è avviato: guarda la pagina di stato',mSafe:'Matter disattivato dopo errori ripetuti. Puoi riprovare o installare un altro firmware.',
+  mPaired:'Abbinato',mOpenNow:'Abbinamento aperto ancora per ',min:' min',mOpen:'Aggiungi un altro sistema',mClose:'Chiudi abbinamento',mRetry:'Riprova ad avviare Matter',
+  mScan:'Nell\'app (Casa, Google Home, Alexa, SmartThings, Home Assistant) scegli di aggiungere un dispositivo Matter e inquadra il QR o scrivi il codice. L\'app dirà che l\'accessorio non è certificato: è normale.',
+  mType:'Tipo di dispositivo',mTypes:['Termostato','Condizionatore'],mTypeD:{thermostat:'Consigliato per Casa di Apple: termostato e ventola separati.',ac:'Consigliato per Alexa: un solo dispositivo, ventola compresa. In Casa di Apple, Auto diventa Freddo.'},
+  mTypeC:'Cambiare tipo? L\'Atom si riavvia. Poi elimina l\'accessorio da ogni app e abbinalo di nuovo.',
+  mCode:'Cambia codice di abbinamento',mUnpair:'Rimuovi tutti gli abbinamenti Matter',mConfirm:'Rimuovere tutti gli abbinamenti Matter? L\'accessorio andrà aggiunto di nuovo in ogni app. WiFi, programma e impostazioni restano.',
+  dry:'Deumidificazione',dryD:'Aggiunge una presa nelle app. Riavvia l\'Atom. In Casa compare solo se la attivi prima dell\'abbinamento, e il nome va cambiato lì.',err:'Non riuscito, riprova',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
- en:{title:'Settings',region:'Language and time',lang:'Language',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
+ en:{title:'Settings',region:'Language and time',lang:'Language',wifi:'Saved networks and hotspot',
+  pass:'Password',passDef:'You are using the initial password, which is public: change it.',passCur:'Current password',passNew:'New password',passRep:'Repeat the new password',passGo:'Change password',
+  passNote:'It is used for these pages and for the hotspot. Other devices will have to sign in again.',
+  passOk:'Password changed',passWrong:'The current password is not correct',passDiff:'The two new passwords are different',passBad:'Use 8 to 63 characters, without accented letters',passErr:'Password not changed: try again',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
   featNote:'Enable only the features your unit supports. Enabling or disabling a feature restarts the Atom (about 10 s).',
   auto:'Auto-detection',autoD:'Watches the bus without sending anything: if the wired remote uses a feature that is not enabled, you are offered to enable it.',
   reset:'Reset detections',diag:'Log unknown bits',diagD:'Writes bus frames to the status page when bits that are not decoded yet change. Useful to discover new features.',
   status:'Status page and event log',update:'Firmware update',logout:'Log out',
   detected:'detected',notdet:'not detected',restarting:'Restarting…',saved:'Saved',resetok:'Detections reset',
-  paired:'Paired with Home',notPaired:'Not paired',devices:'paired Apple devices',conns:'active connections',
-  pairedNote:'To pair it with another home, remove the pairing first.',
-  scan:'Scan the QR code with the iPhone camera, or in Home choose Add Accessory and enter the code.',
-  unknown:'Unknown code: it was set from the serial monitor. If you never changed it, it is 466-37-726. You can set a new one below.',
-  addHome:'Add to Home',newCode:'Pairing code',newCodeD:'8 digits. Used for new pairings, existing ones stay valid.',
-  random:'Random',save:'Save',unpair:'Remove HomeKit pairing',codeOk:'Code saved',codeBad:'Invalid code: 8 digits, not trivial',
-  confirmUnpair:'Remove the pairing with Home? The accessory must be added again, and rooms, scenes and automations set up again.',
-  unpaired:'Pairing removed. In Home delete the leftover accessory, then add it again.',
+  notPaired:'Not paired',
+  mWait:'Waiting for WiFi',mFail:'Matter could not start: see the status page',mSafe:'Matter disabled after repeated errors. You can try again or install another firmware.',
+  mPaired:'Paired',mOpenNow:'Pairing open for ',min:' more min',mOpen:'Add another system',mClose:'Close pairing',mRetry:'Try to start Matter again',
+  mScan:'In the app (Home, Google Home, Alexa, SmartThings, Home Assistant) choose to add a Matter device and scan the QR code or type the code. The app will say that the accessory is not certified: this is normal.',
+  mType:'Device type',mTypes:['Thermostat','Air conditioner'],mTypeD:{thermostat:'Recommended for Apple Home: separate thermostat and fan.',ac:'Recommended for Alexa: a single device, fan included. In Apple Home, Auto becomes Cool.'},
+  mTypeC:'Change the type? The Atom restarts. Then remove the accessory from every app and pair it again.',
+  mCode:'Change the pairing code',mUnpair:'Remove all Matter pairings',mConfirm:'Remove all Matter pairings? The accessory must be added again in every app. WiFi, schedule and settings are kept.',
+  dry:'Dry',dryD:'Adds an outlet in the apps. Restarts the Atom. Apple Home shows it only if you turn it on before pairing, and the name is to be changed there.',err:'It did not work, try again',
   desc:{swing:'Continuous louver swing',louver:'Moves the louvers one step, like the button on the wired remote'}},
  es:{title:'Ajustes',region:'Idioma y hora',lang:'Idioma',
-  tz:'Zona horaria',tzNow:'Hora del Atom: ',tzNone:'Hora aún no disponible: necesita internet.',tzOther:'Otra',features:'Funciones opcionales',detection:'Detección automática',diagnostics:'Diagnóstico',
+  wifi:'Redes guardadas y punto de acceso',
+  pass:'Contraseña',passDef:'Estás usando la contraseña inicial, que es pública: cámbiala.',passCur:'Contraseña actual',passNew:'Nueva contraseña',passRep:'Repite la nueva contraseña',passGo:'Cambiar contraseña',
+  passNote:'Sirve para estas páginas y para el punto de acceso. Los demás dispositivos tendrán que entrar de nuevo.',
+  passOk:'Contraseña cambiada',passWrong:'La contraseña actual no es correcta',passDiff:'Las dos contraseñas nuevas son distintas',passBad:'Usa de 8 a 63 caracteres, sin letras acentuadas',passErr:'Contraseña no cambiada: inténtalo de nuevo',tz:'Zona horaria',tzNow:'Hora del Atom: ',tzNone:'Hora aún no disponible: necesita internet.',tzOther:'Otra',features:'Funciones opcionales',detection:'Detección automática',diagnostics:'Diagnóstico',
   featNote:'Activa solo las funciones que tu unidad admite. Activar o desactivar una función reinicia el Atom (unos 10 s).',
   auto:'Detección automática',autoD:'Observa el bus sin enviar nada: si el mando con cable usa una función no activa, te propone activarla.',
   reset:'Borrar las detecciones',diag:'Registrar bits desconocidos',diagD:'Escribe en la página de estado las tramas del bus cuando cambian bits aún sin descifrar. Útil para descubrir nuevas funciones.',
   status:'Página de estado y registro de eventos',update:'Actualizar firmware',logout:'Cerrar sesión',
   detected:'detectada',notdet:'no detectada',restarting:'Reiniciando…',saved:'Guardado',resetok:'Detecciones borradas',
-  paired:'Enlazado con Casa',notPaired:'No enlazado',devices:'dispositivos Apple enlazados',conns:'conexiones activas',
-  pairedNote:'Para enlazarlo con otra casa, elimina antes el enlace.',
-  scan:'Escanea el código QR con la cámara del iPhone, o en Casa elige Añadir accesorio e introduce el código.',
-  unknown:'Código desconocido: se configuró desde el monitor serie. Si nunca lo cambiaste, es 466-37-726. Puedes poner uno nuevo aquí abajo.',
-  addHome:'Añadir a Casa',newCode:'Código de enlace',newCodeD:'8 cifras. Sirve para enlaces nuevos, los existentes siguen siendo válidos.',
-  random:'Aleatorio',save:'Guardar',unpair:'Eliminar enlace de HomeKit',codeOk:'Código guardado',codeBad:'Código no válido: 8 cifras, no triviales',
-  confirmUnpair:'¿Eliminar el enlace con Casa? Habrá que añadir de nuevo el accesorio y rehacer habitación, escenas y automatizaciones.',
-  unpaired:'Enlace eliminado. En Casa elimina el accesorio que queda y añádelo de nuevo.',
+  notPaired:'No enlazado',
+  mWait:'Esperando el WiFi',mFail:'Matter no se ha iniciado: mira la página de estado',mSafe:'Matter desactivado tras errores repetidos. Puedes reintentar o instalar otro firmware.',
+  mPaired:'Enlazado',mOpenNow:'Enlace abierto durante ',min:' min más',mOpen:'Añadir otro sistema',mClose:'Cerrar el enlace',mRetry:'Volver a iniciar Matter',
+  mScan:'En la app (Casa, Google Home, Alexa, SmartThings, Home Assistant) elige añadir un dispositivo Matter y escanea el código QR o escribe el código. La app dirá que el accesorio no está certificado: es normal.',
+  mType:'Tipo de dispositivo',mTypes:['Termostato','Aire acondicionado'],mTypeD:{thermostat:'Recomendado para Casa de Apple: termostato y ventilador separados.',ac:'Recomendado para Alexa: un solo dispositivo, ventilador incluido. En Casa de Apple, Auto pasa a Frío.'},
+  mTypeC:'¿Cambiar el tipo? El Atom se reinicia. Después elimina el accesorio de cada app y enlázalo de nuevo.',
+  mCode:'Cambiar el código de enlace',mUnpair:'Eliminar todos los enlaces Matter',mConfirm:'¿Eliminar todos los enlaces Matter? Habrá que añadir de nuevo el accesorio en cada app. WiFi, programa y ajustes se conservan.',
+  dry:'Deshumidificación',dryD:'Añade un enchufe en las apps. Reinicia el Atom. En Casa solo aparece si lo activas antes de enlazar, y el nombre se cambia allí.',err:'No ha funcionado, inténtalo de nuevo',
   desc:{swing:'Oscilación continua de las lamas',louver:'Mueve las lamas un paso, como el botón del mando con cable'}},
  de:{title:'Einstellungen',region:'Sprache und Uhrzeit',lang:'Sprache',
-  tz:'Zeitzone',tzNow:'Uhrzeit des Atom: ',tzNone:'Uhrzeit noch nicht verfügbar: Internet nötig.',tzOther:'Andere',features:'Optionale Funktionen',detection:'Automatische Erkennung',diagnostics:'Diagnose',
+  wifi:'Gespeicherte Netzwerke und Hotspot',
+  pass:'Passwort',passDef:'Du verwendest das öffentlich bekannte Startpasswort: Ändere es.',passCur:'Aktuelles Passwort',passNew:'Neues Passwort',passRep:'Neues Passwort wiederholen',passGo:'Passwort ändern',
+  passNote:'Gilt für diese Seiten und für den Hotspot. Andere Geräte müssen sich neu anmelden.',
+  passOk:'Passwort geändert',passWrong:'Das aktuelle Passwort ist nicht richtig',passDiff:'Die beiden neuen Passwörter sind verschieden',passBad:'Verwende 8 bis 63 Zeichen, ohne Umlaute oder Akzente',passErr:'Passwort nicht geändert: versuche es erneut',tz:'Zeitzone',tzNow:'Uhrzeit des Atom: ',tzNone:'Uhrzeit noch nicht verfügbar: Internet nötig.',tzOther:'Andere',features:'Optionale Funktionen',detection:'Automatische Erkennung',diagnostics:'Diagnose',
   featNote:'Aktiviere nur Funktionen, die dein Gerät unterstützt. Beim Ein- oder Ausschalten einer Funktion startet der Atom neu (etwa 10 s).',
   auto:'Automatische Erkennung',autoD:'Beobachtet den Bus, ohne etwas zu senden: Nutzt die Kabelfernbedienung eine nicht aktivierte Funktion, wird sie dir vorgeschlagen.',
   reset:'Erkennungen zurücksetzen',diag:'Unbekannte Bits protokollieren',diagD:'Schreibt Bus-Frames auf die Statusseite, wenn sich noch nicht entschlüsselte Bits ändern. Hilft, neue Funktionen zu finden.',
   status:'Statusseite und Ereignisprotokoll',update:'Firmware aktualisieren',logout:'Abmelden',
   detected:'erkannt',notdet:'nicht erkannt',restarting:'Neustart läuft…',saved:'Gesichert',resetok:'Erkennungen zurückgesetzt',
-  paired:'Mit Home gekoppelt',notPaired:'Nicht gekoppelt',devices:'gekoppelte Apple-Geräte',conns:'aktive Verbindungen',
-  pairedNote:'Um es mit einem anderen Zuhause zu koppeln, entferne zuerst die Kopplung.',
-  scan:'Scanne den QR-Code mit der iPhone-Kamera oder wähle in Home „Gerät hinzufügen“ und gib den Code ein.',
-  unknown:'Unbekannter Code: Er wurde über den seriellen Monitor gesetzt. Falls du ihn nie geändert hast, ist er 466-37-726. Unten kannst du einen neuen setzen.',
-  addHome:'Zu Home hinzufügen',newCode:'Kopplungscode',newCodeD:'8 Ziffern. Gilt für neue Kopplungen, bestehende bleiben gültig.',
-  random:'Zufällig',save:'Sichern',unpair:'HomeKit-Kopplung entfernen',codeOk:'Code gesichert',codeBad:'Ungültiger Code: 8 Ziffern, nicht trivial',
-  confirmUnpair:'Kopplung mit Home entfernen? Das Gerät muss neu hinzugefügt und Raum, Szenen und Automationen müssen neu eingerichtet werden.',
-  unpaired:'Kopplung entfernt. Lösche in Home das übrig gebliebene Gerät und füge es neu hinzu.',
+  notPaired:'Nicht gekoppelt',
+  mWait:'Wartet auf WLAN',mFail:'Matter konnte nicht starten: siehe Statusseite',mSafe:'Matter nach wiederholten Fehlern deaktiviert. Du kannst es erneut versuchen oder eine andere Firmware installieren.',
+  mPaired:'Gekoppelt',mOpenNow:'Kopplung noch offen für ',min:' min',mOpen:'Weiteres System hinzufügen',mClose:'Kopplung schließen',mRetry:'Matter erneut starten',
+  mScan:'Wähle in der App (Home, Google Home, Alexa, SmartThings, Home Assistant) ein Matter-Gerät hinzuzufügen und scanne den QR-Code oder gib den Code ein. Die App meldet, dass das Gerät nicht zertifiziert ist: Das ist normal.',
+  mType:'Gerätetyp',mTypes:['Thermostat','Klimaanlage'],mTypeD:{thermostat:'Empfohlen für Apple Home: Thermostat und Lüfter getrennt.',ac:'Empfohlen für Alexa: ein einziges Gerät, mit Lüfter. In Apple Home wird aus Auto Kühlen.'},
+  mTypeC:'Typ ändern? Der Atom startet neu. Entferne danach das Gerät aus jeder App und kopple es erneut.',
+  mCode:'Kopplungscode ändern',mUnpair:'Alle Matter-Kopplungen entfernen',mConfirm:'Alle Matter-Kopplungen entfernen? Das Gerät muss in jeder App neu hinzugefügt werden. WLAN, Zeitplan und Einstellungen bleiben erhalten.',
+  dry:'Entfeuchten',dryD:'Fügt in den Apps eine Steckdose hinzu. Startet den Atom neu. In Home erscheint sie nur, wenn du sie vor dem Koppeln aktivierst, und der Name wird dort geändert.',err:'Fehlgeschlagen, versuche es erneut',
   desc:{swing:'Lamellen schwenken dauerhaft',louver:'Bewegt die Lamellen einen Schritt, wie die Taste der Kabelfernbedienung'}},
  fr:{title:"Réglages",region:"Langue et heure",lang:"Langue",
-  tz:"Fuseau horaire",tzNow:"Heure de l'Atom : ",tzNone:"Heure pas encore disponible : internet est nécessaire.",tzOther:"Autre",features:"Fonctions optionnelles",detection:"Détection automatique",diagnostics:"Diagnostic",
+  wifi:"Réseaux enregistrés et point d'accès",
+  pass:"Mot de passe",passDef:"Vous utilisez le mot de passe initial, qui est public : changez-le.",passCur:"Mot de passe actuel",passNew:"Nouveau mot de passe",passRep:"Répétez le nouveau mot de passe",passGo:"Changer le mot de passe",
+  passNote:"Il sert pour ces pages et pour le point d'accès. Les autres appareils devront se reconnecter.",
+  passOk:"Mot de passe changé",passWrong:"Le mot de passe actuel est incorrect",passDiff:"Les deux nouveaux mots de passe sont différents",passBad:"Utilisez de 8 à 63 caractères, sans lettres accentuées",passErr:"Mot de passe non changé : réessayez",tz:"Fuseau horaire",tzNow:"Heure de l'Atom : ",tzNone:"Heure pas encore disponible : internet est nécessaire.",tzOther:"Autre",features:"Fonctions optionnelles",detection:"Détection automatique",diagnostics:"Diagnostic",
   featNote:"Activez seulement les fonctions prises en charge par votre unité. Activer ou désactiver une fonction redémarre l'Atom (environ 10 s).",
   auto:"Détection automatique",autoD:"Observe le bus sans rien envoyer : si la télécommande filaire utilise une fonction inactive, il vous est proposé de l'activer.",
   reset:"Effacer les détections",diag:"Enregistrer les bits inconnus",diagD:"Écrit dans la page d'état les trames du bus quand des bits pas encore décodés changent. Utile pour découvrir de nouvelles fonctions.",
   status:"Page d'état et journal",update:"Mise à jour du firmware",logout:"Se déconnecter",
   detected:"détectée",notdet:"non détectée",restarting:"Redémarrage…",saved:"Enregistré",resetok:"Détections effacées",
-  paired:"Jumelé avec Maison",notPaired:"Non jumelé",devices:"appareils Apple jumelés",conns:"connexions actives",
-  pairedNote:"Pour le jumeler avec un autre domicile, supprimez d'abord le jumelage.",
-  scan:"Scannez le code QR avec l'appareil photo de l'iPhone, ou dans Maison choisissez Ajouter un accessoire et saisissez le code.",
-  unknown:"Code inconnu : il a été défini depuis le moniteur série. Si vous ne l'avez jamais changé, c'est 466-37-726. Vous pouvez en définir un nouveau ci-dessous.",
-  addHome:"Ajouter à Maison",newCode:"Code de jumelage",newCodeD:"8 chiffres. Sert aux nouveaux jumelages, les existants restent valables.",
-  random:"Aléatoire",save:"Enregistrer",unpair:"Supprimer le jumelage HomeKit",codeOk:"Code enregistré",codeBad:"Code non valide : 8 chiffres, pas trop simples",
-  confirmUnpair:"Supprimer le jumelage avec Maison ? Il faudra ajouter à nouveau l'accessoire et refaire pièce, scènes et automatisations.",
-  unpaired:"Jumelage supprimé. Dans Maison, supprimez l'accessoire restant, puis ajoutez-le à nouveau.",
+  notPaired:"Non jumelé",
+  mWait:"En attente du Wi-Fi",mFail:"Matter n'a pas démarré : consultez la page d'état",mSafe:"Matter désactivé après des erreurs répétées. Vous pouvez réessayer ou installer un autre firmware.",
+  mPaired:"Jumelé",mOpenNow:"Jumelage encore ouvert pendant ",min:" min",mOpen:"Ajouter un autre système",mClose:"Fermer le jumelage",mRetry:"Relancer Matter",
+  mScan:"Dans l'app (Maison, Google Home, Alexa, SmartThings, Home Assistant), choisissez d'ajouter un appareil Matter et scannez le code QR ou saisissez le code. L'app dira que l'accessoire n'est pas certifié : c'est normal.",
+  mType:"Type d'appareil",mTypes:["Thermostat","Climatiseur"],mTypeD:{thermostat:"Conseillé pour Maison d'Apple : thermostat et ventilateur séparés.",ac:"Conseillé pour Alexa : un seul appareil, ventilateur compris. Dans Maison d'Apple, Auto devient Froid."},
+  mTypeC:"Changer le type ? L'Atom redémarre. Supprimez ensuite l'accessoire de chaque app et jumelez-le à nouveau.",
+  mCode:"Changer le code de jumelage",mUnpair:"Supprimer tous les jumelages Matter",mConfirm:"Supprimer tous les jumelages Matter ? Il faudra ajouter à nouveau l'accessoire dans chaque app. Le Wi-Fi, le programme et les réglages sont conservés.",
+  dry:"Déshumidification",dryD:"Ajoute une prise dans les apps. Redémarre l'Atom. Dans Maison, elle n'apparaît que si vous l'activez avant le jumelage, et son nom se change là-bas.",err:"Échec, réessayez",
   desc:{swing:"Oscillation continue des volets",louver:"Déplace les volets d'un cran, comme la touche de la télécommande filaire"}}
 }[LANG];
 const $=id=>document.getElementById(id);
@@ -876,6 +913,7 @@ function render(){
  if(![...$('tz').options].some(o=>o.value==st.tz))$('tz').add(new Option(TX.tzOther+' ('+st.tz+')',st.tz));
  $('tz').value=st.tz;
  const ck=st.clock;$('tzNow').textContent=ck.ok?TX.tzNow+String(Math.floor(ck.min/60)).padStart(2,'0')+':'+String(ck.min%60).padStart(2,'0'):TX.tzNone;
+ $('defpass').classList.toggle('hide',!st.defpass);
  $('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
  const box=$('feats');box.innerHTML='';
  for(const k in st.feat){const f=st.feat[k];
@@ -900,26 +938,232 @@ const fmt=c=>c?c.slice(0,3)+'-'+c.slice(3,5)+'-'+c.slice(5):'';
 async function loadPair(){
  const r=await fetch('/api/pairing',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
  const p=await r.json();
+ loadMatter(p)}
+let pm=null;
+function loadMatter(p){
+ const on=p.state=='on';pm=p;
  $('hdot').className='dot '+(p.paired?'ok':'no');
- $('hstat').textContent=p.paired?TX.paired:TX.notPaired;
- $('hsub').textContent=p.paired?(p.controllers+' '+TX.devices+' · '+p.connections+' '+TX.conns):'';
- $('pairBox').classList.remove('hide');
- $('unpair').classList.toggle('hide',!p.paired);
- const showQr=!p.paired&&p.payload;
- $('qr').classList.toggle('hide',!showQr);
- if(showQr)$('qr').src='/api/qr.svg?'+Date.now();
- $('addHome').classList.toggle('hide',!showQr);
- if(showQr)$('addHome').href=p.payload;
- $('code').textContent=p.code?fmt(p.code):'';
- $('pairNote').textContent=p.paired?TX.pairedNote:(p.code?TX.scan:TX.unknown);
+ $('hstat').textContent=on?(p.paired?TX.mPaired:TX.notPaired):{wait:TX.mWait,fail:TX.mFail,safe:TX.mSafe}[p.state];
+ $('hsub').textContent=p.systems.join(' · ');
+ const open=on&&p.window>0;
+ $('pairBox').classList.toggle('hide',!open);$('qr').classList.toggle('hide',!open);
+ if(open&&$('qr').dataset.p!=p.payload){$('qr').dataset.p=p.payload;$('qr').src='/api/qr.svg?'+Date.now()}
+ $('code').textContent=p.code.slice(0,4)+'-'+p.code.slice(4,7)+'-'+p.code.slice(7);
+ $('pairNote').textContent=TX.mScan+' '+TX.mOpenNow+Math.ceil(p.window/60)+TX.min+'.';
+ $('mOpen').classList.toggle('hide',p.state=='wait'||(on&&!p.paired));
+ $('mOpen').textContent=!on?TX.mRetry:open?TX.mClose:TX.mOpen;
+ $('mCode').classList.toggle('hide',!open);
+ $('unpair').classList.toggle('hide',!on||!p.paired);
+ if(document.activeElement!=$('mType'))$('mType').value=p.type;
+ $('mTypeD').textContent=TX.mTypeD[p.type];
+ [...$('mType').options].forEach((o,i)=>o.textContent=TX.mTypes[i]);
+ $('mDry').classList.toggle('on',p.dry);$('mEco').classList.toggle('on',p.eco);
 }
-$('rnd').onclick=()=>{const bad=['00000000','11111111','22222222','33333333','44444444','55555555','66666666','77777777','88888888','99999999','12345678','87654321'];
- let c;do{c=String(Math.floor(Math.random()*1e8)).padStart(8,'0')}while(bad.includes(c));$('codeIn').value=fmt(c)};
-$('saveCode').onclick=async()=>{const c=$('codeIn').value.replace(/[^0-9]/g,'');
- if(c.length!=8){say(TX.codeBad);return}
- const r=await fetch('/api/pairing',{method:'POST',body:new URLSearchParams({code:c})});
- if(r.ok){say(TX.codeOk);$('codeIn').value='';loadPair()}else say(TX.codeBad)};
-$('unpair').onclick=async()=>{if(!confirm(TX.confirmUnpair))return;
- await post('/api/pairing',{unpair:1});say(TX.unpaired);setTimeout(loadPair,1000)};
+async function mPost(a,restart){
+ const r=await fetch('/api/pairing',{method:'POST',body:new URLSearchParams(a)});
+ if(!r.ok){say(TX.err);return}
+ if(restart){$('msg').textContent=TX.restarting;setTimeout(()=>location.reload(),15000)}else{say(TX.saved);loadPair()}}
+$('mOpen').onclick=()=>pm.state!='on'?mPost({retry:1},1):mPost({open:pm.window>0?0:1});
+$('mCode').onclick=()=>mPost({newcode:1});
+$('mType').onchange=()=>{const t=$('mType').value;$('mType').blur();
+ if(pm.paired&&!confirm(TX.mTypeC)){$('mType').value=pm.type;return}
+ mPost({type:t},1)};
+$('mDry').onclick=()=>mPost({dry:pm.dry?0:1},1);
+$('mEco').onclick=()=>mPost({eco:pm.eco?0:1},1);
+$('unpair').onclick=()=>{if(pm&&confirm(TX.mConfirm))mPost({unpair:1},1)};
+$('pf').onsubmit=async e=>{e.preventDefault();
+ const m=(t,ok)=>{$('pmsg').textContent=t;$('pmsg').className='note '+(ok?'ok':'err')},n=$('p1').value;
+ if(!/^[ -~]{8,63}$/.test(n)){m(TX.passBad);return}
+ if(n!=$('p2').value){m(TX.passDiff);return}
+ m('');$('pgo').disabled=true;
+ try{const r=await fetch('/api/password',{method:'POST',body:new URLSearchParams({cur:$('pc').value,new:n})});
+  if(r.status==401){location='/login?r=/settings';return}
+  if(r.ok){$('pf').reset();m(TX.passOk,1);load()}else m(r.status==403?TX.passWrong:r.status==400?TX.passBad:TX.passErr)}
+ catch(x){m(TX.passErr)}
+ $('pgo').disabled=false};
 load();loadPair();setInterval(()=>{if(!document.hidden)loadPair()},10000);
+</script></body></html>)HTML";
+
+// ------------------------------------------------------------------
+// WiFi page: opened by itself on the phone that joins the hotspot, and linked
+// from Settings. It must also work in the captive portal window of iPhone and
+// Android, where confirm() and external resources are not available.
+// ------------------------------------------------------------------
+static const char WIFI_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
+.hstat{display:flex;align-items:center;gap:8px;font-size:16px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--tx2);flex:none}.dot.ok{background:var(--ac)}.dot.no{background:var(--org)}
+.note{font-size:13px;color:var(--tx2);margin-top:8px}
+.net{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:16px}
+.net:first-child{border-top:0}
+.net span:first-child{overflow-wrap:anywhere;min-width:0}
+.net small{color:var(--tx2);white-space:nowrap}
+.net button{border:0;border-radius:14px;padding:9px 12px;font-size:15px;background:var(--fill);color:var(--red);flex:none}
+label{display:block;font-size:14px;color:var(--tx2);margin:12px 0 4px}
+input{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);font-size:16px;background:transparent}
+.act{width:100%;border:0;border-radius:14px;min-height:46px;padding:10px;font-size:15px;background:var(--fill);color:var(--ac);margin-top:8px}
+.go{width:100%;min-height:46px;border:0;border-radius:14px;background:var(--ac);color:var(--on);font-size:16px;font-weight:600;margin-top:14px}
+#msg{font-size:14px;margin-top:10px}#msg:empty{display:none}
+button:disabled{opacity:.5}
+</style></head><body>
+<header class="head"><a class="hb" id="back" href="/settings">)HTML" WEB_BACK R"HTML(<h1>WiFi</h1></header>
+<div class="card">
+  <div class="hstat"><span class="dot" id="dot"></span><span id="stat" role="status">…</span></div>
+  <div class="note" id="sub"></div>
+</div>
+
+<div class="card">
+  <p class="lbl" data-t="add"></p>
+  <div id="seen"></div>
+  <button class="act" id="scan"></button>
+  <form id="f">
+    <label for="ssid" data-t="name"></label>
+    <input id="ssid" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <label for="pwd" data-t="pwd"></label>
+    <input id="pwd" type="password" maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <button class="act" type="button" id="show"></button>
+    <button class="go" id="go"></button>
+  </form>
+  <div id="msg" class="err" role="alert"></div>
+</div>
+
+<div class="card" id="savedBox">
+  <p class="lbl" data-t="saved"></p>
+  <div id="saved"></div>
+  <div class="note" data-t="savedNote"></div>
+</div>
+
+<div class="card">
+  <p class="lbl">Hotspot</p>
+  <div class="note" id="apNote" style="margin-top:0"></div>
+</div>
+
+<script>
+const LANG='%LANG%';
+const TX={
+ it:{add:'Aggiungi una rete',name:'Nome della rete',pwd:'Password',show:'Mostra password',hide:'Nascondi password',
+  scan:'Cerca di nuovo',scanning:'Ricerca in corso…',none:'Nessuna rete trovata',open:'aperta',
+  join:'Collega',save:'Salva',saved:'Reti salvate',remove:'Rimuovi',sure:'Conferma',inuse:'in uso',
+  savedNote:'L\'Atom si collega alla rete salvata con il segnale più forte.',
+  on:s=>'Collegato a '+s,ing:s=>'Collegamento a '+s+'…',off:'Non collegato',
+  ingD:'Può servire mezzo minuto. Se il telefono perde l\'hotspot, ricollegalo: se non lo trovi più, l\'Atom si è collegato alla rete.',
+  addr:u=>'L\'hotspot si chiude da solo. Ricollega il telefono alla tua rete e apri '+u,
+  error:{password:'Collegamento rifiutato: controlla la password.',absent:'Nessuna rete salvata trovata. L\'Atom continua a cercarle.',other:'Collegamento non riuscito. L\'Atom riproverà da solo.','':'Scegli la tua rete e scrivi la password.'},
+  absent1:()=>'Rete non trovata. L\'Atom usa solo WiFi a 2,4 GHz: controlla il nome.',
+  bad:'La password deve avere almeno 8 caratteri, oppure essere vuota per una rete aperta.',full:'Hai già 5 reti salvate: rimuovine una.',
+  ok:'Rete salvata. La password non è stata controllata, perché l\'Atom è già collegato a un\'altra rete',fail:'Collegamento non riuscito.',nosave:'La rete non è stata salvata.',lost:'Connessione con l\'Atom persa. Se l\'hotspot non compare più, si è collegato alla tua rete.',
+  ap:n=>'Dopo l\'accensione, se non trova nessuna rete salvata, l\'Atom apre l\'hotspot '+n+'. ',
+  apSame:'La password è la stessa di queste pagine.',apDef:'La password è fujiatom, perché quella di queste pagine ha meno di 8 caratteri o contiene lettere accentate.'},
+ en:{add:'Add a network',name:'Network name',pwd:'Password',show:'Show password',hide:'Hide password',
+  scan:'Search again',scanning:'Searching…',none:'No networks found',open:'open',
+  join:'Connect',save:'Save',saved:'Saved networks',remove:'Remove',sure:'Confirm',inuse:'in use',
+  savedNote:'The Atom joins the saved network with the strongest signal.',
+  on:s=>'Connected to '+s,ing:s=>'Connecting to '+s+'…',off:'Not connected',
+  ingD:'It can take half a minute. If the phone loses the hotspot, join it again: if you cannot find it, the Atom has joined the network.',
+  addr:u=>'The hotspot closes by itself. Join your network again with the phone and open '+u,
+  error:{password:'Connection refused: check the password.',absent:'No saved network found. The Atom keeps looking for them.',other:'Connection failed. The Atom will try again by itself.','':'Choose your network and type the password.'},
+  absent1:()=>'Network not found. The Atom uses 2.4 GHz WiFi only: check the name.',
+  bad:'The password must have at least 8 characters, or be empty for an open network.',full:'You already have 5 saved networks: remove one.',
+  ok:'Network saved. The password was not checked, because the Atom is already connected to another network',fail:'Connection failed.',nosave:'The network was not saved.',lost:'Connection with the Atom lost. If the hotspot is gone, it has joined your network.',
+  ap:n=>'After power on, if it finds no saved network, the Atom opens the hotspot '+n+'. ',
+  apSame:'Its password is the same as these pages.',apDef:'Its password is fujiatom, because the one of these pages is shorter than 8 characters or has accented letters.'},
+ es:{add:'Añadir una red',name:'Nombre de la red',pwd:'Contraseña',show:'Mostrar contraseña',hide:'Ocultar contraseña',
+  scan:'Buscar de nuevo',scanning:'Buscando…',none:'No se han encontrado redes',open:'abierta',
+  join:'Conectar',save:'Guardar',saved:'Redes guardadas',remove:'Eliminar',sure:'Confirmar',inuse:'en uso',
+  savedNote:'El Atom se conecta a la red guardada con la señal más fuerte.',
+  on:s=>'Conectado a '+s,ing:s=>'Conectando a '+s+'…',off:'No conectado',
+  ingD:'Puede tardar medio minuto. Si el teléfono pierde el punto de acceso, conéctalo de nuevo: si ya no aparece, el Atom se ha conectado a la red.',
+  addr:u=>'El punto de acceso se cierra solo. Vuelve a conectar el teléfono a tu red y abre '+u,
+  error:{password:'Conexión rechazada: comprueba la contraseña.',absent:'No se ha encontrado ninguna red guardada. El Atom sigue buscando.',other:'La conexión ha fallado. El Atom lo intentará de nuevo solo.','':'Elige tu red y escribe la contraseña.'},
+  absent1:()=>'Red no encontrada. El Atom solo usa WiFi de 2,4 GHz: comprueba el nombre.',
+  bad:'La contraseña debe tener al menos 8 caracteres, o estar vacía para una red abierta.',full:'Ya tienes 5 redes guardadas: elimina una.',
+  ok:'Red guardada. La contraseña no se ha comprobado, porque el Atom ya está conectado a otra red',fail:'La conexión ha fallado.',nosave:'La red no se ha guardado.',lost:'Conexión con el Atom perdida. Si el punto de acceso ya no aparece, se ha conectado a tu red.',
+  ap:n=>'Al encenderse, si no encuentra ninguna red guardada, el Atom abre el punto de acceso '+n+'. ',
+  apSame:'La contraseña es la misma de estas páginas.',apDef:'La contraseña es fujiatom, porque la de estas páginas tiene menos de 8 caracteres o contiene letras acentuadas.'},
+ de:{add:'Netzwerk hinzufügen',name:'Name des Netzwerks',pwd:'Passwort',show:'Passwort anzeigen',hide:'Passwort verbergen',
+  scan:'Erneut suchen',scanning:'Suche läuft…',none:'Keine Netzwerke gefunden',open:'offen',
+  join:'Verbinden',save:'Sichern',saved:'Gespeicherte Netzwerke',remove:'Entfernen',sure:'Bestätigen',inuse:'verbunden',
+  savedNote:'Der Atom verbindet sich mit dem gespeicherten Netzwerk mit dem stärksten Signal.',
+  on:s=>'Verbunden mit '+s,ing:s=>'Verbindung mit '+s+'…',off:'Nicht verbunden',
+  ingD:'Das kann eine halbe Minute dauern. Verliert das Telefon den Hotspot, verbinde es neu: Ist er weg, hat sich der Atom mit dem Netzwerk verbunden.',
+  addr:u=>'Der Hotspot schließt sich von selbst. Verbinde das Telefon wieder mit deinem Netzwerk und öffne '+u,
+  error:{password:'Verbindung abgelehnt: Prüfe das Passwort.',absent:'Kein gespeichertes Netzwerk gefunden. Der Atom sucht weiter.',other:'Verbindung fehlgeschlagen. Der Atom versucht es selbst erneut.','':'Wähle dein Netzwerk und gib das Passwort ein.'},
+  absent1:()=>'Netzwerk nicht gefunden. Der Atom nutzt nur WLAN mit 2,4 GHz: Prüfe den Namen.',
+  bad:'Das Passwort braucht mindestens 8 Zeichen oder bleibt bei einem offenen Netzwerk leer.',full:'Du hast schon 5 Netzwerke gespeichert: Entferne eines.',
+  ok:'Netzwerk gesichert. Das Passwort wurde nicht geprüft, weil der Atom schon mit einem anderen Netzwerk verbunden ist',fail:'Verbindung fehlgeschlagen.',nosave:'Das Netzwerk wurde nicht gesichert.',lost:'Verbindung zum Atom verloren. Ist der Hotspot weg, hat er sich mit deinem Netzwerk verbunden.',
+  ap:n=>'Findet der Atom nach dem Einschalten kein gespeichertes Netzwerk, öffnet er den Hotspot '+n+'. ',
+  apSame:'Das Passwort ist dasselbe wie für diese Seiten.',apDef:'Das Passwort ist fujiatom, weil das dieser Seiten weniger als 8 Zeichen oder Umlaute oder Akzente enthält.'},
+ fr:{add:"Ajouter un réseau",name:"Nom du réseau",pwd:"Mot de passe",show:"Afficher le mot de passe",hide:"Masquer le mot de passe",
+  scan:"Chercher à nouveau",scanning:"Recherche…",none:"Aucun réseau trouvé",open:"ouvert",
+  join:"Connecter",save:"Enregistrer",saved:"Réseaux enregistrés",remove:"Supprimer",sure:"Confirmer",inuse:"utilisé",
+  savedNote:"L'Atom se connecte au réseau enregistré dont le signal est le plus fort.",
+  on:s=>"Connecté à "+s,ing:s=>"Connexion à "+s+"…",off:"Non connecté",
+  ingD:"Cela peut prendre une demi-minute. Si le téléphone perd le point d'accès, reconnectez-le : s'il n'apparaît plus, l'Atom s'est connecté au réseau.",
+  addr:u=>"Le point d'accès se ferme tout seul. Reconnectez le téléphone à votre réseau et ouvrez "+u,
+  error:{password:"Connexion refusée : vérifiez le mot de passe.",absent:"Aucun réseau enregistré trouvé. L'Atom continue à chercher.",other:"Échec de la connexion. L'Atom réessaiera tout seul.","":"Choisissez votre réseau et saisissez le mot de passe."},
+  absent1:()=>"Réseau introuvable. L'Atom utilise seulement le Wi-Fi 2,4 GHz : vérifiez le nom.",
+  bad:"Le mot de passe doit avoir au moins 8 caractères, ou être vide pour un réseau ouvert.",full:"Vous avez déjà 5 réseaux enregistrés : supprimez-en un.",
+  ok:"Réseau enregistré. Le mot de passe n'a pas été vérifié, car l'Atom est déjà connecté à un autre réseau",fail:"Échec de la connexion.",nosave:"Le réseau n'a pas été enregistré.",lost:"Connexion avec l'Atom perdue. Si le point d'accès n'apparaît plus, il s'est connecté à votre réseau.",
+  ap:n=>"Après la mise sous tension, s'il ne trouve aucun réseau enregistré, l'Atom ouvre le point d'accès "+n+". ",
+  apSame:"Le mot de passe est le même que pour ces pages.",apDef:"Le mot de passe est fujiatom, car celui de ces pages a moins de 8 caractères ou contient des lettres accentuées."}
+}[LANG];
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
+$('back').ariaLabel={it:'Indietro',en:'Back',es:'Atrás',de:'Zurück',fr:'Retour'}[LANG];
+$('show').textContent=TX.show;
+$('show').onclick=()=>{const h=$('pwd').type=='password';$('pwd').type=h?'text':'password';$('show').textContent=h?TX.hide:TX.show};
+let st=null,misses=0,drawn='',told='';
+function msg(t,ok){$('msg').textContent=t;$('msg').className=ok?'ok':'err'}
+async function api(p){
+ const r=p&&p!='use'?await fetch('/api/wifi',{method:'POST',body:new URLSearchParams(p)}):await fetch('/api/wifi'+(p?'?use=1':''),{cache:'no-store'});
+ if(r.status==401){location='/login?r=/wifi';throw 0}
+ return r}
+function render(){
+ const up=st.state=='connected',ing=st.state=='connecting';
+ $('dot').className='dot '+(up?'ok':'no');
+ $('stat').textContent=up?TX.on(st.ssid):ing?TX.ing(st.ssid):TX.off;
+ $('sub').textContent=up?(st.hotspot?TX.addr('http://'+st.ip+':'+st.port+'/'):st.ip):ing?(st.hotspot?TX.ingD:''):
+  st.rejected?'':TX.error[st.error];
+ // the network just tried was refused: tell it next to the password
+ if(st.rejected&&!up&&!ing){const f=st.rejected+': '+(st.error=='absent'?TX.absent1():st.error=='password'?TX.error.password:TX.fail)+' '+TX.nosave;
+  if(told!=f){told=f;msg(f);if(!$('ssid').value)$('ssid').value=st.rejected}}
+ $('go').textContent=up?TX.save:TX.join;$('go').disabled=ing;
+ $('scan').textContent=st.scanning?TX.scanning:TX.scan;$('scan').disabled=st.scanning||ing;
+ $('apNote').textContent=TX.ap(st.ap)+(st.apDefault?TX.apDef:TX.apSame);
+ // lists are redrawn only when they change, not to lose a tap
+ const key=JSON.stringify([st.seen,st.saved,up&&st.ssid,st.scanning]);
+ if(key==drawn)return;
+ drawn=key;
+ const box=$('seen');box.innerHTML='';
+ st.seen.sort((a,b)=>b.rssi-a.rssi).forEach(n=>{
+  const b=el('button','net');b.type='button';b.append(el('span','',n.ssid),el('small','',(n.lock?'':TX.open+' · ')+n.rssi+' dBm'));
+  b.onclick=()=>{$('ssid').value=n.ssid;$('pwd').value='';msg('');(n.lock?$('pwd'):$('go')).focus()};
+  box.append(b)});
+ if(!st.seen.length&&!st.scanning)box.append(el('div','note',TX.none));
+ $('savedBox').classList.toggle('hide',!st.saved.length);
+ const sv=$('saved');sv.innerHTML='';
+ st.saved.forEach(s=>{
+  const d=el('div','net');d.append(el('span','',s));
+  if(up&&s==st.ssid)d.append(el('small','',TX.inuse));
+  else{const b=el('button','',TX.remove);b.type='button';
+   b.onclick=async()=>{if(b.textContent!=TX.sure){b.textContent=TX.sure;setTimeout(()=>b.textContent=TX.remove,4000);return}
+    b.disabled=true;await api({remove:s});load()};
+   d.append(b)}
+  sv.append(d)});
+}
+async function load(first){
+ try{const r=await api(first?'use':'');st=await r.json();misses=0;if($('msg').textContent==TX.lost)msg('');render()}
+ catch(e){if(++misses==4)msg(TX.lost)}
+}
+$('scan').onclick=async()=>{await api({scan:1});load()};
+$('f').onsubmit=async e=>{e.preventDefault();
+ const s=$('ssid').value,p=$('pwd').value;
+ if(p&&p.length<8){msg(TX.bad);return}
+ msg('');$('go').disabled=true;
+ try{const r=await api({ssid:s,pwd:p});
+  if(!r.ok){msg((await r.text())=='E_FULL'?TX.full:TX.bad);$('go').disabled=false;return}
+  told='';$('pwd').value='';
+  if(st&&st.state=='connected')msg(TX.ok,1);
+  load()}
+ catch(e){$('go').disabled=false}};
+load(1);setInterval(()=>{if(!document.hidden)load()},2500);
 </script></body></html>)HTML";

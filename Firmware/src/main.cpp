@@ -1,16 +1,15 @@
 /*
- * Fuji-Atom HomeKit
- * Native HomeKit firmware (HomeSpan 2.x) for the Fuji-Atom Interface
+ * Fuji-Atom
+ * Matter firmware for the Fuji-Atom Interface. This file has the bus, the web
+ * pages, the timers and the schedule; Matter is in include/link_matter.h.
  * https://github.com/FOSV/Fuji-Atom-Interface
  *
  * 3-wire bus protocol: FujiHeatPump library by Raal Goff (unreality), MIT.
- * Inspired by unreality/FujiHK, rewritten for HomeSpan 2.x.
+ * Inspired by unreality/FujiHK.
  */
 
 #include <Arduino.h>
-#include <HomeSpan.h>
-#include <sodium.h>
-#include "HAP.h"           // HomeSpan internals: paired controllers
+#include "matter_log.h"    // WEBLOG and LOG0
 #include <qrcode.h>        // ESP-IDF QR code generator
 #include <FujiHeatPump.h>
 #include <WebServer.h>
@@ -19,16 +18,19 @@
 #include <WiFi.h>
 #include <lwip/sockets.h>
 #include <esp_system.h>
+#include <esp_mac.h>
 #include <esp_timer.h>
 #include "config.h"
 #include "web_pages_gz.h"  // web_pages.h compressed by tools/gen_pages.py
 #include "web_icons.h"
 #include "schedule.h"
+#include "patient_web_server.h"
+#include "wifi_manager.h"
 
-#define FW_VERSION "2.3.3"
+#define FW_VERSION "3.0.0"
 
 // ------------------------------------------------------------------
-// Language of HomeKit names and web pages, stored in NVS.
+// Language of the web pages and of the names, stored in NVS.
 // The event log and the status page are in Italian or English only.
 // ------------------------------------------------------------------
 
@@ -77,7 +79,7 @@ static const char *accName() { return ACC_NAME[lang]; }
 
 
 // ------------------------------------------------------------------
-// State shared between the bus task (core 0) and HomeSpan (core 1)
+// State shared between the bus task (core 0) and the main loop (core 1)
 // ------------------------------------------------------------------
 
 struct AcState {
@@ -97,11 +99,18 @@ static AcState           pending;       // commands waiting to be sent
 static uint8_t           pendingMask = 0;
 static SemaphoreHandle_t mtx;
 static volatile uint32_t lastHkWrite = 0;
+static uint8_t           recentMask = 0;   // fields of the commands given in the last HK_HOLDOFF_MS
 
 template <typename F>
 static void queueCmd(uint8_t mask, F apply) {
   if (xSemaphoreTake(mtx, pdMS_TO_TICKS(200)) == pdTRUE) {
     apply(pending);
+    // Matter sends mode, temperature and fan as separate commands: repeat the latest ones too.
+    // The bus library does it only for the fields that the unit has not confirmed, and "off"
+    // soon after "on" looks confirmed by the old state: the next command turned the unit on again.
+    if (millis() - lastHkWrite >= HK_HOLDOFF_MS) recentMask = 0;
+    recentMask |= mask & ~kSwingStepUpdateMask;
+    mask |= recentMask;
     pendingMask |= mask;
     lastHkWrite = millis();
     xSemaphoreGive(mtx);
@@ -117,6 +126,22 @@ static bool readShared(AcState &out) {
 
 static bool inHoldoff() { return millis() - lastHkWrite < HK_HOLDOFF_MS; }
 
+// State of the unit with the latest commands, also if it has not applied them yet
+static bool readWanted(AcState &out) {
+  if (xSemaphoreTake(mtx, pdMS_TO_TICKS(50)) != pdTRUE) return false;
+  out = shared;
+  if (inHoldoff()) {
+    if (recentMask & kOnOffUpdateMask) out.on   = pending.on;
+    if (recentMask & kModeUpdateMask)  out.mode = pending.mode;
+    if (recentMask & kTempUpdateMask)  out.temp = pending.temp;
+    if (recentMask & kFanModeUpdateMask)     out.fan     = pending.fan;
+    if (recentMask & kEconomyModeUpdateMask) out.economy = pending.economy;
+    if (recentMask & kSwingModeUpdateMask)   out.swing   = pending.swing;
+  }
+  xSemaphoreGive(mtx);
+  return true;
+}
+
 // ------------------------------------------------------------------
 // Optional features (not every indoor unit supports them)
 //
@@ -124,7 +149,7 @@ static bool inHoldoff() { return millis() - lastHkWrite < HK_HOLDOFF_MS; }
 // firmware watches the bus passively: if the wired remote or the unit
 // uses a feature that is not enabled, it is marked as "detected" and the
 // web page offers to enable it. Nothing is ever sent to test the unit.
-// Enabling or disabling a feature restarts the Atom, because HomeKit
+// Enabling or disabling a feature restarts the Atom, because Matter
 // services are created at boot.
 // ------------------------------------------------------------------
 
@@ -301,271 +326,26 @@ static void fujiTask(void *) {
 // Mappings
 // ------------------------------------------------------------------
 
-// RotationSpeed in 5 steps: 20=Quiet 40=Low 60=Medium 80=High 100=Auto
-static int fanToSpeed(uint8_t f) {
-  switch (static_cast<FujiFanMode>(f)) {
-    case FujiFanMode::FAN_QUIET:  return 20;
-    case FujiFanMode::FAN_LOW:    return 40;
-    case FujiFanMode::FAN_MEDIUM: return 60;
-    case FujiFanMode::FAN_HIGH:   return 80;
-    default:                      return 100;  // AUTO
-  }
-}
-
-static uint8_t speedToFan(int s) {
-  if (s <= 20) return static_cast<uint8_t>(FujiFanMode::FAN_QUIET);
-  if (s <= 40) return static_cast<uint8_t>(FujiFanMode::FAN_LOW);
-  if (s <= 60) return static_cast<uint8_t>(FujiFanMode::FAN_MEDIUM);
-  if (s <= 80) return static_cast<uint8_t>(FujiFanMode::FAN_HIGH);
-  return static_cast<uint8_t>(FujiFanMode::FAN_AUTO);
-}
-
 static uint8_t clampTemp(int t) { return constrain(t, TEMP_MIN, TEMP_MAX); }
 
 // ------------------------------------------------------------------
-// Thermostat "Air Conditioner"
-// Menu: Off / Heat / Cool / Auto, single target temperature.
-// In Fan only and Dry the thermostat shows Off: choosing
-// Heat/Cool/Auto switches the unit to that mode.
+// Smart home link: Matter. It provides the link...() functions called from
+// here; what it needs from this file is declared here.
 // ------------------------------------------------------------------
 
-// TargetHeatingCoolingState: 0=OFF 1=HEAT 2=COOL 3=AUTO
-static int acToHkMode(uint8_t m) {
-  switch (static_cast<FujiMode>(m)) {
-    case FujiMode::HEAT: return 1;
-    case FujiMode::COOL: return 2;
-    case FujiMode::AUTO: return 3;
-    default:             return -1;   // FAN / DRY
-  }
-}
+static PatientWebServer web(WEB_PORT);
+static void onNetUp(int);              // to call at every WiFi connection
+static bool wifiUp();
+static bool netReady();                // WiFi connected and hotspot closed
+static void requestHotspot();          // restart with the hotspot open
+static void webStatus(String &r);
+static void cmdSetPass(const char *buf);
+static void cmdSetLang(const char *buf);
+static void cmdFeatures(const char *buf);
+extern char serialNo[16];
+static char tzStr[50] = TIMEZONE;      // POSIX time zone
 
-static uint8_t hkToAcMode(int m) {
-  switch (m) {
-    case 1:  return static_cast<uint8_t>(FujiMode::HEAT);
-    case 2:  return static_cast<uint8_t>(FujiMode::COOL);
-    default: return static_cast<uint8_t>(FujiMode::AUTO);
-  }
-}
-
-struct FujiThermostat : Service::Thermostat {
-  SpanCharacteristic *curState, *tgtState, *curTemp, *tgtTemp;
-  uint32_t lastSync = 0;
-
-  FujiThermostat() : Service::Thermostat() {
-    new Characteristic::ConfiguredName(accName());
-    curState = new Characteristic::CurrentHeatingCoolingState(0);
-    tgtState = new Characteristic::TargetHeatingCoolingState(0);
-    curTemp  = new Characteristic::CurrentTemperature(22);
-    tgtTemp  = new Characteristic::TargetTemperature(24);
-    new Characteristic::TemperatureDisplayUnits(0);   // Celsius
-    tgtTemp->setRange(TEMP_MIN, TEMP_MAX, 1);
-  }
-
-  boolean update() override {
-    if (tgtState->updated()) {
-      int m = tgtState->getNewVal();
-      if (m == 0) {
-        queueCmd(kOnOffUpdateMask, [&](AcState &s) { s.on = false; });
-      } else {
-        queueCmd(kOnOffUpdateMask | kModeUpdateMask, [&](AcState &s) {
-          s.on = true;
-          s.mode = hkToAcMode(m);
-        });
-      }
-    }
-    if (tgtTemp->updated()) {
-      int t = constrain((int)lroundf(tgtTemp->getNewVal<float>()), TEMP_MIN, TEMP_MAX);
-      queueCmd(kTempUpdateMask, [&](AcState &s) { s.temp = t; });
-    }
-    return true;
-  }
-
-  void loop() override {
-    if (millis() - lastSync < 500 || inHoldoff()) return;
-    lastSync = millis();
-    AcState st;
-    if (!readShared(st) || !st.bound) return;
-
-    int hk = st.on ? acToHkMode(st.mode) : 0;
-    if (hk < 0) hk = 0;                       // FAN/DRY -> Off
-    if (tgtState->getVal() != hk) tgtState->setVal(hk);
-
-    if (curTemp->getVal<float>() != (float)st.roomTemp) curTemp->setVal((float)st.roomTemp);
-    float t = (float)clampTemp(st.temp);
-    if (tgtTemp->getVal<float>() != t) tgtTemp->setVal(t);
-
-    // CurrentHeatingCoolingState: 0=OFF 1=HEAT 2=COOL
-    int cs = 0;
-    if (hk == 1) cs = 1;
-    else if (hk == 2) cs = 2;
-    else if (hk == 3) cs = (st.roomTemp < st.temp) ? 1 : 2;
-    if (curState->getVal() != cs) curState->setVal(cs);
-  }
-};
-
-// ------------------------------------------------------------------
-// Fan (Fanv2)
-// - Slider in 5 steps: 20 Quiet, 40 Low, 60 Medium, 80 High, 100 Auto.
-// - Shown as on whenever the unit is on (any mode), so the speed can
-//   always be changed.
-// - Turned on while the unit is off: starts Fan only mode.
-// - Turned off (button or slider to 0): turns the unit off only in
-//   Fan only mode, otherwise it is ignored.
-// ------------------------------------------------------------------
-
-struct FujiFan : Service::Fan {
-  SpanCharacteristic *active, *speed;
-  SpanCharacteristic *swing = nullptr;    // only with the "swing" feature
-  uint32_t lastSync = 0;
-
-  FujiFan() : Service::Fan() {
-    new Characteristic::ConfiguredName(FAN_NAME[lang]);
-    active = new Characteristic::Active(0);
-    speed  = new Characteristic::RotationSpeed(100);
-    speed->setRange(0, 100, 20);
-    if (featOn(F_SWING)) swing = new Characteristic::SwingMode(0);
-  }
-
-  boolean update() override {
-    AcState st;
-    bool have = readShared(st);
-    const uint8_t FAN_MODE = static_cast<uint8_t>(FujiMode::FAN);
-    bool sent = false;
-
-    if (active->updated() && have) {
-      if (active->getNewVal() && !st.on) {
-        queueCmd(kOnOffUpdateMask | kModeUpdateMask, [&](AcState &s) {
-          s.on = true;
-          s.mode = FAN_MODE;
-        });
-        WEBLOG("HomeKit: %s ON", TR("Solo ventola", "Fan only"));
-        sent = true;
-      } else if (!active->getNewVal() && st.on && st.mode == FAN_MODE) {
-        queueCmd(kOnOffUpdateMask, [&](AcState &s) { s.on = false; });
-        WEBLOG("HomeKit: %s OFF", TR("Solo ventola", "Fan only"));
-        sent = true;
-      }
-    }
-
-    int spd = speed->getNewVal();
-    if (speed->updated() && spd > 0) {
-      queueCmd(kFanModeUpdateMask, [&](AcState &s) { s.fan = speedToFan(spd); });
-      sent = true;
-    }
-
-    if (swing && swing->updated()) {
-      bool v = swing->getNewVal();
-      queueCmd(kSwingModeUpdateMask, [&](AcState &s) { s.swing = v; });
-      sent = true;
-    }
-
-    if (!sent) lastSync = 0;   // command ignored: resync right away
-    return true;
-  }
-
-  void loop() override {
-    if (millis() - lastSync < 500 || inHoldoff()) return;
-    lastSync = millis();
-    AcState st;
-    if (!readShared(st) || !st.bound) return;
-
-    if (active->getVal() != (int)st.on) active->setVal(st.on ? 1 : 0);
-    int fs = fanToSpeed(st.fan);
-    if (speed->getVal() != fs) speed->setVal(fs);
-    if (swing && swing->getVal() != (int)st.swing) swing->setVal(st.swing ? 1 : 0);
-  }
-};
-
-// ------------------------------------------------------------------
-// Louver step: momentary switch, sends one step and turns itself off
-// (the bus has no absolute louver position). Only with the "louver" feature.
-// ------------------------------------------------------------------
-
-struct LouverStepSwitch : Service::Switch {
-  SpanCharacteristic *on;
-  uint32_t onSince = 0;
-
-  LouverStepSwitch() : Service::Switch() {
-    new Characteristic::ConfiguredName(features[F_LOUVER].name[lang]);
-    on = new Characteristic::On(0);
-  }
-
-  boolean update() override {
-    if (on->getNewVal()) {
-      queueCmd(kSwingStepUpdateMask, [](AcState &) {});
-      onSince = millis();
-    }
-    return true;
-  }
-
-  void loop() override {
-    if (onSince && millis() - onSince > 1000) {
-      onSince = 0;
-      on->setVal(0);
-    }
-  }
-};
-
-// ------------------------------------------------------------------
-// Dry switch: ON turns the unit on in DRY mode, OFF turns it off
-// ------------------------------------------------------------------
-
-struct DrySwitch : Service::Switch {
-  SpanCharacteristic *on;
-  uint32_t lastSync = 0;
-  const uint8_t DRY = static_cast<uint8_t>(FujiMode::DRY);
-
-  DrySwitch() : Service::Switch() {
-    new Characteristic::ConfiguredName(DRY_NAME[lang]);
-    on = new Characteristic::On(0);
-  }
-
-  boolean update() override {
-    AcState st;
-    if (on->getNewVal()) {
-      queueCmd(kOnOffUpdateMask | kModeUpdateMask, [&](AcState &s) {
-        s.on = true;
-        s.mode = DRY;
-      });
-    } else if (readShared(st) && st.on && st.mode == DRY) {
-      queueCmd(kOnOffUpdateMask, [&](AcState &s) { s.on = false; });
-    }
-    return true;
-  }
-
-  void loop() override {
-    if (millis() - lastSync < 500 || inHoldoff()) return;
-    lastSync = millis();
-    AcState st;
-    if (!readShared(st) || !st.bound) return;
-    int v = (st.on && st.mode == DRY) ? 1 : 0;
-    if (on->getVal() != v) on->setVal(v);
-  }
-};
-
-struct EconomySwitch : Service::Switch {
-  SpanCharacteristic *on;
-  uint32_t lastSync = 0;
-
-  EconomySwitch() : Service::Switch() {
-    new Characteristic::ConfiguredName("Economy");
-    on = new Characteristic::On(0);
-  }
-
-  boolean update() override {
-    bool v = on->getNewVal();
-    queueCmd(kEconomyModeUpdateMask, [&](AcState &s) { s.economy = v; });
-    return true;
-  }
-
-  void loop() override {
-    if (millis() - lastSync < 500 || inHoldoff()) return;
-    lastSync = millis();
-    AcState st;
-    if (!readShared(st) || !st.bound) return;
-    if (on->getVal() != (int)st.economy) on->setVal(st.economy ? 1 : 0);
-  }
-};
+#include "link_matter.h"
 
 // ------------------------------------------------------------------
 // Mode and fan names / API keys
@@ -644,7 +424,6 @@ static OneShot tmOn  = {"tm_on",  true,  0, false, 0};
 static Schedule sched;
 static bool     schedOn   = false;    // weekly schedule enabled
 static time_t   schedLast = 0;        // events up to this instant are done
-static char     tzStr[50] = TIMEZONE; // POSIX time zone, also used by HomeSpan's web log
 
 static int64_t upSec()     { return esp_timer_get_time() / 1000000; }
 static bool    clockValid() { return time(nullptr) > 1767225600; }   // after 2026-01-01
@@ -739,7 +518,7 @@ static void autoCmd(uint8_t mask, F apply) {
 
 static void autoVerify() {
   if (!autoMask) return;
-  if (lastHkWrite != autoStamp) { autoMask = 0; return; }   // HomeKit or the web page took over
+  if (lastHkWrite != autoStamp) { autoMask = 0; return; }   // an app or the web page took over
   uint32_t el = millis() - autoStart;
   if (el < HK_HOLDOFF_MS + 1000) return;
   AcState st;
@@ -849,7 +628,7 @@ static void scheduleTick() {
 
   if (clockValid() && !hadClock) {
     hadClock = true;
-    homeSpan.assumeTimeAcquired();     // the first attempt of HomeSpan may have timed out
+    linkTimeKnown();
     time_t from = time(nullptr) - SCHED_GRACE;
     if (schedLast < from) schedLast = from;       // events missed during a short restart still run
   }
@@ -904,22 +683,21 @@ static String schedJson() {
 // ------------------------------------------------------------------
 // Health: connection housekeeping and self-recovery
 //
-// The ESP32 has 16 sockets. HomeSpan keeps HomeKit connections open and has
-// no way to notice a peer that vanished without closing (phone or hub that
+// The ESP32 has 16 sockets. There is no way to
+// notice a peer that vanished without closing (phone or hub that
 // left the network): those sockets would stay open forever and, after hours,
 // no new connection could be accepted on any port. To prevent it:
 //  - TCP keepalive is enabled on every open socket, so dead peers are
 //    detected and closed within about 2 minutes;
 //  - if the sockets stay (almost) all in use for 1 minute, it restarts;
 //  - it restarts if free memory gets critically low;
-//  - the HomeSpan watchdog restarts the Atom if the main loop hangs.
+//  - the watchdog restarts the Atom if the main loop hangs.
 // The reason of the last restart is shown on the status page.
 // ------------------------------------------------------------------
 
 static String   lastRestart;          // reason of the previous restart
 static uint32_t bootCount = 0;
 static int      socketsOpen = 0, socketsMax = 0;
-static int      hapConnections = 0;     // established TCP connections on port 80 (HomeKit)
 static int      socketsFullCount = 0;
 
 static void restartWithReason(const char *why) {
@@ -969,7 +747,7 @@ static void socketHousekeeping() {
     if (type != SOCK_STREAM) continue;
     sockaddr_in local, peer;
     socklen_t ll = sizeof(local), pl = sizeof(peer);
-    if (lwip_getsockname(fd, (sockaddr *)&local, &ll) == 0 && ntohs(local.sin_port) == 80 &&
+    if (lwip_getsockname(fd, (sockaddr *)&local, &ll) == 0 && ntohs(local.sin_port) == LINK_TCP_PORT &&
         lwip_getpeername(fd, (sockaddr *)&peer, &pl) == 0) hap++;
     int on = 1, idle = 60, intvl = 10, cnt = 3;
     lwip_setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
@@ -978,7 +756,7 @@ static void socketHousekeeping() {
     lwip_setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
   }
   socketsOpen = open;
-  hapConnections = hap;
+  linkConnections = hap;
   if (open > socketsMax) socketsMax = open;
 }
 
@@ -1001,7 +779,7 @@ static void healthCheck() {
 
   if (now - lastMem > 5000) {
     lastMem = now;
-    if (ESP.getFreeHeap() < 15000) restartWithReason(TR("memoria esaurita", "out of memory"));
+    if (ESP.getFreeHeap() < LINK_MIN_HEAP) restartWithReason(TR("memoria esaurita", "out of memory"));
   }
 
 }
@@ -1015,54 +793,8 @@ static String uptimeText() {
 }
 
 // ------------------------------------------------------------------
-// HomeKit pairing: status, code, QR code, unpair (web Settings page)
-//
-// HomeSpan stores only a verifier of the setup code, not the code itself,
-// so the web page can show only a code that was set from the web page
-// (kept in NVS). A code set from the serial monitor is "unknown".
+// QR code of the pairing payload, as SVG
 // ------------------------------------------------------------------
-
-#define HK_SETUP_ID   "FUJI"     // must match homeSpan.setQRID()
-
-static String pairCode;          // 8 digits, or "" if unknown
-
-static void loadPairCode() {
-  Preferences pr;
-  pr.begin("fujiatom", true);
-  pairCode = pr.getString("pcode", "");
-  pr.end();
-}
-
-static bool codeAllowed(const String &c) {
-  if (c.length() != 8) return false;
-  for (char ch : c) if (ch < '0' || ch > '9') return false;
-  const char *bad[] = {"00000000", "11111111", "22222222", "33333333", "44444444", "55555555",
-                       "66666666", "77777777", "88888888", "99999999", "12345678", "87654321"};
-  for (auto b : bad) if (c == b) return false;
-  return true;
-}
-
-static bool setPairCode(const String &c) {
-  if (!codeAllowed(c)) return false;
-  String cmd = "S " + c;
-  homeSpan.processSerialCommand(cmd.c_str());
-  Preferences pr;
-  pr.begin("fujiatom", false);
-  pr.putString("pcode", c);
-  pr.end();
-  pairCode = c;
-  WEBLOG("%s", TR("Codice di abbinamento cambiato", "Pairing code changed"));
-  return true;
-}
-
-static int pairedControllers() { return HAPClient::controllerList.size(); }
-static bool isPaired()         { return HAPClient::nAdminControllers() > 0; }
-
-static String setupPayload() {
-  if (pairCode.isEmpty()) return "";
-  HapQR qr;
-  return String(qr.get(pairCode.toInt(), HK_SETUP_ID, static_cast<uint8_t>(Category::AirConditioners)));
-}
 
 static String qrSvg;
 static void qrToSvg(esp_qrcode_handle_t q) {
@@ -1084,7 +816,7 @@ static String makeQrSvg(const String &text) {
 }
 
 // ------------------------------------------------------------------
-// Extra rows in the HomeSpan status page (http://IP/status)
+// Rows of the status page
 // ------------------------------------------------------------------
 
 static void webStatus(String &r) {
@@ -1097,8 +829,7 @@ static void webStatus(String &r) {
   row(TR("Acceso da:", "Uptime:"), uptimeText());
   row(TR("Ultimo riavvio:", "Last restart:"), lastRestart + " (#" + String(bootCount) + ")");
   row(TR("Memoria libera:", "Free memory:"), String(ESP.getFreeHeap() / 1024) + " KB (min " + String(ESP.getMinFreeHeap() / 1024) + " KB)");
-  row("HomeKit:", isPaired() ? String(TR("abbinato", "paired")) + " (" + pairedControllers() + " " + TR("dispositivi", "controllers") + ", " + hapConnections + " " + TR("connessioni", "connections") + ")"
-                             : String(TR("NON abbinato", "NOT paired")));
+  row(LINK_NAME ":", linkStatus());
   row(TR("Socket aperti:", "Open sockets:"), String(socketsOpen) + " / " + String(CONFIG_LWIP_MAX_SOCKETS) + " (max " + String(socketsMax) + ")");
   time_t now = time(nullptr);
   char tb[24] = "--";
@@ -1151,65 +882,6 @@ static void logChanges() {
 // Web server on WEB_PORT: controls, API, login, firmware update, language
 // ------------------------------------------------------------------
 
-// WebServer serves one connection at a time and waits up to 5 seconds for its request.
-// Browsers also open connections in advance, without sending anything: here they wait
-// aside, so they do not hold up the others.
-class PatientWebServer : public WebServer {
- public:
-  using WebServer::WebServer;
-
-  void handleClient() override {
-    if (_currentStatus == HC_NONE && !nextClient()) {
-      delay(1);
-      return;
-    }
-    WebServer::handleClient();
-  }
-
- private:
-  static const int      SLOTS   = 4;
-  static const uint32_t MAX_IDLE = 5000;   // ms
-  struct { NetworkClient client; uint32_t since; bool used = false; } waiting[SLOTS];
-
-  void drop(int i) {
-    waiting[i].client = NetworkClient();
-    waiting[i].used = false;
-  }
-
-  // The first connection with a request becomes the current one
-  bool nextClient() {
-    while (_server.hasClient()) {
-      NetworkClient c = _server.accept();
-      if (!c) break;
-      c.setNoDelay(true);                  // headers and content are sent apart: do not wait between them
-      int k = 0;                           // a free place, or the one that has been idle the longest
-      for (int i = 0; i < SLOTS; i++) {
-        if (!waiting[i].used) { k = i; break; }
-        if (!waiting[i].client.available() && (waiting[k].client.available() || (int32_t)(waiting[i].since - waiting[k].since) < 0)) k = i;
-      }
-      waiting[k].client = c;
-      waiting[k].since = millis();
-      waiting[k].used = true;
-    }
-    int next = -1;
-    for (int i = 0; i < SLOTS; i++) {
-      if (!waiting[i].used) continue;
-      if (waiting[i].client.available()) {
-        if (next < 0 || (int32_t)(waiting[i].since - waiting[next].since) < 0) next = i;
-      } else if (!waiting[i].client.connected() || millis() - waiting[i].since > MAX_IDLE) {
-        drop(i);
-      }
-    }
-    if (next < 0) return false;
-    _currentClient = waiting[next].client;
-    drop(next);
-    _currentStatus = HC_WAIT_READ;
-    _statusChange = millis();
-    return true;
-  }
-};
-
-static PatientWebServer web(WEB_PORT);
 static bool      webStarted = false;
 static String    webPass;
 
@@ -1223,12 +895,111 @@ static String loadWebPass() {
   return p;
 }
 
+// ------------------------------------------------------------------
+// WiFi: saved networks and setup hotspot (logic in wifi_manager.h)
+//
+// The list is kept in the "fujiatom" NVS namespace. The HomeKit firmware
+// (up to v2.3) kept one network in "WIFI": it is read at the first start after the
+// update, and kept equal to the network in use for who goes back to it.
+// ------------------------------------------------------------------
+
+static WifiManager wifi;
+static char        apName[40];
+char               serialNo[16];
+static WifiNet     hsWifi;           // the network saved for the HomeKit firmware
+
+static void saveWifiList() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  pr.putBytes("wifi", &wifi.known, sizeof(wifi.known));
+  pr.end();
+}
+
+static void syncOldWifi(const WifiNet &w) {
+  if (!strcmp(hsWifi.ssid, w.ssid) && !strcmp(hsWifi.pwd, w.pwd)) return;
+  hsWifi = w;
+  linkStoreWifi(w);
+}
+
+static void loadWifiList() {
+  Preferences pr;
+  pr.begin("fujiatom", true);
+  if (pr.getBytesLength("wifi") != sizeof(wifi.known) ||
+      pr.getBytes("wifi", &wifi.known, sizeof(wifi.known)) != sizeof(wifi.known) || wifi.known.n > WIFI_KNOWN_MAX)
+    wifi.known = {};
+  pr.end();
+
+  hsWifi = {};
+  pr.begin("WIFI", true);            // namespace of the HomeKit firmware, same layout as WifiNet
+  if (pr.getBytesLength("WIFIDATA") == sizeof(hsWifi)) pr.getBytes("WIFIDATA", &hsWifi, sizeof(hsWifi));
+  pr.end();
+  hsWifi.ssid[32] = hsWifi.pwd[64] = 0;
+
+  if (!hsWifi.ssid[0]) {             // new device, or erased with X or F
+    if (wifi.known.n) { wifi.known = {}; saveWifiList(); }
+    return;
+  }
+  int i = wifiFind(wifi.known, hsWifi.ssid);
+  if (i >= 0 && !strcmp(wifi.known.item[i].pwd, hsWifi.pwd)) return;
+  // set with W, or saved by an older version
+  if (i < 0 && wifi.known.n == WIFI_KNOWN_MAX) {
+    WifiNet oldest = wifi.known.item[0];
+    wifiRemove(wifi.known, oldest.ssid);
+  }
+  wifiPut(wifi.known, hsWifi.ssid, hsWifi.pwd);
+  saveWifiList();
+}
+
+// The hotspot has the same password as the web pages. WPA2 needs at least 8
+// characters: with a shorter one, set before v3.0.0, it uses the default
+// password and the WiFi page asks for the web password as well.
+static bool passAllowed(const String &p) {
+  if (p.length() < 8 || p.length() > 63) return false;
+  for (char c : p) if (c < 32 || c > 126) return false;
+  return true;
+}
+static bool webPassFitsHotspot() { return passAllowed(webPass); }
+
+static void onHotspot(bool open) {
+  WEBLOG("%s: %s", open ? TR("Hotspot aperto", "Hotspot open") : TR("Hotspot chiuso", "Hotspot closed"), apName);
+}
+
+// Button action 3 and serial command A: restart with the hotspot open
+static void requestHotspot() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  pr.putBool("hotspot", true);
+  pr.end();
+  LOG0("\n*** Restarting with the hotspot %s open...\n\n", apName);
+  delay(300);
+  ESP.restart();
+}
+
+// A network chosen in the WiFi page is saved only now that it works
+static void onWifiJoined(const WifiNet &w) {
+  if (wifiPut(wifi.known, w.ssid, w.pwd) < 0) return;
+  saveWifiList();
+  syncOldWifi(w);
+  WEBLOG("%s", TR("Rete WiFi salvata", "WiFi network saved"));
+}
+
+static void startWifi() {
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  bool openNow = pr.getBool("hotspot", false);
+  if (openNow) pr.remove("hotspot");
+  pr.end();
+  wifi.onHotspot = onHotspot;
+  wifi.onJoined = onWifiJoined;
+  wifi.begin(apName, webPassFitsHotspot() ? webPass.c_str() : WEB_DEFAULT_PASS, WEB_PORT, "/wifi", openNow);
+}
+
 // Serial command:  @P newpassword
 static void cmdSetPass(const char *buf) {
   String p = String(buf + 1);
   p.trim();
-  if (p.length() < 6) {
-    Serial.printf("\n*** Password too short (min 6 characters)\n\n");
+  if (!passAllowed(p)) {         // it is also the password of the hotspot (WPA2)
+    Serial.printf("\n*** The password must have 8 to 63 characters, without accented letters\n\n");
     return;
   }
   Preferences pr;
@@ -1250,7 +1021,7 @@ static void cmdSetLang(const char *buf) {
     return;
   }
   saveLang(langOf(l));
-  Serial.printf("\n*** Language: %s. Restarting to apply it to HomeKit names...\n\n", LANG_CODES[lang]);
+  Serial.printf("\n*** Language: %s. Restarting...\n\n", LANG_CODES[lang]);
   delay(500);
   ESP.restart();
 }
@@ -1345,6 +1116,18 @@ static bool authApi() {
   return false;
 }
 
+// WiFi page: who is on the hotspot has already typed the password
+static bool wifiAllowed() {
+  if (isAuthed()) return true;
+  return webPass == wifi.openPassword() && wifi.fromHotspot(web.client().localIP(), web.client().remoteIP());
+}
+
+static bool wifiAuthApi() {
+  if (wifiAllowed()) { langCookie(); return true; }
+  web.send(401, "text/plain", "E_AUTH");
+  return false;
+}
+
 static void handleLoginPage() {
   if (isAuthed()) { web.sendHeader("Location", "/"); web.send(302); return; }
   sendPage(LOGIN_PAGE);
@@ -1383,8 +1166,8 @@ static void handleManifest() {
   String m = String("{\"name\":\"") + ACC_NAME[pageLang()] + "\",\"short_name\":\"" + APP_NAME[pageLang()] + "\","
              "\"start_url\":\"/\",\"display\":\"standalone\","
              "\"background_color\":\"#e6edf1\",\"theme_color\":\"#e6edf1\","
-             "\"icons\":[{\"src\":\"/apple-touch-icon.png?v=2\",\"sizes\":\"180x180\",\"type\":\"image/png\"},"
-             "{\"src\":\"/icon-512.png?v=2\",\"sizes\":\"512x512\",\"type\":\"image/png\"}]}";
+             "\"icons\":[{\"src\":\"/apple-touch-icon.png?v=2\",\"sizes\":\"180x180\",\"type\":\"image/png\"}"
+             "]}";
   web.send(200, "application/manifest+json", m);
 }
 
@@ -1411,6 +1194,15 @@ static void handleLang() {
   web.send(302);
 }
 
+// MAC address, 12 lowercase hexadecimal digits: tells the boards apart
+static String boardId() {
+  uint8_t m[6];
+  esp_efuse_mac_get_default(m);
+  char b[13];
+  snprintf(b, sizeof(b), "%02x%02x%02x%02x%02x%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
+  return b;
+}
+
 static void handleState() {
   if (!authApi()) return;
   AcState st;
@@ -1421,9 +1213,11 @@ static void handleState() {
     st.bound ? "true" : "false", st.on ? "true" : "false", keyOf(MODE_KEYS, st.mode), st.temp,
     st.roomTemp, keyOf(FAN_KEYS, st.fan), st.economy ? "true" : "false", st.swing ? "true" : "false", st.error);
   String out = j;
+  out += "\"fw\":\"" FW_VERSION "\",\"id\":\"" + boardId() + "\",";
   out += schedJson() + ",\"tz\":\"" + tzStr + "\",";
   out += "\"autodet\":"; out += autoDetect ? "true" : "false";
   out += ",\"diag\":";   out += diagLog ? "true" : "false";
+  out += ",\"defpass\":"; out += webPass == WEB_DEFAULT_PASS ? "true" : "false";
   out += ",\"feat\":{";
   for (int i = 0; i < F_COUNT; i++) {
     const Feature &f = features[i];
@@ -1473,6 +1267,20 @@ static void handleSet() {
     queueCmd(kSwingStepUpdateMask, [](AcState &) {});
   }
   web.send(200, "application/json", "{\"ok\":true}");
+}
+
+// GET /status   Status page and event log
+static void handleStatusPage() {
+  if (!auth()) return;
+  String r = STATUS_HEAD;
+  webStatus(r);
+  r += "</table><h2>";
+  r += TR("Registro eventi", "Event log");
+  r += "</h2><table>";
+  webLogRows(r);
+  r += "</table></body></html>";
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "text/html; charset=utf-8", r);
 }
 
 // GET /api/schedule
@@ -1547,39 +1355,24 @@ static void handleFeature() {
 // GET /api/pairing
 static void handlePairingGet() {
   if (!authApi()) return;
-  String j = "{\"paired\":";
-  j += isPaired() ? "true" : "false";
-  j += ",\"controllers\":"; j += pairedControllers();
-  j += ",\"connections\":"; j += hapConnections;
-  j += ",\"code\":";
-  j += pairCode.isEmpty() ? String("null") : "\"" + pairCode + "\"";
-  j += ",\"payload\":";
-  String pl = setupPayload();
-  j += pl.isEmpty() ? String("null") : "\"" + pl + "\"";
-  j += "}";
+  String j = linkPairingJson();
   web.sendHeader("Cache-Control", "no-store");
   web.send(200, "application/json", j);
 }
 
-// POST /api/pairing  code=<8 digits>   or   unpair=1
+// POST /api/pairing  (arguments: see linkPairingPost)
 static void handlePairingPost() {
   if (!authApi()) return;
-  if (web.hasArg("code")) {
-    String c = web.arg("code");
-    c.replace("-", ""); c.replace(" ", "");
-    if (!setPairCode(c)) { web.send(400, "text/plain", "E_CODE"); return; }
-  }
-  if (web.hasArg("unpair")) {
-    WEBLOG("%s", TR("Abbinamento HomeKit rimosso dalla pagina web", "HomeKit pairing removed from the web page"));
-    homeSpan.processSerialCommand("U");
-  }
+  const char *err = linkPairingPost();
+  if (err) { web.send(400, "text/plain", err); return; }
   web.send(200, "application/json", "{\"ok\":true}");
+  linkAfterPost();
 }
 
 // GET /api/qr.svg  QR code of the current setup payload
 static void handleQr() {
   if (!authApi()) return;
-  String pl = setupPayload();
+  String pl = linkPayload();
   if (pl.isEmpty()) { web.send(404, "text/plain", "E_CODE"); return; }
   web.sendHeader("Cache-Control", "no-store");
   web.send(200, "image/svg+xml", makeQrSvg(pl));
@@ -1610,13 +1403,127 @@ static void handleSettings() {
   web.send(200, "application/json", "{\"ok\":true}");
 }
 
+// ---- WiFi ----
+
+static String jsonStr(const char *s) {
+  String o = "\"";
+  for (; *s; s++) {
+    if (*s == '"' || *s == '\\') { o += '\\'; o += *s; }
+    else if ((uint8_t)*s < 32) { char b[8]; snprintf(b, sizeof(b), "\\u%04x", *s); o += b; }
+    else o += *s;
+  }
+  return o + "\"";
+}
+
+// The language is also in the address, because the window that phones open on a
+// hotspot may not keep cookies. For the same reason the browser does not keep this page.
+static void handleWifiPage() {
+  if (!wifiAllowed() && !auth()) return;
+  const char *l = LANG_CODES[pageLang()];
+  if (web.arg("l") != l) {
+    web.sendHeader("Location", String("/wifi?l=") + l);
+    web.sendHeader("Cache-Control", "no-store");
+    web.send(302);
+    return;
+  }
+  sendPage(WIFI_PAGE);
+}
+
+// GET /api/wifi   (use=1: the page has just been opened)
+static void handleWifiGet() {
+  if (!wifiAuthApi()) return;
+  if (web.hasArg("use")) wifi.used();
+  static const char *ERR[] = {"", "password", "absent", "other"};
+  bool up = wifi.connected();
+  String j = "{\"state\":\"";
+  j += up ? "connected" : wifi.connecting() ? "connecting" : "off";
+  j += "\",\"ssid\":" + jsonStr(up ? WiFi.SSID().c_str() : wifi.trying());
+  j += ",\"ip\":\"" + (up ? WiFi.localIP().toString() : String("")) + "\"";
+  j += ",\"port\":" + String(WEB_PORT);
+  j += ",\"error\":\"" + String(ERR[wifi.error()]) + "\"";
+  j += ",\"rejected\":" + jsonStr(wifi.rejected());
+  j += ",\"hotspot\":" + String(wifi.hotspot() ? "true" : "false");
+  j += ",\"ap\":" + jsonStr(apName);
+  j += ",\"apDefault\":" + String(webPassFitsHotspot() ? "false" : "true");
+  j += ",\"scanning\":" + String(wifi.scanning() ? "true" : "false");
+  j += ",\"saved\":[";
+  for (int i = 0; i < wifi.known.n; i++) { if (i) j += ","; j += jsonStr(wifi.known.item[i].ssid); }
+  j += "],\"seen\":[";
+  for (int i = 0; i < wifi.nSeen; i++) {
+    const WifiSeen &s = wifi.seen[i];
+    if (i) j += ",";
+    j += "{\"ssid\":" + jsonStr(s.ssid) + ",\"rssi\":" + String(s.rssi) + ",\"lock\":" + (s.locked ? "true" : "false") + "}";
+  }
+  j += "]}";
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "application/json", j);
+}
+
+// POST /api/wifi   scan=1   or   remove=<name>   or   ssid=<name>&pwd=<password>
+static void handleWifiPost() {
+  if (!wifiAuthApi()) return;
+  wifi.used();
+  if (web.hasArg("scan")) wifi.askScan();
+  if (web.hasArg("remove")) {
+    String s = web.arg("remove");
+    if (wifi.connected() && WiFi.SSID() == s) { web.send(409, "text/plain", "E_INUSE"); return; }
+    if (wifi.remove(s.c_str())) {
+      saveWifiList();
+      if (s == hsWifi.ssid) syncOldWifi(wifi.known.n ? wifi.known.item[0] : WifiNet{});
+      WEBLOG("%s", TR("Rete WiFi rimossa", "WiFi network removed"));
+    }
+  }
+  if (web.hasArg("ssid")) {
+    String s = web.arg("ssid"), p = web.arg("pwd");
+    if (!wifiValid(s.c_str(), p.c_str())) { web.send(400, "text/plain", "E_WIFI"); return; }
+    if (wifi.known.n == WIFI_KNOWN_MAX && wifiFind(wifi.known, s.c_str()) < 0) { web.send(409, "text/plain", "E_FULL"); return; }
+    WifiNet w = {};
+    strcpy(w.ssid, s.c_str());
+    strcpy(w.pwd, p.c_str());
+    if (wifi.connected()) {            // it cannot be tried without leaving the network in use
+      wifiPut(wifi.known, w.ssid, w.pwd);
+      saveWifiList();
+      if (s == hsWifi.ssid) syncOldWifi(w);
+      WEBLOG("%s", TR("Rete WiFi salvata, password non verificata", "WiFi network saved, password not verified"));
+    } else {
+      wifi.join(w);
+    }
+  }
+  web.send(200, "application/json", "{\"ok\":true}");
+}
+
+// POST /api/password   cur=<current>&new=<new>   Signs out every other device.
+static void handlePassword() {
+  if (!authApi()) return;
+  if (web.arg("cur") != webPass) {
+    delay(1000);   // slow down guessing
+    WEBLOG("%s", TR("Password web errata", "Wrong web password"));
+    web.send(403, "text/plain", "E_CURRENT");
+    return;
+  }
+  String p = web.arg("new");
+  if (!passAllowed(p)) { web.send(400, "text/plain", "E_PASS"); return; }
+  Preferences pr;
+  pr.begin("fujiatom", false);
+  bool saved = pr.putString("updpass", p) == p.length();
+  if (saved) pr.remove("token");
+  pr.end();
+  if (!saved) { web.send(500, "text/plain", "E_SAVE"); return; }
+  webPass = p;
+  webToken = loadToken();
+  wifi.setPassword(p.c_str());
+  WEBLOG("%s", TR("Password web cambiata", "Web password changed"));
+  web.sendHeader("Set-Cookie", "fa_s=" + webToken + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax");
+  web.send(200, "application/json", "{\"ok\":true}");
+}
+
 // ---- Firmware update ----
 
 static String updError;
 static bool   updAuthOk = false;
 
 static void handleUpdateUpload() {
-  homeSpan.resetWatchdog();          // an upload can take longer than the watchdog timeout
+  linkFeedWatchdog();                // an upload can take longer than the watchdog timeout
   HTTPUpload &up = web.upload();
   switch (up.status) {
     case UPLOAD_FILE_START:
@@ -1663,10 +1570,9 @@ static void handleUpdateDone() {
   ESP.restart();
 }
 
-// Start the web server once WiFi is connected
-static void onConnect(int count) {
+// Start the web server: when WiFi is connected or the hotspot opens
+static void startWeb() {
   if (webStarted) return;
-  webPass = loadWebPass();
   webToken = loadToken();
   const char *hdrs[] = {"Cookie", "Accept-Language", "If-None-Match"};
   web.collectHeaders(hdrs, 3);
@@ -1674,11 +1580,11 @@ static void onConnect(int count) {
   web.on("/login",     HTTP_POST, handleLoginPost);
   web.on("/logout",    HTTP_GET,  handleLogout);
   web.on("/apple-touch-icon.png", HTTP_GET, []() { sendIcon(ICON_180, ICON_180_LEN); });
-  web.on("/icon-512.png",         HTTP_GET, []() { sendIcon(ICON_512, ICON_512_LEN); });
   web.on("/favicon.png",          HTTP_GET, []() { sendIcon(ICON_32,  ICON_32_LEN); });
   web.on("/favicon.ico",          HTTP_GET, []() { sendIcon(ICON_32,  ICON_32_LEN); });
   web.on("/manifest.json",        HTTP_GET, handleManifest);
   web.on("/",          HTTP_GET,  handleControlPage);
+  web.on("/status",    HTTP_GET,  handleStatusPage);
   web.on("/api/state", HTTP_GET,  handleState);
   web.on("/api/set",   HTTP_POST, handleSet);
   web.on("/schedule",     HTTP_GET,  []() { if (auth()) sendPage(SCHEDULE_PAGE, true); });
@@ -1689,6 +1595,10 @@ static void onConnect(int count) {
   web.on("/update",    HTTP_GET,  handleUpdatePage);
   web.on("/update",    HTTP_POST, handleUpdateDone, handleUpdateUpload);
   web.on("/settings",  HTTP_GET,  []() { if (auth()) sendPage(SETTINGS_PAGE, true); });
+  web.on("/wifi",      HTTP_GET,  handleWifiPage);
+  web.on("/api/wifi",  HTTP_GET,  handleWifiGet);
+  web.on("/api/wifi",  HTTP_POST, handleWifiPost);
+  web.on("/api/password", HTTP_POST, handlePassword);
   web.on("/api/feature",  HTTP_POST, handleFeature);
   web.on("/api/settings", HTTP_POST, handleSettings);
   web.on("/api/pairing",  HTTP_GET,  handlePairingGet);
@@ -1699,8 +1609,15 @@ static void onConnect(int count) {
   WEBLOG("%s %d", TR("Pagine web attive sulla porta", "Web pages active on port"), WEB_PORT);
 }
 
-static char serialNo[16];
-static char apName[40];
+// Called at every WiFi connection
+static void onNetUp(int) {
+  startWeb();
+  int i = wifiFind(wifi.known, WiFi.SSID().c_str());
+  if (i >= 0) syncOldWifi(wifi.known.item[i]);
+}
+
+static bool wifiUp()   { return wifi.connected(); }
+static bool netReady() { return wifi.connected() && !wifi.hotspot(); }
 
 void setup() {
   Serial.begin(115200);
@@ -1709,7 +1626,7 @@ void setup() {
   loadLang();
   loadFeatures();
   loadRestartInfo();
-  loadPairCode();
+  linkLoad();
   loadSchedule();
   setenv("TZ", tzStr, 1);
   tzset();
@@ -1719,44 +1636,11 @@ void setup() {
 
   xTaskCreatePinnedToCore(fujiTask, "fuji", 8192, nullptr, 10, nullptr, 0);
 
-#ifdef WIFI_SSID
-  homeSpan.setWifiCredentials(WIFI_SSID, WIFI_PASSWORD);
-#endif
-#ifdef PAIRING_CODE
-  homeSpan.setPairingCode(PAIRING_CODE);
-#endif
-
-  homeSpan.setControlPin(BTN_PIN)
-          .setStatusPixel(LED_PIN, 180, 100, 30)
-          .setStatusAutoOff(60)
-          .setApSSID(apName)
-          .setQRID(HK_SETUP_ID)
-          .setSketchVersion(FW_VERSION)
-          .setLogLevel(1);
-  homeSpan.enableWatchdog(30);   // restart if the main loop hangs for 30 s
-  homeSpan.enableWebLog(50, "pool.ntp.org", tzStr, "status")
-          .setWebLogCallback(webStatus);
-  homeSpan.setConnectionCallback(onConnect);
-  new SpanUserCommand('P', "<password> - set the web pages password", cmdSetPass);
-  new SpanUserCommand('L', "<it|en|es|de|fr> - set the language of HomeKit names and web pages", cmdSetLang);
-  new SpanUserCommand('F', "[swing|louver|auto|diag 1|0] - optional features, auto-detection, diagnostic log", cmdFeatures);
-
-  homeSpan.begin(Category::AirConditioners, accName(), "FujiAtom", "Fuji-Atom HK");
-  WiFi.setSleep(false);          // answer at once: with power saving every request waits for the radio to wake up
-
-  new SpanAccessory();
-    new Service::AccessoryInformation();
-      new Characteristic::Identify();
-      new Characteristic::Manufacturer(MANUFACTURER);
-      new Characteristic::SerialNumber(serialNo);
-      new Characteristic::Model("Fuji-Atom Interface");
-      new Characteristic::FirmwareRevision(FW_VERSION);
-
-    new FujiThermostat();
-    new FujiFan();
-    new DrySwitch();
-    if (featOn(F_LOUVER)) new LouverStepSwitch();
-    new EconomySwitch();
+  webPass = loadWebPass();
+  linkPreset();
+  loadWifiList();
+  linkBegin();
+  startWifi();
 }
 
 // Persist detections and write diagnostic events (main loop, not bus task)
@@ -1794,10 +1678,12 @@ static void processDetection() {
 }
 
 void loop() {
-  homeSpan.poll();
+  linkLoop();
   logChanges();
   processDetection();
   scheduleTick();
   healthCheck();
+  wifi.tick();
+  if (wifi.hotspot()) startWeb();
   if (webStarted) web.handleClient();
 }

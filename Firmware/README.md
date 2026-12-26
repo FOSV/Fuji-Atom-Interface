@@ -1,8 +1,8 @@
-# Fuji-Atom HomeKit firmware
+# Fuji-Atom firmware
 
-Native Apple HomeKit firmware for the **Fuji-Atom Interface** (Atom Lite + 3-wire bus transceiver).
-No Home Assistant or bridge is needed: the Atom pairs directly with the Apple Home app and also
-offers a web page that works from any browser.
+[Matter](https://csa-iot.org/all-solutions/matter/) firmware for the **Fuji-Atom Interface** (Atom Lite + 3-wire bus transceiver).
+The Atom pairs directly with Apple Home, Alexa and the other Matter systems, also with more than one at the same time,
+and has a web app that works from any browser, without cloud or bridges.
 
 <p align="center">
   <img src="docs/images/preview.png" alt="Web interface: controls (light and dark), timers, weekly schedule" width="900">
@@ -10,33 +10,42 @@ offers a web page that works from any browser.
 
 **Features**
 
-- Native HomeKit accessory built on [HomeSpan](https://github.com/HomeSpan/HomeSpan) 2.x
+- Matter accessory for Apple Home, Alexa, Google Home, SmartThings and Home Assistant, paired with a QR code
 - All indoor unit modes: Auto, Cool, Heat, Dry, Fan only; 4 fan speeds plus Auto; Economy
 - Web control page for any browser, installable as a web app on iPhone and Android
 - On/off timers and weekly schedule with temperature changes and days off, run by the Atom itself
+- Setup from the phone, over a hotspot; up to 5 saved WiFi networks
 - Firmware update from the browser (no PlatformIO or Arduino IDE needed)
 - Status page with an event log
-- English, Italian, Spanish, German and French for HomeKit names and web pages
-- Two-way sync: changes made from the wired remote show up in HomeKit and on the web page
-- HomeKit pairing from the web page: status, QR code, pairing code, unpair
+- English, Italian, Spanish, German and French web pages
+- Two-way sync: changes made from the wired remote show up in the apps and on the web page
 - Optional louver controls (swing, louver step) for units that support them, enabled by hand or
   suggested by passive auto-detection (experimental)
 
-> **Tested** on Atom Lite with the Fuji-Atom Interface V2_Rev1.5.
-> The AtomS3 Lite build compiles but has **not** been tested on the interface.
+| What | Tested |
+|---|---|
+| Atom Lite with the V2_Rev1.5 board on a ducted unit, wired remote as master | ✅ |
+| Apple Home (type *Thermostat*) and web app | ✅ |
+| Alexa (types *Thermostat* and *Air conditioner*) | ✅ |
+| Matter library of Home Assistant | Only with an emulated Atom |
+| Google Home, SmartThings | Not tested |
+| Louver controls | Not tested: no unit with louvers available |
+| AtomS3 Lite | Not tested on a real one, only an emulator |
+
+> **Coming from v2.x?** The HomeKit version ends with v2.3.0: see [Updating from v2.x](#updating-from-v2x).
 
 ---
 
 ## Contents
 
 1. [Flash the firmware (first time)](#1-flash-the-firmware-first-time)
-2. [First setup: WiFi and pairing code](#2-first-setup-wifi-and-pairing-code)
+2. [First setup: WiFi and password](#2-first-setup-wifi-and-password)
 3. [Connect the Atom to the indoor unit](#3-connect-the-atom-to-the-indoor-unit)
-4. [Add it to the Home app](#4-add-it-to-the-home-app)
-5. [How the HomeKit side works](#5-how-the-homekit-side-works)
+4. [Pair it with your apps](#4-pair-it-with-your-apps)
+5. [What the apps show](#5-what-the-apps-show)
 6. [Web interface](#6-web-interface)
 7. [Updating the firmware](#7-updating-the-firmware)
-8. [Reference: serial commands, button, LED](#8-reference-serial-commands-button-led)
+8. [Reference: button, LED, serial commands](#8-reference-button-led-serial-commands)
 9. [Building from source](#9-building-from-source)
 10. [Troubleshooting](#10-troubleshooting)
 11. [Credits and licenses](#11-credits-and-licenses)
@@ -51,7 +60,7 @@ Download the files of the latest version from the [Releases](https://github.com/
 |---|---|
 | `firmware.factory.bin` | **First installation over USB** (contains bootloader, partitions and app) |
 | `firmware.bin` | **Later updates** over WiFi from the web page |
-| `firmware-atoms3.factory.bin`, `firmware-atoms3.bin` | Same files for the AtomS3 Lite (untested) |
+| `firmware-atoms3.factory.bin`, `firmware-atoms3.bin` | Same files for the AtomS3 Lite (untested on a real one) |
 
 You need a computer with **Chrome or Edge** (Safari and Firefox cannot access serial ports) and a
 USB-C cable that carries data, not just power.
@@ -79,30 +88,36 @@ For the AtomS3 Lite use `--chip esp32s3` and `firmware-atoms3.factory.bin`.
 
 ---
 
-## 2. First setup: WiFi and pairing code
+## 2. First setup: WiFi and password
 
-Choose one of the two ways.
+1. Power the Atom. Without a saved network it opens the hotspot **`FujiAtom-XXXX`** within a few seconds.
+2. Join it with your phone. The password is the one of the web pages: **`fujiatom`** until you change it.
+3. The WiFi page opens by itself. If it does not, open `http://10.47.80.1:8080/wifi`.
+4. Choose your network, type its password and tap **Connect**. The Atom uses 2.4 GHz WiFi only.
+   The network is saved only if the connection works: with a wrong password the page tells you and nothing is saved.
+5. When it is connected, the page shows the new address of the Atom and the hotspot closes by itself.
 
-### A. From the serial monitor (with the Atom still on USB)
+Then open **Settings** on the web page and change the password: `fujiatom` is public, and it also opens the hotspot.
+Choose the language there too.
 
-Open a serial monitor at **115200 baud** that sends a newline after each line
-(Arduino IDE Serial Monitor set to *Newline*, the *Console* tab of the web flasher, PuTTY, `screen`…).
+<p align="center"><img src="docs/images/web-wifi.png" width="300" alt="WiFi page"></p>
 
-1. Type `W` and press Enter. HomeSpan lists the WiFi networks it can see: choose yours by number and type the password.
-2. Type `S 11122333` (any 8 digits of your choice) to set the **HomeKit pairing code**.
-   If you skip this step the code is the HomeSpan default `466-37-726`.
-3. Type `@P yourpassword` to change the **web pages password** (default `fujiatom`, minimum 6 characters).
-4. Optional: language with `@L en` (default), `@L it`, `@L es`, `@L de` or `@L fr`. You can also choose it later in the web Settings page.
+### Saved networks and hotspot
 
-### B. From the setup access point (no computer needed)
-
-1. Press and hold the Atom button for **3 seconds** until the LED flashes rapidly, then release it: you are in *Command Mode*.
-2. Short-press the button until the LED blinks **3 times** in a row, then pause (Action 3, *Access Point*).
-3. Press and hold for 3 seconds to confirm.
-4. On your phone join the WiFi network **`FujiAtom-XXXX`**, password **`homespan`**.
-5. In the page that opens, choose your home network, type its password and the pairing code, then submit.
-
-When the Atom is connected to WiFi and waiting to be paired, the LED **blinks twice every 3 seconds**.
+- The Atom keeps up to **5 networks** and joins the visible one with the strongest signal. Hidden networks work too.
+  Add or remove them in **Settings → WiFi**. While the Atom is connected, the password of a network you add is not checked.
+- **After power on** the hotspot opens if there is no saved network, if none is found, or if the saved ones
+  refuse the connection twice (for example because the router password has changed).
+- With the hotspot open, the Atom keeps looking for the saved networks and closes it as soon as it connects.
+  After a power cut, when the router starts later than the Atom, there is nothing to do.
+  With a phone on the hotspot it looks around every 30 seconds. The search pauses, for 5 minutes since the last use of
+  the WiFi page, only if you opened the hotspot with the button or if a visible network has just refused the connection.
+- Once connected, the hotspot does **not** open if the router goes off later: the Atom connects again by itself, usually
+  within a minute from when the network is back. To open it, turn the
+  power of the unit off and on, or [use the button](#8-reference-button-led-serial-commands).
+- The control page and the firmware update also work from the hotspot, at `http://10.47.80.1:8080/`, with the usual sign in.
+- If your web password was set before v3.0.0 and has fewer than 8 characters, the hotspot uses `fujiatom`
+  and the WiFi page asks for your web password too.
 
 > Tip: give the Atom a **fixed IP address** (DHCP reservation) in your router. The web pages and
 > the web app icon use that address.
@@ -121,61 +136,62 @@ the wired remote stays **Master** (its DIP-Switch 1-No.2 = OFF).
 If you need the Atom to be the Master, change `FUJI_SECONDARY` in `include/config.h` and
 [build the firmware yourself](#9-building-from-source).
 
-To check that the bus works, open `http://<atom-ip>/status`: the **Fuji bus** row must say *connected*.
+To check that the bus works, open `http://<atom-ip>:8080/status`: the **Fuji bus** row must say *connected*.
 
 ---
 
-## 4. Add it to the Home app
+## 4. Pair it with your apps
 
-**Easiest way, from the web page:** open `http://<atom-ip>:8080/settings` and look at the **HomeKit** section.
-If you set or generate the pairing code there, it shows a **QR code**: scan it with the iPhone camera,
-or, if the page is open on the iPhone itself, tap **Add to Home**.
+You need a Matter controller at home for each system: a HomePod or Apple TV, an Echo, a Nest Hub, a SmartThings hub or Home Assistant.
+The phone must be on the same network as the Atom, and IPv6 must not be blocked on it.
 
-<p align="center"><img src="docs/images/web-pairing.png" width="300" alt="HomeKit pairing in the Settings page"></p>
+1. Choose the [device type](#device-type) and turn on *Dry* and *Economy*, if you want them, **before pairing**.
+2. Open `http://<atom-ip>:8080/settings`: the **Matter** section shows a QR code and an 11 digit code, random and
+   different for each Atom.
+3. In the app choose to add a Matter device, then scan the QR code or type the digits.
+4. The app warns that the accessory is **not certified** (it uses the test vendor id `0xFFF1`): go on anyway.
+   Google Home may ask to register the test product in its developer console first.
 
-**Manually:**
+<p align="center"><img src="docs/images/web-pairing.png" width="300" alt="Matter pairing in the Settings page"></p>
 
-1. Open the Home app → **+** → **Add Accessory** → **More options…**
-2. Select **Air Conditioner** (or its name in the chosen language, such as *Condizionatore*).
-3. Enter the pairing code you set (or `466-37-726`). The Home app warns that the accessory is not certified: tap *Add Anyway*.
-4. Assign a room. The controls appear grouped in a single tile; to see them as separate tiles
-   use *Accessory settings → Show as Separate Tiles*.
+- **More systems**: tap **Add another system** and use the same code. Pairing stays open for 15 minutes.
+- **Remove all Matter pairings** restarts the Atom, ready to be paired again. WiFi and settings are not touched.
+- A firmware update or a language change does not require pairing again.
 
 ---
 
-## 5. How the HomeKit side works
+## 5. What the apps show
 
-The Home app offers a fixed set of controls for each accessory type, so the five Fuji modes are
-spread over a few controls with **one simple rule: each mode is turned off from the control that turned it on**.
+### Device type
 
-| Control | Type in Home | What it does |
-|---|---|---|
-| **Air Conditioner** | Thermostat | Menu **Off / Heat / Cool / Auto**, one target temperature (16–30 °C), room temperature |
-| **Fan** | Fan | **Slider = fan speed** in every mode: 20 % Quiet, 40 % Low, 60 % Medium, 80 % High, 100 % Auto. **Power button = Fan only mode** |
-| **Dry** | Switch | ON: unit on in Dry mode. OFF: unit off |
-| **Economy** | Switch | Economy mode on/off |
+**Settings → Matter → Device type** chooses how the unit appears. It applies to all the apps. After a change remove the
+accessory from every app and pair it again.
+
+- **Thermostat** (default), recommended for **Apple Home**: a thermostat and a separate fan.
+- **Air conditioner**, recommended for **Alexa**, which shows every part as a separate device: a single device with on/off,
+  mode, setpoint and fan. In Apple Home the *Auto* mode of this type [becomes Cool](https://developer.apple.com/forums/thread/851099).
+
+| Device | Controls |
+|---|---|
+| Thermostat, or air conditioner with the fan | Off, Heat, Cool, Auto, setpoint 16-30 °C, room temperature. Fan only and Dry in the apps that support them |
+| Fan (part of the air conditioner with that type) | Auto and 4 speeds: 25 % Quiet, 50 % Low, 75 % Medium, 100 % High. Rocking, only with the *Louver swing* feature |
+| Dry (optional) | Outlet, enabled in Settings |
+| Economy (optional) | Outlet, enabled in Settings |
+| Louver step (optional) | Momentary outlet, only with the *Louver step* feature |
 
 ### Behaviour in detail
 
-- **Heat, Cool, Auto, Off** are chosen from the thermostat menu.
-- **Fan only**: tap the Fan power button while the unit is off. Turn the Fan off to stop it.
-- **Dry**: turn the Dry switch on. Turn it off to stop the unit.
-- While Fan only or Dry is active, the thermostat shows **Off** (Apple does not allow extra entries in
-  its menu). Choosing Heat, Cool or Auto from the thermostat switches the unit straight to that mode.
-- The Fan tile is shown **on whenever the unit is on**, so the speed can be changed in every mode.
-  In Heat, Cool, Auto and Dry, turning the Fan off or dragging it to 0 is ignored: it never turns
-  the unit off by mistake.
-- Commands from the **wired remote** are read from the bus and reflected in HomeKit within about a second.
-
-### Why some things behave this way
-
-- **Single setpoint.** The Fuji unit has a single target temperature. The HomeKit *Heater Cooler*
-  type would show a min/max range in Auto, so a *Thermostat* is used instead.
-- **Hold-off after a command.** The indoor unit applies a change a few seconds after receiving it.
-  For 6 seconds after a command from HomeKit or the web page, the state read from the bus is ignored,
-  otherwise the controls would jump back to the old value (`HK_HOLDOFF_MS` in `config.h`).
-- **Louvers are optional.** The tested unit is a ducted one without louvers, so louver controls
-  are off by default: see the next section.
+- **Apple Home and the optional outlets**: Home does not see parts added after pairing, and gives them generic names.
+  Change name and icon in the accessory settings of Home: an outlet can be shown as an outlet, a light or a fan.
+- **Fan only and Dry**: Apple Home has no such modes. With the unit off, turning the fan on starts *Fan only*.
+  For Dry use its outlet or the web page. Turning the Dry outlet off turns the unit off.
+- Turning the fan off stops the unit only in *Fan only*; in the other modes the command is ignored and the app goes
+  back to the real state, so the unit is never turned off by mistake.
+- **Single setpoint**: the Fuji unit has one target temperature, so in Auto the heating and the cooling one are always equal.
+- **Hold-off after a command**: the indoor unit applies a change a few seconds after receiving it. For 6 seconds after a
+  command the state read from the bus is ignored, otherwise the controls would jump back to the old value
+  (`HK_HOLDOFF_MS` in `config.h`).
+- What Matter or an app does not offer is always available from the web app and the HTTP API.
 
 ### Optional louver features (experimental)
 
@@ -183,10 +199,10 @@ Not every indoor unit has movable louvers, and the 3-wire bus does not tell whic
 supports (the DIP-Switches of the wired remote are not sent on the bus either). For this reason the
 louver controls are **optional features**, off by default:
 
-| Feature | Home app | Web page | What it does |
+| Feature | Matter apps | Web page | What it does |
 |---|---|---|---|
-| **Louver swing** | *Oscillate* in the Fan tile | *Swing* switch | Continuous louver swing on/off (state is read back from the bus) |
-| **Louver step** | *Louver step* switch | *Move louvers* button | Moves the louvers one step, like the button on the wired remote. The switch turns itself off after one second |
+| **Louver swing** | *Rocking* (oscillation) of the fan, in the apps that show it | *Swing* switch | Continuous louver swing on/off (state is read back from the bus) |
+| **Louver step** | *Louver step* outlet | *Move louvers* button | Moves the louvers one step, like the button on the wired remote. The outlet turns itself off after one second |
 
 The bus only offers *swing on/off* and *one step*: there is no absolute louver position and the
 current position is not reported, so it cannot be shown. Only one swing bit is known, so units with
@@ -205,9 +221,8 @@ There are two ways to turn them on, and you can use both:
   <img src="docs/images/web-feature-detected.png" width="300" alt="New feature detected banner">
 </p>
 
-Enabling or disabling a feature restarts the Atom (about 10 seconds), because HomeKit services are
-created at boot. The Home app then shows the new controls; if it does not, remove the accessory and
-add it again.
+Enabling or disabling a feature restarts the Atom (about 10 seconds), because the Matter parts are
+created at boot. If an app does not show the new controls, remove the accessory and add it again.
 
 > These features could not be tested on a unit with louvers. If you try them, please open an issue
 > with the result.
@@ -216,49 +231,23 @@ add it again.
 
 Several bits of the bus frames are still unknown. Turn on *Settings → Diagnostics → Log unknown bits*
 (or `@F diag 1`), then use the wired remote (for example the horizontal louver button). Every time an
-unknown bit changes, the full frame is written to the event log on `http://<atom-ip>/status` and to the
+unknown bit changes, the full frame is written to the event log on `http://<atom-ip>:8080/status` and to the
 serial monitor. Sharing that log in an issue helps adding new features.
-
-### Pairing code
-
-HomeSpan does not store the pairing code in clear, only a verifier. The web page can therefore show the
-code and the QR code only when the code was set from the web page; a code set from the serial monitor
-is shown as *unknown* (if you never changed it, it is `466-37-726`). Changing the code affects new
-pairings only: the existing pairing keeps working.
-
-### When pairing again is needed
-
-Only after *Remove HomeKit pairing*, the serial commands `U`, `F`, `E`, a 10-second button press,
-or a USB flash with *Erase Flash*. A firmware update keeps the pairing.
-
-### Language of the names
-
-HomeKit names follow the language chosen in the web Settings page or with the serial command `@L`:
-
-| English | Italiano | Español | Deutsch | Français |
-|---|---|---|---|---|
-| Air Conditioner | Condizionatore | Aire acondicionado | Klimaanlage | Climatiseur |
-| Fan | Ventola | Ventilador | Lüfter | Ventilateur |
-| Dry | Deumidificazione | Deshumidificación | Entfeuchten | Déshumidification |
-| Economy | Economy | Economy | Economy | Economy |
-| Louver step | Sposta alette | Mover lamas | Lamellen bewegen | Déplacer les volets |
-
-The serial command `@L` restarts the Atom and applies the new names right away. Changing the language
-from the web page applies to the web pages immediately and to HomeKit names at the next restart.
 
 ---
 
 ## 6. Web interface
 
-The Atom serves two sets of pages:
+| Address | Content |
+|---|---|
+| `http://<atom-ip>:8080/` | **Controls** |
+| `http://<atom-ip>:8080/schedule` | **Weekly schedule** |
+| `http://<atom-ip>:8080/settings` | **Settings**: language, time zone, Matter, WiFi, password, optional features, diagnostics |
+| `http://<atom-ip>:8080/wifi` | **WiFi networks** |
+| `http://<atom-ip>:8080/update` | **Firmware update** |
+| `http://<atom-ip>:8080/status` | **Status page** and event log |
 
-| Address | Content | Access |
-|---|---|---|
-| `http://<atom-ip>:8080/` | **Controls** | password |
-| `http://<atom-ip>:8080/schedule` | **Weekly schedule** | password |
-| `http://<atom-ip>:8080/settings` | **Settings**: language, time zone, HomeKit pairing, optional features, auto-detection, diagnostics | password |
-| `http://<atom-ip>:8080/update` | **Firmware update** | password |
-| `http://<atom-ip>/status` | HomeSpan **status page** and event log | open (read only) |
+All the pages ask for the password.
 
 <p align="center">
   <img src="docs/images/web-control-light.png" width="260" alt="Control page">
@@ -268,7 +257,7 @@ The Atom serves two sets of pages:
 
 ### Login
 
-The first time, a login page asks for the web password (default `fujiatom`, change it with `@P`).
+The first time, a login page asks for the web password (default `fujiatom`, change it in Settings).
 The device stays signed in for one year. Changing the password signs out every device.
 **Log out** is in the Settings page.
 Wrong passwords are slowed down by one second per attempt.
@@ -277,7 +266,7 @@ Wrong passwords are slowed down by one second per attempt.
 
 - Mode in use, room temperature, **timer** and **power** buttons
 - Dial with the target temperature and − / +. It is disabled when the unit is off and in Dry and Fan only
-- **Mode** tile: all five modes (Auto, Cool, Heat, Dry, Fan only), with none of the Home app limits.
+- **Mode** tile: all five modes (Auto, Cool, Heat, Dry, Fan only), with none of the limits of the apps.
   The colour of the page follows the mode
 - **Fan** tile: Auto, Quiet, Low, Medium, High
 - **Economy** tile: tap to turn it on or off
@@ -285,7 +274,7 @@ Wrong passwords are slowed down by one second per attempt.
 - Louver tiles (swing, move one step), only when the optional features are enabled
 - Banner offering to enable a feature found by auto-detection
 - Warnings when the bus is not connected or the unit reports an error
-- Refreshes every 2 seconds, so changes from HomeKit or the wired remote are shown too
+- Refreshes every 2 seconds, so changes from the apps or the wired remote are shown too
 - Follows the light/dark theme of the device
 - The **gear** at the top right opens Settings. On every other page the **arrow** at the top left goes back
 
@@ -314,7 +303,7 @@ The switch at the top stops the whole schedule and keeps the times.
 Good to know:
 
 - Timers and schedule run **on the Atom** and send the same commands as the web page. They are not
-  written to the wired remote and are not shown in the Home app. If you use the timers of the wired
+  written to the wired remote and are not shown in the apps. If you use the timers of the wired
   remote, turn them off there: otherwise both apply.
 - The schedule needs the time, taken from the internet (NTP). After a power cut it stays paused until the
   time is known; once known, it keeps running even if the internet goes down. Timers also work without it.
@@ -322,20 +311,23 @@ Good to know:
 - An event missed by up to 10 minutes (restart, firmware update, bus not connected) runs as soon as
   possible. After that it is **skipped**, never run late. A timer that is running survives a restart if the time was known.
 - Every automatic command is checked on the bus and repeated up to twice if the unit did not follow it.
-  If someone uses HomeKit or the web page in the meantime, their command wins.
+  If someone uses an app or the web page in the meantime, their command wins.
 - Everything is written to the event log.
 
 ### Settings page
 
 <p align="center"><img src="docs/images/web-settings.png" width="280" alt="Settings page"></p>
 
-- **Language** of the web pages and of the HomeKit names: English, Italian, Spanish, German or French.
+- **Language** of the web pages: English, Italian, Spanish, German or French.
   Until you choose one, the web pages follow the language of the browser. The event log and the status page
   are in Italian or English only
 - **Time zone** used by the weekly schedule and the event log
-- **HomeKit**: pairing status (paired Apple devices and active connections), QR code and pairing code,
-  *Add to Home* button, change the pairing code (or generate a random one), *Remove HomeKit pairing*
+- **Matter**: pairing status and paired systems, QR code and pairing code, *Add another system*, device type, *Dry* and
+  *Economy* outlets, *Remove all Matter pairings*
 - **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
+- **WiFi**: saved networks, add and remove
+- **Password** of the web pages and of the hotspot: it asks for the current one and signs out the other devices.
+  If the hotspot is open, it takes the new password the next time it opens
 - **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
 - **Diagnostics**: log of unknown bits
 - Links to the status page and firmware update, log out, installed version
@@ -353,9 +345,9 @@ The icon changed in v2.3.0: if you installed the web app before, remove it and a
 
 ### Status page
 
-`http://<atom-ip>/status` is HomeSpan's own page on port 80. Besides firmware version, uptime, WiFi
-signal and paired Apple devices, it shows the air conditioner state (bus connection, mode, setpoint,
-room temperature, fan, Economy, error code) and a log of the last 50 events with date and time.
+`http://<atom-ip>:8080/status` shows firmware version, uptime, reason of the last restart, free memory, Matter state, the
+air conditioner state (bus connection, mode, setpoint, room temperature, fan, Economy, error code) and a log of the
+last events with date and time.
 
 ### HTTP API
 
@@ -384,18 +376,30 @@ curl -b cookie.txt -d "mode=cool&temp=25&fan=quiet" http://<atom-ip>:8080/api/se
 | `swing` | `0`, `1` (only with the *Louver swing* feature) |
 | `step` | `1` (only with the *Louver step* feature) |
 
-Pairing endpoints (same cookie): `GET /api/pairing` (status, code, setup payload), `GET /api/qr.svg`,
-`POST /api/pairing` with `code=12345678` or `unpair=1`.
+Matter endpoints (same cookie):
+
+- `GET /api/pairing`: `kind` (`matter`), `state` (`wait`, `on`, `safe`, `fail`), `systems` (list), `paired`, `window`
+  (seconds left to pair, 0 = closed), `code`, `payload`, `dry`, `eco`, `type`. `GET /api/qr.svg` is the QR code.
+- `POST /api/pairing`: `open=1|0`, `newcode=1`, `unpair=1`, `dry=0|1`, `eco=0|1`, `type=thermostat|ac`, `retry=1` (leaves [safe mode](#self-recovery)).
 
 Timers and schedule (same cookie): `POST /api/timer` with `on=<minutes>` and/or `off=<minutes>` (`0` cancels,
 max 1440); `GET /api/schedule`; `POST /api/schedule` with `on=0|1`, `items=...` (whole list, format in
 [`include/schedule.h`](include/schedule.h)) and `skip=<bit mask of weekdays, 1 = Monday>`.
 `/api/state` also returns `clock`, `timer` (seconds left) and `week` (next event).
 
+WiFi endpoints: `GET /api/wifi` (state, saved and visible networks, never the passwords) and `POST /api/wifi` with
+`ssid=<name>&pwd=<password>`, `remove=<name>` or `scan=1`. From the hotspot a network is saved only after a successful
+connection: otherwise `rejected` has its name and `error` the reason.
+
+`POST /api/password` with `cur=<current>&new=<new>` changes the password and returns a new cookie.
+
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
 or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`,
 `tz=<POSIX time zone>`.
-`/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state.
+`/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state,
+`fw` (firmware version) and `id` (MAC address of the board, 12 hexadecimal digits).
+
+The Atom announces itself on the network (mDNS) as `_fujiatom._tcp`, port 8080, with `id` and `fw` in the TXT record.
 
 > The web pages use plain HTTP on your local network. Do not expose port 8080 to the internet;
 > for remote access use a VPN such as Tailscale or WireGuard.
@@ -411,67 +415,70 @@ or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `
 3. Choose `firmware.bin` and tap **Update firmware**.
 4. The Atom restarts by itself; after about 15 seconds the page reloads and shows the new version.
 
-WiFi, HomeKit pairing, password, language, schedule and feature settings are kept.
+WiFi, Matter pairings, password, language, schedule and feature settings are kept.
 
-**An update never requires pairing again.** While the Atom restarts and the home hub (HomePod or
-Apple TV) reconnects, the Home app can show *No Response* for 1–2 minutes: this is normal,
+**An update never requires pairing again.** While the Atom restarts and the home hub
+reconnects, the apps can show *No Response* for 1–2 minutes: this is normal,
 **do not remove the accessory**, or rooms, scenes and automations are lost. If it lasts longer, close
-and reopen the Home app, then check the HomeKit section of the Settings page. The page refuses `firmware.factory.bin` and files
+and reopen the app, then check the Matter section of the Settings page. The page refuses `firmware.factory.bin` and files
 that are not ESP32 firmware. If the upload fails, the Atom keeps running the previous firmware.
 
-### Other way
+### Updating from v2.x
 
-- **USB**: flash `firmware.factory.bin` at `0x0` as in step 1, **without** *Erase Flash* to keep the settings.
+v3.0.0 replaces HomeKit with Matter, which also works with Apple Home.
 
-HomeSpan's own OTA (Arduino IDE / espota) is disabled since v2.1.1 to save resources: use the web page.
+1. Update from the browser as above, with `firmware.bin`. WiFi, password, language, schedule and features are kept.
+2. Remove the old accessory from the Home app and [pair the Atom again](#4-pair-it-with-your-apps). Rooms, scenes and
+   automations of the old accessory have to be made again.
+3. The status page moved from port 80 to `http://<atom-ip>:8080/status`.
+
+**AtomS3 Lite**: the partitions are different, so this update is only over USB, with `firmware-atoms3.factory.bin` at `0x0`.
+All the settings are lost.
+
+**Going back** (Atom Lite): upload the `firmware.bin` of [v2.3.0](https://github.com/FOSV/Fuji-Atom-Interface/releases/tag/v2.3.0)
+from the same page. WiFi and settings are kept. *(Tried only in an emulator.)*
+
+### Over USB
+
+- **USB, keeping the settings**: without *Erase Flash*, flash two files: `boot_app0.bin` at `0xe000` (from the
+  [Arduino core](https://github.com/espressif/arduino-esp32/blob/master/tools/partitions/boot_app0.bin)) and `firmware.bin` at `0x10000`.
+- **USB, from scratch**: flash `firmware.factory.bin` at `0x0` as in step 1. It also covers the area of the settings:
+  WiFi, password, schedule and Matter pairings are lost, even without *Erase Flash*.
 
 ---
 
-## 8. Reference: serial commands, button, LED
+## 8. Reference: button, LED, serial commands
 
-### Serial commands (115200 baud)
+### Button
 
-| Command | Action |
-|---|---|
-| `W` | Set WiFi credentials |
-| `S <8 digits>` | Set the HomeKit pairing code (the web page cannot show a code set this way) |
-| `@P <password>` | Set the web pages password (min 6 characters) and sign out every device |
-| `@L en` / `it` / `es` / `de` / `fr` | Set the language of HomeKit names and web pages (restarts) |
-| `@F` | Show optional features, auto-detection and diagnostics |
-| `@F swing 1` / `@F louver 0` | Enable/disable an optional feature (restarts) |
-| `@F auto 1` / `@F diag 0` | Auto-detection / diagnostic log of unknown bits on or off |
-| `U` | Unpair from HomeKit |
-| `R` | Restart |
-| `F` | Factory reset: erase WiFi and HomeKit pairing |
-| `E` | Erase **all** stored data (also web password, language and features) |
-| `?` | List all commands |
-
-### Button (Command Mode)
-
-Hold the button for 3 s until the LED flashes rapidly, release, then short-press to choose the action
-(the LED blinks the action number) and hold 3 s again to run it:
-
-| Blinks | Action |
-|---|---|
-| 1 | Exit |
-| 2 | Restart |
-| 3 | Start the setup access point `FujiAtom-XXXX` |
-| 4 | Unpair from HomeKit |
-| 5 | Erase WiFi credentials |
-
-Holding the button for **10 seconds** performs a factory reset (WiFi and pairing).
+| Hold for | LED | Action |
+|---|---|---|
+| 5 s | Blue | Restart with the hotspot `FujiAtom-XXXX` open |
+| 15 s | Red | Remove the Matter pairings |
 
 ### LED
 
-| Pattern | Meaning |
+| LED | Meaning |
 |---|---|
-| 1 blink every 3 s | No WiFi credentials |
-| On 1 s / off 1 s | Connecting to WiFi |
-| 2 blinks every 3 s | Connected to WiFi, not paired with HomeKit |
-| On, 2 short off every 3 s | Paired, waiting for a home hub to connect |
-| Steady on | Working normally |
+| Blue, blinking | Hotspot open |
+| Red, blinking | No WiFi |
+| Green, 2 blinks | Connected, not paired |
+| Green, steady | All right; it turns off after 1 minute |
+| Yellow, blinking | Matter not started, see the status page |
 
-To save light, the LED switches off 60 seconds after the last state change.
+### Serial commands (115200 baud, with a newline)
+
+| Command | Action |
+|---|---|
+| `s` | Status and pairing codes |
+| `A` | Restart with the hotspot open |
+| `U` | Remove the Matter pairings |
+| `R` | Restart |
+| `@P <password>` | Set the password of the web pages and of the hotspot (8 to 63 characters) and sign out every device |
+| `@L en` / `it` / `es` / `de` / `fr` | Set the language (restarts) |
+| `@F` | Show optional features, auto-detection and diagnostics |
+| `@F swing 1` / `@F louver 0` | Enable/disable an optional feature (restarts) |
+| `@F auto 1` / `@F diag 0` | Auto-detection / diagnostic log of unknown bits on or off |
 
 ---
 
@@ -484,7 +491,7 @@ To save light, the LED switches off 60 seconds after the last state change.
 
 ```bash
 pio run -e m5stack-atom -t upload      # Atom Lite
-pio run -e m5stack-atoms3 -t upload    # AtomS3 Lite (untested on the interface)
+pio run -e m5stack-atoms3 -t upload    # AtomS3 Lite (never run on a real one)
 pio device monitor                     # serial monitor
 ```
 
@@ -494,7 +501,7 @@ The browser keeps the pages and asks the Atom only for the data. After a firmwar
 The binaries are in `.pio/build/<env>/`: `firmware.bin` and `firmware.factory.bin`.
 
 The project uses the [pioarduino](https://github.com/pioarduino/platform-espressif32) platform,
-because HomeSpan 2.x needs Arduino-ESP32 core 3.x, which the official PlatformIO platform does not support.
+because the firmware needs Arduino-ESP32 core 3.x, which the official PlatformIO platform does not support.
 
 ### Build options (`include/config.h`)
 
@@ -508,24 +515,32 @@ because HomeSpan 2.x needs Arduino-ESP32 core 3.x, which the official PlatformIO
 | `DEFAULT_LANG` | `"en"` | Language of a new device (`"en"`, `"it"`, `"es"`, `"de"` or `"fr"`) |
 | `TIMEZONE` | Central Europe | Default time zone (POSIX), can be changed in Settings |
 | `WEB_PORT` | 8080 | Port of the control and update pages |
-| `WEB_DEFAULT_PASS` | `"fujiatom"` | Web password of a new device |
-| `WIFI_SSID`, `WIFI_PASSWORD`, `PAIRING_CODE` | not set | Optional hard-coded credentials |
+| `WEB_DEFAULT_PASS` | `"fujiatom"` | Password of the web pages and of the hotspot on a new device |
+| `WIFI_SSID`, `WIFI_PASSWORD` | not set | Optional hard-coded credentials |
 
 ### Project layout
 
 ```
 Firmware/
 ├── platformio.ini
+├── partitions_8mb.csv  partitions of the AtomS3 Lite
 ├── include/
 │   ├── config.h        build options
+│   ├── link_matter.h   Matter devices and pairing
 │   ├── web_pages.h     HTML/CSS/JS of the web pages
+│   ├── patient_web_server.h  web server that ignores idle connections
+│   ├── wifi_manager.h saved networks, automatic hotspot
+│   ├── wifi_known.h   list of saved networks
 │   ├── schedule.h      weekly schedule: format and date logic
 │   └── web_icons.h     web app icons (generated)
 ├── lib/
 │   └── FujiHeatPump/   bus protocol library (bundled, with a frame hook)
 ├── src/
-│   └── main.cpp        bus task, HomeKit services, optional features, web server
-├── test/host/          tests of the schedule and of the bus library that run on a computer
+│   ├── main.cpp        bus task, optional features, timers, web server
+│   ├── matter_store.cpp  where Matter keeps the pairings
+│   └── matter_trim.cpp   parts of the Matter library left out
+├── test/host/          tests of the schedule, of the WiFi and of the bus library that run on a computer
+├── test/qemu/          the firmware in the emulator
 ├── tools/
 │   ├── gen_pages.py    compresses the web pages at every build
 │   └── icon_draw.py    draws the icon and regenerates web_icons.h
@@ -537,25 +552,25 @@ Firmware/
 - A FreeRTOS task on core 0 talks to the 3-wire bus with the
   [FujiHeatPump](https://github.com/unreality/FujiHeatPump) library: it answers the frames of the
   indoor unit, sends pending commands and stores the latest state.
-- HomeSpan runs on core 1. Each HomeKit service queues commands when you change something and,
-  every 500 ms, updates its characteristics from the latest bus state (only when a value changes).
-- The web server (port 8080) uses the same command queue and state, so HomeKit, the web page and
-  the wired remote always agree.
+- Matter and the main loop use the same command queue and state as the web server (port 8080), so the apps, the web page
+  and the wired remote always agree. Matter attributes are updated only when a value changes.
+- The Matter pairings are in the `spiffs` partition, because the 20 KB of `nvs` are not enough for everything
+  (`src/matter_store.cpp`).
 - A hook in the bundled FujiHeatPump library passes every bus frame to the firmware, which uses it
   for feature auto-detection and for the diagnostic log. Detection only reads frames, it never sends.
 - Language, web password, session token and feature settings are stored in NVS and survive firmware updates.
 
 ### Self-recovery
 
-The ESP32 can keep only 16 network sockets open. HomeKit hubs and iPhones keep connections open,
-and a device that leaves the network without closing them would leave sockets occupied forever:
-after some hours no new connection could be accepted, so the web pages and HomeKit stop answering
-while the Atom still replies to ping. The firmware prevents and recovers from this:
+The ESP32 can keep only 16 network sockets open, and a device that leaves the network without closing its connections
+would keep them occupied forever. The firmware prevents this and recovers by itself from other problems:
 
 - **TCP keepalive** on every socket: connections to devices that disappeared are closed within about 2 minutes.
 - **Socket check** every 10 seconds: if (almost) all sockets stay in use for one minute, the Atom restarts.
 - **Memory check**: restart if free memory gets critically low.
 - **Watchdog**: restart if the main loop hangs for 30 seconds.
+- **Safe mode**: after three crashes in a row the Atom starts without Matter. The web app keeps working, so another
+  firmware can be installed without reaching the Atom.
 - The web page polls the state only while it is visible.
 
 The status page shows uptime, **reason of the last restart**, free memory and open sockets, so a
@@ -567,12 +582,13 @@ problem can be diagnosed afterwards.
 
 | Problem | What to check |
 |---|---|
-| Web pages and HomeKit stop answering but ping works | Fixed in v2.1.2 (see [Self-recovery](#self-recovery)). If it still happens, check *Last restart* and *Open sockets* on the status page and open an issue |
+| Web pages and apps stop answering but ping works | See *Last restart* and *Open sockets* on the status page and open an issue |
 | *Fuji bus: NOT connected* on the status page | Wiring (red/white/black), unit powered, Master/Slave setting vs. the remote's DIP-Switch. Set `FUJI_DEBUG true` and look for `<--` / `-->` frames on the serial monitor |
-| *No Response* in the Home app right after an update | Normal for 1–2 minutes while the Atom restarts: do not remove the accessory. Then check the HomeKit section of the Settings page |
-| The Home app rejects the pairing code | The Atom may still be paired with an old home: send `U` on the serial monitor, or remove the accessory from the Home app first |
-| The Home app still shows old controls after an update | Remove the accessory from the Home app and add it again |
-| The web page keeps asking for the password | The password was changed with `@P`: sign in again |
+| *No Response* in an app right after an update | Normal for 1–2 minutes while the Atom restarts: do not remove the accessory. Then check the Matter section of the Settings page |
+| The app does not find the Atom or pairing fails | Phone and Atom on the same network, IPv6 not blocked, a Matter controller at home. In Settings the pairing must be open: tap *Add another system* |
+| *Dry* or *Economy* do not appear in Apple Home | Turn them on in Settings, then remove the accessory from Home and pair it again |
+| Alexa shows several devices | Choose the *Air conditioner* [device type](#device-type). *Dry* and *Economy* stay separate |
+| The web page keeps asking for the password | The password was changed: sign in again |
 | `E (xxx) gpio: ... input-only pad has no internal PU` at boot | Harmless: GPIO39 has no internal pull-up, the Atom has an external one |
 | The weekly schedule does not run | Open its page: it says if the Atom does not know the time (it needs internet access to `pool.ntp.org`) or if the time zone is wrong. Then check the event log on the status page |
 | Forgot the web password | Set a new one with `@P` on the serial monitor |
@@ -583,8 +599,9 @@ problem can be diagnosed afterwards.
 
 ## 11. Credits and licenses
 
-- [HomeSpan](https://github.com/HomeSpan/HomeSpan) by Gregg E. Berman, MIT License
+- [Matter](https://github.com/project-chip/connectedhomeip) and [ESP-Matter](https://github.com/espressif/esp-matter), Apache License 2.0
 - [FujiHeatPump](https://github.com/unreality/FujiHeatPump) and [FujiHK](https://github.com/unreality/FujiHK) by Raal Goff, MIT License.
   FujiHeatPump is bundled in `lib/` with a small addition (frame hook), see its README.
-  This firmware is inspired by FujiHK and rewritten for HomeSpan 2.x.
+  This firmware is inspired by FujiHK.
+- Up to v2.3 the firmware was built on [HomeSpan](https://github.com/HomeSpan/HomeSpan) by Gregg E. Berman.
 - Firmware for the [Fuji-Atom Interface](../README.md) by FOSV.
