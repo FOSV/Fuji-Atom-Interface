@@ -1,6 +1,6 @@
-# Matter build in the emulator
+# Firmware in the emulator
 
-Runs the Matter firmware on a computer (Linux) with [Espressif's QEMU](https://github.com/espressif/qemu/releases),
+Runs the firmware on a computer (Linux) with [Espressif's QEMU](https://github.com/espressif/qemu/releases),
 a simulated indoor unit and a network interface that a Matter controller can reach.
 
 - `fake_wifi.c`: replaces the WiFi driver, which QEMU does not emulate, with one that uses QEMU's Ethernet card
@@ -8,8 +8,8 @@ a simulated indoor unit and a network interface that a Matter controller can rea
 - `bus_sim.py`: simulated indoor unit, `python3 bus_sim.py <bus port> <control port>`
 
 ```bash
-pio run -e qemu-matter
-cp .pio/build/qemu-matter/firmware.factory.bin flash.bin && truncate -s 4M flash.bin
+pio run -e qemu
+cp .pio/build/qemu/firmware.factory.bin flash.bin && truncate -s 4M flash.bin
 
 # as root: network for the emulator, with a DHCP server
 ip tuntap add tap0 mode tap && ip addr add 10.9.0.1/24 dev tap0 && ip link set tap0 up

@@ -1,23 +1,15 @@
 /*
  * Fuji-Atom
- * Firmware for the Fuji-Atom Interface, in two builds from the same sources:
- *  - HomeKit (HomeSpan 2.x):       include/link_homekit.h
- *  - Matter (USE_MATTER defined):  include/link_matter.h
- * Everything else (bus, web pages, timers, schedule, WiFi) is shared.
+ * Matter firmware for the Fuji-Atom Interface. This file has the bus, the web
+ * pages, the timers and the schedule; Matter is in include/link_matter.h.
  * https://github.com/FOSV/Fuji-Atom-Interface
  *
  * 3-wire bus protocol: FujiHeatPump library by Raal Goff (unreality), MIT.
- * Inspired by unreality/FujiHK, rewritten for HomeSpan 2.x.
+ * Inspired by unreality/FujiHK.
  */
 
 #include <Arduino.h>
-#ifdef USE_MATTER
 #include "matter_log.h"    // WEBLOG and LOG0
-#else
-#include <HomeSpan.h>
-#include <sodium.h>
-#include "HAP.h"           // HomeSpan internals: paired controllers
-#endif
 #include <qrcode.h>        // ESP-IDF QR code generator
 #include <FujiHeatPump.h>
 #include <WebServer.h>
@@ -35,14 +27,10 @@
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#ifdef USE_MATTER
-#define FW_VERSION "3.0.0-beta8"
-#else
-#define FW_VERSION "2.4.0"
-#endif
+#define FW_VERSION "3.0.0"
 
 // ------------------------------------------------------------------
-// Language of HomeKit names and web pages, stored in NVS.
+// Language of the web pages and of the names, stored in NVS.
 // The event log and the status page are in Italian or English only.
 // ------------------------------------------------------------------
 
@@ -91,7 +79,7 @@ static const char *accName() { return ACC_NAME[lang]; }
 
 
 // ------------------------------------------------------------------
-// State shared between the bus task (core 0) and HomeSpan (core 1)
+// State shared between the bus task (core 0) and the main loop (core 1)
 // ------------------------------------------------------------------
 
 struct AcState {
@@ -111,22 +99,18 @@ static AcState           pending;       // commands waiting to be sent
 static uint8_t           pendingMask = 0;
 static SemaphoreHandle_t mtx;
 static volatile uint32_t lastHkWrite = 0;
-#ifdef USE_MATTER
 static uint8_t           recentMask = 0;   // fields of the commands given in the last HK_HOLDOFF_MS
-#endif
 
 template <typename F>
 static void queueCmd(uint8_t mask, F apply) {
   if (xSemaphoreTake(mtx, pdMS_TO_TICKS(200)) == pdTRUE) {
     apply(pending);
-#ifdef USE_MATTER
     // Matter sends mode, temperature and fan as separate commands: repeat the latest ones too.
     // The bus library does it only for the fields that the unit has not confirmed, and "off"
     // soon after "on" looks confirmed by the old state: the next command turned the unit on again.
     if (millis() - lastHkWrite >= HK_HOLDOFF_MS) recentMask = 0;
     recentMask |= mask & ~kSwingStepUpdateMask;
     mask |= recentMask;
-#endif
     pendingMask |= mask;
     lastHkWrite = millis();
     xSemaphoreGive(mtx);
@@ -142,7 +126,6 @@ static bool readShared(AcState &out) {
 
 static bool inHoldoff() { return millis() - lastHkWrite < HK_HOLDOFF_MS; }
 
-#ifdef USE_MATTER
 // State of the unit with the latest commands, also if it has not applied them yet
 static bool readWanted(AcState &out) {
   if (xSemaphoreTake(mtx, pdMS_TO_TICKS(50)) != pdTRUE) return false;
@@ -158,7 +141,6 @@ static bool readWanted(AcState &out) {
   xSemaphoreGive(mtx);
   return true;
 }
-#endif
 
 // ------------------------------------------------------------------
 // Optional features (not every indoor unit supports them)
@@ -167,7 +149,7 @@ static bool readWanted(AcState &out) {
 // firmware watches the bus passively: if the wired remote or the unit
 // uses a feature that is not enabled, it is marked as "detected" and the
 // web page offers to enable it. Nothing is ever sent to test the unit.
-// Enabling or disabling a feature restarts the Atom, because HomeKit
+// Enabling or disabling a feature restarts the Atom, because Matter
 // services are created at boot.
 // ------------------------------------------------------------------
 
@@ -347,8 +329,8 @@ static void fujiTask(void *) {
 static uint8_t clampTemp(int t) { return constrain(t, TEMP_MIN, TEMP_MAX); }
 
 // ------------------------------------------------------------------
-// Smart home link: HomeKit or Matter. Both provide the link...() functions
-// called from here; what they need from this file is declared here.
+// Smart home link: Matter. It provides the link...() functions called from
+// here; what it needs from this file is declared here.
 // ------------------------------------------------------------------
 
 static PatientWebServer web(WEB_PORT);
@@ -361,13 +343,9 @@ static void cmdSetPass(const char *buf);
 static void cmdSetLang(const char *buf);
 static void cmdFeatures(const char *buf);
 extern char serialNo[16];
-static char tzStr[50] = TIMEZONE;      // POSIX time zone, also used by HomeSpan's web log
+static char tzStr[50] = TIMEZONE;      // POSIX time zone
 
-#ifdef USE_MATTER
 #include "link_matter.h"
-#else
-#include "link_homekit.h"
-#endif
 
 // ------------------------------------------------------------------
 // Mode and fan names / API keys
@@ -540,7 +518,7 @@ static void autoCmd(uint8_t mask, F apply) {
 
 static void autoVerify() {
   if (!autoMask) return;
-  if (lastHkWrite != autoStamp) { autoMask = 0; return; }   // HomeKit or the web page took over
+  if (lastHkWrite != autoStamp) { autoMask = 0; return; }   // an app or the web page took over
   uint32_t el = millis() - autoStart;
   if (el < HK_HOLDOFF_MS + 1000) return;
   AcState st;
@@ -705,15 +683,15 @@ static String schedJson() {
 // ------------------------------------------------------------------
 // Health: connection housekeeping and self-recovery
 //
-// The ESP32 has 16 sockets. HomeSpan keeps HomeKit connections open and has
-// no way to notice a peer that vanished without closing (phone or hub that
+// The ESP32 has 16 sockets. There is no way to
+// notice a peer that vanished without closing (phone or hub that
 // left the network): those sockets would stay open forever and, after hours,
 // no new connection could be accepted on any port. To prevent it:
 //  - TCP keepalive is enabled on every open socket, so dead peers are
 //    detected and closed within about 2 minutes;
 //  - if the sockets stay (almost) all in use for 1 minute, it restarts;
 //  - it restarts if free memory gets critically low;
-//  - the HomeSpan watchdog restarts the Atom if the main loop hangs.
+//  - the watchdog restarts the Atom if the main loop hangs.
 // The reason of the last restart is shown on the status page.
 // ------------------------------------------------------------------
 
@@ -838,7 +816,7 @@ static String makeQrSvg(const String &text) {
 }
 
 // ------------------------------------------------------------------
-// Extra rows in the HomeSpan status page (http://IP/status)
+// Rows of the status page
 // ------------------------------------------------------------------
 
 static void webStatus(String &r) {
@@ -920,15 +898,15 @@ static String loadWebPass() {
 // ------------------------------------------------------------------
 // WiFi: saved networks and setup hotspot (logic in wifi_manager.h)
 //
-// The list is kept in the "fujiatom" NVS namespace. HomeSpan has room for one
-// network only: its copy is kept equal to the network in use, so that the serial
-// commands W, X and F and older firmware versions still work.
+// The list is kept in the "fujiatom" NVS namespace. The HomeKit firmware
+// (up to v2.3) kept one network in "WIFI": it is read at the first start after the
+// update, and kept equal to the network in use for who goes back to it.
 // ------------------------------------------------------------------
 
 static WifiManager wifi;
 static char        apName[40];
 char               serialNo[16];
-static WifiNet     hsWifi;           // the network known to HomeSpan
+static WifiNet     hsWifi;           // the network saved for the HomeKit firmware
 
 static void saveWifiList() {
   Preferences pr;
@@ -937,7 +915,7 @@ static void saveWifiList() {
   pr.end();
 }
 
-static void syncHomeSpanWifi(const WifiNet &w) {
+static void syncOldWifi(const WifiNet &w) {
   if (!strcmp(hsWifi.ssid, w.ssid) && !strcmp(hsWifi.pwd, w.pwd)) return;
   hsWifi = w;
   linkStoreWifi(w);
@@ -952,7 +930,7 @@ static void loadWifiList() {
   pr.end();
 
   hsWifi = {};
-  pr.begin("WIFI", true);            // HomeSpan namespace, same layout as WifiNet
+  pr.begin("WIFI", true);            // namespace of the HomeKit firmware, same layout as WifiNet
   if (pr.getBytesLength("WIFIDATA") == sizeof(hsWifi)) pr.getBytes("WIFIDATA", &hsWifi, sizeof(hsWifi));
   pr.end();
   hsWifi.ssid[32] = hsWifi.pwd[64] = 0;
@@ -1001,7 +979,7 @@ static void requestHotspot() {
 static void onWifiJoined(const WifiNet &w) {
   if (wifiPut(wifi.known, w.ssid, w.pwd) < 0) return;
   saveWifiList();
-  syncHomeSpanWifi(w);
+  syncOldWifi(w);
   WEBLOG("%s", TR("Rete WiFi salvata", "WiFi network saved"));
 }
 
@@ -1043,7 +1021,7 @@ static void cmdSetLang(const char *buf) {
     return;
   }
   saveLang(langOf(l));
-  Serial.printf("\n*** Language: %s. Restarting to apply it to HomeKit names...\n\n", LANG_CODES[lang]);
+  Serial.printf("\n*** Language: %s. Restarting...\n\n", LANG_CODES[lang]);
   delay(500);
   ESP.restart();
 }
@@ -1189,9 +1167,6 @@ static void handleManifest() {
              "\"start_url\":\"/\",\"display\":\"standalone\","
              "\"background_color\":\"#e6edf1\",\"theme_color\":\"#e6edf1\","
              "\"icons\":[{\"src\":\"/apple-touch-icon.png?v=2\",\"sizes\":\"180x180\",\"type\":\"image/png\"}"
-#ifndef USE_MATTER
-             ",{\"src\":\"/icon-512.png?v=2\",\"sizes\":\"512x512\",\"type\":\"image/png\"}"
-#endif
              "]}";
   web.send(200, "application/manifest+json", m);
 }
@@ -1294,8 +1269,7 @@ static void handleSet() {
   web.send(200, "application/json", "{\"ok\":true}");
 }
 
-#ifdef USE_MATTER
-// Status page and event log: in the HomeKit build they are served by HomeSpan
+// GET /status   Status page and event log
 static void handleStatusPage() {
   if (!auth()) return;
   String r = STATUS_HEAD;
@@ -1308,7 +1282,6 @@ static void handleStatusPage() {
   web.sendHeader("Cache-Control", "no-store");
   web.send(200, "text/html; charset=utf-8", r);
 }
-#endif
 
 // GET /api/schedule
 static void handleScheduleGet() {
@@ -1496,7 +1469,7 @@ static void handleWifiPost() {
     if (wifi.connected() && WiFi.SSID() == s) { web.send(409, "text/plain", "E_INUSE"); return; }
     if (wifi.remove(s.c_str())) {
       saveWifiList();
-      if (s == hsWifi.ssid) syncHomeSpanWifi(wifi.known.n ? wifi.known.item[0] : WifiNet{});
+      if (s == hsWifi.ssid) syncOldWifi(wifi.known.n ? wifi.known.item[0] : WifiNet{});
       WEBLOG("%s", TR("Rete WiFi rimossa", "WiFi network removed"));
     }
   }
@@ -1510,7 +1483,7 @@ static void handleWifiPost() {
     if (wifi.connected()) {            // it cannot be tried without leaving the network in use
       wifiPut(wifi.known, w.ssid, w.pwd);
       saveWifiList();
-      if (s == hsWifi.ssid) syncHomeSpanWifi(w);
+      if (s == hsWifi.ssid) syncOldWifi(w);
       WEBLOG("%s", TR("Rete WiFi salvata, password non verificata", "WiFi network saved, password not verified"));
     } else {
       wifi.join(w);
@@ -1607,16 +1580,11 @@ static void startWeb() {
   web.on("/login",     HTTP_POST, handleLoginPost);
   web.on("/logout",    HTTP_GET,  handleLogout);
   web.on("/apple-touch-icon.png", HTTP_GET, []() { sendIcon(ICON_180, ICON_180_LEN); });
-#ifndef USE_MATTER             // left out to save 20 KB
-  web.on("/icon-512.png",         HTTP_GET, []() { sendIcon(ICON_512, ICON_512_LEN); });
-#endif
   web.on("/favicon.png",          HTTP_GET, []() { sendIcon(ICON_32,  ICON_32_LEN); });
   web.on("/favicon.ico",          HTTP_GET, []() { sendIcon(ICON_32,  ICON_32_LEN); });
   web.on("/manifest.json",        HTTP_GET, handleManifest);
   web.on("/",          HTTP_GET,  handleControlPage);
-#ifdef USE_MATTER
   web.on("/status",    HTTP_GET,  handleStatusPage);
-#endif
   web.on("/api/state", HTTP_GET,  handleState);
   web.on("/api/set",   HTTP_POST, handleSet);
   web.on("/schedule",     HTTP_GET,  []() { if (auth()) sendPage(SCHEDULE_PAGE, true); });
@@ -1645,7 +1613,7 @@ static void startWeb() {
 static void onNetUp(int) {
   startWeb();
   int i = wifiFind(wifi.known, WiFi.SSID().c_str());
-  if (i >= 0) syncHomeSpanWifi(wifi.known.item[i]);
+  if (i >= 0) syncOldWifi(wifi.known.item[i]);
 }
 
 static bool wifiUp()   { return wifi.connected(); }

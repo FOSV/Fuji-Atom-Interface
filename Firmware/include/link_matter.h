@@ -728,7 +728,7 @@ static const char *linkPairingPost() {
   return nullptr;
 }
 
-// Erases the Matter data only: WiFi, settings and HomeKit pairing stay
+// Erases the Matter data only: WiFi and settings stay
 static void unpairAll() {
   delay(300);
   esp_matter::factory_reset();              // restarts the Atom
@@ -876,7 +876,7 @@ static void linkLoad() {
 static void linkFeedWatchdog() { esp_task_wdt_reset(); }
 static void linkTimeKnown()    {}
 
-// HomeSpan keeps one network: its copy stays up to date for who goes back to the HomeKit firmware
+// Copy of the network in use where the HomeKit firmware (up to v2.3) looks for it, for who goes back to it
 static void linkStoreWifi(const WifiNet &w) {
   Preferences pr;
   pr.begin("WIFI", false);

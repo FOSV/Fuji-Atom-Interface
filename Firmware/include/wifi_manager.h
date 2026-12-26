@@ -15,9 +15,8 @@
 // - Once connected, the hotspot does not open again until the next restart:
 //   a router that is off for a while does not open it.
 //
-// Nothing here blocks: the bus and the HomeKit loop keep running.
-// HomeSpan opens its own server on port 80 as soon as WiFi is connected, so the
-// captive portal on the same port is always closed before joining a network.
+// Nothing here blocks: the bus and the main loop keep running.
+// The captive portal is always closed before joining a network.
 // ------------------------------------------------------------------
 
 #include <Arduino.h>
@@ -57,7 +56,7 @@ public:
   // Password of the hotspot now open
   const String &openPassword() const { return _openPass; }
 
-  // Call it from the main loop, after homeSpan.poll()
+  // Call it from the main loop, at every turn
   void tick() {
     if (_portal) _portal->handleClient();
     bool scanEnded = pollScan();

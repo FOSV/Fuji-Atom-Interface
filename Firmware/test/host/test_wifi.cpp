@@ -24,7 +24,7 @@ struct Sim {
     m->onJoined = [](const WifiNet &w) { wifiPut(mgr->known, w.ssid, w.pwd); };       // as main.cpp does
     m->begin("FujiAtom-TEST", "fujiatom", 8080, "/wifi", openNow);
   }
-  // HomeSpan needs port 80 as soon as WiFi is up, and the radio does one thing at a time
+  // The radio does one thing at a time
   ~Sim() { CHECK(!WiFi.portalOpenAtJoin && !WiFi.scanWhileJoining); }
   void join(const char *ssid, const char *pwd) {
     WifiNet w = {};

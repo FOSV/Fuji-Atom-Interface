@@ -23,9 +23,7 @@ define = {k: v for k, v in re.findall(r"#define (TEMP_M\w+)\s+(\d+)", open(
     os.path.join(os.path.dirname(src), "config.h"), encoding="utf-8").read())}
 
 main = open(os.path.join(env.subst("$PROJECT_DIR"), "src", "main.cpp"), encoding="utf-8").read()  # noqa: F821
-# main.cpp has the version of the Matter build first, then the one of the HomeKit build
-matter = "USE_MATTER" in str(env.GetProjectOption("build_flags", ""))  # noqa: F821
-version = re.findall(r'#define FW_VERSION "([^"]+)"', main)[0 if matter else 1]
+version = re.search(r'#define FW_VERSION "([^"]+)"', main)[1]
 langs = re.findall(r'"(\w+)"', re.search(r"LANG_CODES\[L_COUNT\] = \{(.*?)\}", main)[1])
 
 

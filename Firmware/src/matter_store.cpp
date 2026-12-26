@@ -1,13 +1,11 @@
-#ifdef USE_MATTER
 // ------------------------------------------------------------------
 // Where Matter keeps its data
 //
 // The "nvs" partition is only 20 KB and already holds WiFi, settings and, for
-// who comes from the HomeKit firmware, the HomeKit pairing. Matter needs more
+// who comes from the HomeKit firmware (up to v2.3), its pairing. Matter needs more
 // than what is left, so its namespaces go to the "spiffs" partition (128 KB),
 // which no version of this firmware uses. The partition table does not change:
-// it is possible to go from one firmware to the other from the web page, and
-// each one finds its own pairing again.
+// it is possible to update from v2.3, or to go back to it, from the web page.
 //
 // The Matter libraries are precompiled with the partition name "nvs", so the
 // call is redirected by the linker (--wrap in platformio.ini).
@@ -42,4 +40,3 @@ esp_err_t matterStoreInit() {
   ready = e == ESP_OK;
   return e;
 }
-#endif

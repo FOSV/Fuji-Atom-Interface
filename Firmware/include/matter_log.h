@@ -1,7 +1,7 @@
 #pragma once
 // ------------------------------------------------------------------
 // Event log of the Matter build, shown on the status page. It has the same
-// WEBLOG and LOG0 macros that HomeSpan gives to the HomeKit build.
+// WEBLOG and LOG0 macros.
 // WEBLOG can be called from any task.
 // ------------------------------------------------------------------
 

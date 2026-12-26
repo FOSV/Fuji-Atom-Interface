@@ -1,4 +1,3 @@
-#ifdef USE_MATTER
 // ------------------------------------------------------------------
 // Parts of the Matter library left out
 //
@@ -92,4 +91,3 @@ UNUSED("_Z53emberAfTimeSynchronizationClusterSetDSTOffsetCallbackPN4chip3app14Co
 UNUSED("_Z54emberAfTimeSynchronizationClusterSetDefaultNTPCallbackPN4chip3app14CommandHandlerERKNS0_19ConcreteCommandPathERKNS0_8Clusters19TimeSynchronization8Commands13SetDefaultNTP13DecodableTypeE")
 UNUSED("_Z61emberAfTimeSynchronizationClusterSetTrustedTimeSourceCallbackPN4chip3app14CommandHandlerERKNS0_19ConcreteCommandPathERKNS0_8Clusters19TimeSynchronization8Commands20SetTrustedTimeSource13DecodableTypeE")
 UNUSED("_ZN4chip3app8Clusters19TimeSynchronization18SetDefaultDelegateEPNS2_8DelegateE")
-#endif

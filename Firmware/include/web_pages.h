@@ -732,16 +732,15 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card">
-  <p class="lbl" id="kind"></p>
+  <p class="lbl">Matter</p>
   <div class="hstat"><span class="dot" id="hdot"></span><span id="hstat">…</span></div>
   <div class="d note" id="hsub"></div>
   <div id="pairBox" class="hide">
     <img class="qr hide" id="qr" alt="QR">
     <div class="code" id="code"></div>
-    <a class="pri hide" id="addHome" href="#" data-t="addHome"></a>
     <div class="note" id="pairNote"></div>
   </div>
-  <div id="mBox" class="hide">
+  <div id="mBox">
     <button class="act" id="mOpen"></button>
     <button class="act" id="mCode" data-t="mCode"></button>
     <div class="f" style="margin:14px 0 12px"><label for="mType" data-t="mType"></label><select id="mType"><option value="thermostat"></option><option value="ac"></option></select>
@@ -749,13 +748,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
     <div class="row"><div><div class="t" data-t="dry"></div><div class="d" data-t="dryD"></div></div><button class="sw" id="mDry"></button></div>
     <div class="row"><div><div class="t">Economy</div><div class="d" data-t="dryD"></div></div><button class="sw" id="mEco"></button></div>
   </div>
-  <div class="row hide" id="hkCode" style="border-top:1px solid var(--line);margin-top:12px;display:block">
-    <div class="t" data-t="newCode"></div>
-    <div class="d" data-t="newCodeD"></div>
-    <div class="inrow"><input id="codeIn" inputmode="numeric" maxlength="10" placeholder="123-45-678">
-      <button id="rnd" data-t="random"></button><button id="saveCode" data-t="save"></button></div>
-  </div>
-  <button class="act danger" id="unpair" data-t="unpair"></button>
+  <button class="act danger" id="unpair" data-t="mUnpair"></button>
 </div>
 
 <div class="card">
@@ -794,7 +787,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card">
-  <a class="link" id="lst" href="#" data-t="status"></a>
+  <a class="link" id="lst" href="/status" data-t="status"></a>
   <a class="link" href="/update" data-t="update"></a>
   <a class="link" href="/logout" data-t="logout"></a>
 </div>
@@ -812,14 +805,7 @@ const TX={
   reset:'Azzera i rilevamenti',diag:'Registra i bit sconosciuti',diagD:'Scrive nella pagina di stato i frame del bus quando cambiano bit non ancora decodificati. Utile per scoprire nuove funzioni.',
   status:'Pagina di stato e registro eventi',update:'Aggiornamento firmware',logout:'Esci',
   detected:'rilevata',notdet:'non rilevata',restarting:'Riavvio in corso…',saved:'Salvato',resetok:'Rilevamenti azzerati',
-  paired:'Abbinato a Casa',notPaired:'Non abbinato',devices:'dispositivi Apple abbinati',conns:'connessioni attive',
-  pairedNote:'Per abbinarlo a un\'altra casa, rimuovi prima l\'abbinamento.',
-  scan:'Inquadra il QR con la fotocamera dell\'iPhone, oppure in Casa scegli Aggiungi accessorio e inserisci il codice.',
-  unknown:'Codice sconosciuto: è stato impostato dal monitor seriale. Se non l\'hai mai cambiato è 466-37-726. Puoi impostarne uno nuovo qui sotto.',
-  addHome:'Aggiungi a Casa',newCode:'Codice di abbinamento',newCodeD:'8 cifre. Serve per i nuovi abbinamenti, quelli esistenti restano validi.',
-  random:'Casuale',save:'Salva',unpair:'Rimuovi abbinamento HomeKit',codeOk:'Codice salvato',codeBad:'Codice non valido: 8 cifre, non banali',
-  confirmUnpair:'Rimuovere l\'abbinamento con Casa? L\'accessorio dovrà essere aggiunto di nuovo e stanza, scene e automazioni andranno rifatte.',
-  unpaired:'Abbinamento rimosso. In Casa elimina l\'accessorio rimasto, poi aggiungilo di nuovo.',
+  notPaired:'Non abbinato',
   mWait:'In attesa del WiFi',mFail:'Matter non si è avviato: guarda la pagina di stato',mSafe:'Matter disattivato dopo errori ripetuti. Puoi riprovare o installare un altro firmware.',
   mPaired:'Abbinato',mOpenNow:'Abbinamento aperto ancora per ',min:' min',mOpen:'Aggiungi un altro sistema',mClose:'Chiudi abbinamento',mRetry:'Riprova ad avviare Matter',
   mScan:'Nell\'app (Casa, Google Home, Alexa, SmartThings, Home Assistant) scegli di aggiungere un dispositivo Matter e inquadra il QR o scrivi il codice. L\'app dirà che l\'accessorio non è certificato: è normale.',
@@ -837,14 +823,7 @@ const TX={
   reset:'Reset detections',diag:'Log unknown bits',diagD:'Writes bus frames to the status page when bits that are not decoded yet change. Useful to discover new features.',
   status:'Status page and event log',update:'Firmware update',logout:'Log out',
   detected:'detected',notdet:'not detected',restarting:'Restarting…',saved:'Saved',resetok:'Detections reset',
-  paired:'Paired with Home',notPaired:'Not paired',devices:'paired Apple devices',conns:'active connections',
-  pairedNote:'To pair it with another home, remove the pairing first.',
-  scan:'Scan the QR code with the iPhone camera, or in Home choose Add Accessory and enter the code.',
-  unknown:'Unknown code: it was set from the serial monitor. If you never changed it, it is 466-37-726. You can set a new one below.',
-  addHome:'Add to Home',newCode:'Pairing code',newCodeD:'8 digits. Used for new pairings, existing ones stay valid.',
-  random:'Random',save:'Save',unpair:'Remove HomeKit pairing',codeOk:'Code saved',codeBad:'Invalid code: 8 digits, not trivial',
-  confirmUnpair:'Remove the pairing with Home? The accessory must be added again, and rooms, scenes and automations set up again.',
-  unpaired:'Pairing removed. In Home delete the leftover accessory, then add it again.',
+  notPaired:'Not paired',
   mWait:'Waiting for WiFi',mFail:'Matter could not start: see the status page',mSafe:'Matter disabled after repeated errors. You can try again or install another firmware.',
   mPaired:'Paired',mOpenNow:'Pairing open for ',min:' more min',mOpen:'Add another system',mClose:'Close pairing',mRetry:'Try to start Matter again',
   mScan:'In the app (Home, Google Home, Alexa, SmartThings, Home Assistant) choose to add a Matter device and scan the QR code or type the code. The app will say that the accessory is not certified: this is normal.',
@@ -863,14 +842,7 @@ const TX={
   reset:'Borrar las detecciones',diag:'Registrar bits desconocidos',diagD:'Escribe en la página de estado las tramas del bus cuando cambian bits aún sin descifrar. Útil para descubrir nuevas funciones.',
   status:'Página de estado y registro de eventos',update:'Actualizar firmware',logout:'Cerrar sesión',
   detected:'detectada',notdet:'no detectada',restarting:'Reiniciando…',saved:'Guardado',resetok:'Detecciones borradas',
-  paired:'Enlazado con Casa',notPaired:'No enlazado',devices:'dispositivos Apple enlazados',conns:'conexiones activas',
-  pairedNote:'Para enlazarlo con otra casa, elimina antes el enlace.',
-  scan:'Escanea el código QR con la cámara del iPhone, o en Casa elige Añadir accesorio e introduce el código.',
-  unknown:'Código desconocido: se configuró desde el monitor serie. Si nunca lo cambiaste, es 466-37-726. Puedes poner uno nuevo aquí abajo.',
-  addHome:'Añadir a Casa',newCode:'Código de enlace',newCodeD:'8 cifras. Sirve para enlaces nuevos, los existentes siguen siendo válidos.',
-  random:'Aleatorio',save:'Guardar',unpair:'Eliminar enlace de HomeKit',codeOk:'Código guardado',codeBad:'Código no válido: 8 cifras, no triviales',
-  confirmUnpair:'¿Eliminar el enlace con Casa? Habrá que añadir de nuevo el accesorio y rehacer habitación, escenas y automatizaciones.',
-  unpaired:'Enlace eliminado. En Casa elimina el accesorio que queda y añádelo de nuevo.',
+  notPaired:'No enlazado',
   mWait:'Esperando el WiFi',mFail:'Matter no se ha iniciado: mira la página de estado',mSafe:'Matter desactivado tras errores repetidos. Puedes reintentar o instalar otro firmware.',
   mPaired:'Enlazado',mOpenNow:'Enlace abierto durante ',min:' min más',mOpen:'Añadir otro sistema',mClose:'Cerrar el enlace',mRetry:'Volver a iniciar Matter',
   mScan:'En la app (Casa, Google Home, Alexa, SmartThings, Home Assistant) elige añadir un dispositivo Matter y escanea el código QR o escribe el código. La app dirá que el accesorio no está certificado: es normal.',
@@ -889,14 +861,7 @@ const TX={
   reset:'Erkennungen zurücksetzen',diag:'Unbekannte Bits protokollieren',diagD:'Schreibt Bus-Frames auf die Statusseite, wenn sich noch nicht entschlüsselte Bits ändern. Hilft, neue Funktionen zu finden.',
   status:'Statusseite und Ereignisprotokoll',update:'Firmware aktualisieren',logout:'Abmelden',
   detected:'erkannt',notdet:'nicht erkannt',restarting:'Neustart läuft…',saved:'Gesichert',resetok:'Erkennungen zurückgesetzt',
-  paired:'Mit Home gekoppelt',notPaired:'Nicht gekoppelt',devices:'gekoppelte Apple-Geräte',conns:'aktive Verbindungen',
-  pairedNote:'Um es mit einem anderen Zuhause zu koppeln, entferne zuerst die Kopplung.',
-  scan:'Scanne den QR-Code mit der iPhone-Kamera oder wähle in Home „Gerät hinzufügen“ und gib den Code ein.',
-  unknown:'Unbekannter Code: Er wurde über den seriellen Monitor gesetzt. Falls du ihn nie geändert hast, ist er 466-37-726. Unten kannst du einen neuen setzen.',
-  addHome:'Zu Home hinzufügen',newCode:'Kopplungscode',newCodeD:'8 Ziffern. Gilt für neue Kopplungen, bestehende bleiben gültig.',
-  random:'Zufällig',save:'Sichern',unpair:'HomeKit-Kopplung entfernen',codeOk:'Code gesichert',codeBad:'Ungültiger Code: 8 Ziffern, nicht trivial',
-  confirmUnpair:'Kopplung mit Home entfernen? Das Gerät muss neu hinzugefügt und Raum, Szenen und Automationen müssen neu eingerichtet werden.',
-  unpaired:'Kopplung entfernt. Lösche in Home das übrig gebliebene Gerät und füge es neu hinzu.',
+  notPaired:'Nicht gekoppelt',
   mWait:'Wartet auf WLAN',mFail:'Matter konnte nicht starten: siehe Statusseite',mSafe:'Matter nach wiederholten Fehlern deaktiviert. Du kannst es erneut versuchen oder eine andere Firmware installieren.',
   mPaired:'Gekoppelt',mOpenNow:'Kopplung noch offen für ',min:' min',mOpen:'Weiteres System hinzufügen',mClose:'Kopplung schließen',mRetry:'Matter erneut starten',
   mScan:'Wähle in der App (Home, Google Home, Alexa, SmartThings, Home Assistant) ein Matter-Gerät hinzuzufügen und scanne den QR-Code oder gib den Code ein. Die App meldet, dass das Gerät nicht zertifiziert ist: Das ist normal.',
@@ -915,14 +880,7 @@ const TX={
   reset:"Effacer les détections",diag:"Enregistrer les bits inconnus",diagD:"Écrit dans la page d'état les trames du bus quand des bits pas encore décodés changent. Utile pour découvrir de nouvelles fonctions.",
   status:"Page d'état et journal",update:"Mise à jour du firmware",logout:"Se déconnecter",
   detected:"détectée",notdet:"non détectée",restarting:"Redémarrage…",saved:"Enregistré",resetok:"Détections effacées",
-  paired:"Jumelé avec Maison",notPaired:"Non jumelé",devices:"appareils Apple jumelés",conns:"connexions actives",
-  pairedNote:"Pour le jumeler avec un autre domicile, supprimez d'abord le jumelage.",
-  scan:"Scannez le code QR avec l'appareil photo de l'iPhone, ou dans Maison choisissez Ajouter un accessoire et saisissez le code.",
-  unknown:"Code inconnu : il a été défini depuis le moniteur série. Si vous ne l'avez jamais changé, c'est 466-37-726. Vous pouvez en définir un nouveau ci-dessous.",
-  addHome:"Ajouter à Maison",newCode:"Code de jumelage",newCodeD:"8 chiffres. Sert aux nouveaux jumelages, les existants restent valables.",
-  random:"Aléatoire",save:"Enregistrer",unpair:"Supprimer le jumelage HomeKit",codeOk:"Code enregistré",codeBad:"Code non valide : 8 chiffres, pas trop simples",
-  confirmUnpair:"Supprimer le jumelage avec Maison ? Il faudra ajouter à nouveau l'accessoire et refaire pièce, scènes et automatisations.",
-  unpaired:"Jumelage supprimé. Dans Maison, supprimez l'accessoire restant, puis ajoutez-le à nouveau.",
+  notPaired:"Non jumelé",
   mWait:"En attente du Wi-Fi",mFail:"Matter n'a pas démarré : consultez la page d'état",mSafe:"Matter désactivé après des erreurs répétées. Vous pouvez réessayer ou installer un autre firmware.",
   mPaired:"Jumelé",mOpenNow:"Jumelage encore ouvert pendant ",min:" min",mOpen:"Ajouter un autre système",mClose:"Fermer le jumelage",mRetry:"Relancer Matter",
   mScan:"Dans l'app (Maison, Google Home, Alexa, SmartThings, Home Assistant), choisissez d'ajouter un appareil Matter et scannez le code QR ou saisissez le code. L'app dira que l'accessoire n'est pas certifié : c'est normal.",
@@ -980,31 +938,10 @@ const fmt=c=>c?c.slice(0,3)+'-'+c.slice(3,5)+'-'+c.slice(5):'';
 async function loadPair(){
  const r=await fetch('/api/pairing',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
  const p=await r.json();
- if(p.kind=='matter'){loadMatter(p);return}
- $('kind').textContent='HomeKit';$('hkCode').classList.remove('hide');
- $('hdot').className='dot '+(p.paired?'ok':'no');
- $('hstat').textContent=p.paired?TX.paired:TX.notPaired;
- $('hsub').textContent=p.paired?(p.controllers+' '+TX.devices+' · '+p.connections+' '+TX.conns):'';
- $('pairBox').classList.remove('hide');
- $('unpair').classList.toggle('hide',!p.paired);
- const showQr=!p.paired&&p.payload;
- $('qr').classList.toggle('hide',!showQr);
- if(showQr)$('qr').src='/api/qr.svg?'+Date.now();
- $('addHome').classList.toggle('hide',!showQr);
- if(showQr)$('addHome').href=p.payload;
- $('code').textContent=p.code?fmt(p.code):'';
- $('pairNote').textContent=p.paired?TX.pairedNote:(p.code?TX.scan:TX.unknown);
-}
-$('rnd').onclick=()=>{const bad=['00000000','11111111','22222222','33333333','44444444','55555555','66666666','77777777','88888888','99999999','12345678','87654321'];
- let c;do{c=String(Math.floor(Math.random()*1e8)).padStart(8,'0')}while(bad.includes(c));$('codeIn').value=fmt(c)};
-$('saveCode').onclick=async()=>{const c=$('codeIn').value.replace(/[^0-9]/g,'');
- if(c.length!=8){say(TX.codeBad);return}
- const r=await fetch('/api/pairing',{method:'POST',body:new URLSearchParams({code:c})});
- if(r.ok){say(TX.codeOk);$('codeIn').value='';loadPair()}else say(TX.codeBad)};
+ loadMatter(p)}
 let pm=null;
 function loadMatter(p){
  const on=p.state=='on';pm=p;
- $('kind').textContent='Matter';$('lst').href='/status';$('unpair').textContent=TX.mUnpair;$('mBox').classList.remove('hide');
  $('hdot').className='dot '+(p.paired?'ok':'no');
  $('hstat').textContent=on?(p.paired?TX.mPaired:TX.notPaired):{wait:TX.mWait,fail:TX.mFail,safe:TX.mSafe}[p.state];
  $('hsub').textContent=p.systems.join(' · ');
@@ -1033,10 +970,7 @@ $('mType').onchange=()=>{const t=$('mType').value;$('mType').blur();
  mPost({type:t},1)};
 $('mDry').onclick=()=>mPost({dry:pm.dry?0:1},1);
 $('mEco').onclick=()=>mPost({eco:pm.eco?0:1},1);
-$('unpair').onclick=async()=>{
- if(pm){if(confirm(TX.mConfirm))mPost({unpair:1},1);return}
- if(!confirm(TX.confirmUnpair))return;
- await post('/api/pairing',{unpair:1});say(TX.unpaired);setTimeout(loadPair,1000)};
+$('unpair').onclick=()=>{if(pm&&confirm(TX.mConfirm))mPost({unpair:1},1)};
 $('pf').onsubmit=async e=>{e.preventDefault();
  const m=(t,ok)=>{$('pmsg').textContent=t;$('pmsg').className='note '+(ok?'ok':'err')},n=$('p1').value;
  if(!/^[ -~]{8,63}$/.test(n)){m(TX.passBad);return}
