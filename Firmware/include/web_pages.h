@@ -1104,7 +1104,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card">
-  <a class="link" id="lst" href="/status" data-t="status"></a>
+  <a class="link" href="/status" data-t="status"></a>
   <a class="link" href="/update" data-t="update"></a>
   <a class="link" href="/logout" data-t="logout"></a>
 </div>
@@ -1210,7 +1210,6 @@ const TX={
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
 $('back').ariaLabel={it:'Indietro',en:'Back',es:'Atrás',de:'Zurück',fr:'Retour'}[LANG];
-$('lst').href='http://'+location.hostname+'/status';
 function say(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent==t)$('msg').textContent=''},3000)}
 async function post(u,p){const r=await fetch(u,{method:'POST',body:new URLSearchParams(p)});
  if(r.status==401){location='/login?r=/settings';return{}}return r.json()}

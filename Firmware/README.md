@@ -319,7 +319,7 @@ Good to know:
 
 ### History
 
-> New in v3.1.0. Tested on an Atom Lite connected to a real unit; not on a real AtomS3 Lite.
+> New in v3.1. Tested on an Atom Lite connected to a real unit; not on a real AtomS3 Lite.
 > The pictures show simulated data.
 
 <p align="center">
