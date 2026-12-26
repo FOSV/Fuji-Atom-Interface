@@ -6,18 +6,17 @@
 // Endpoints
 //   1  Thermostat: off, heat, cool, auto, dry, fan only; 16-30 degrees
 //   2  Fan: Quiet, Low, Medium, High (25, 50, 75, 100%) and Auto
-//   3  Bridge: groups the switches
-//   4  Dry switch            optional, off by default (Settings page)
-//   5  Economy switch        optional, off by default (Settings page)
-//   6  Louver step switch    only with the "louver" feature
+//   3  Dry switch            optional, off by default (Settings page)
+//   4  Economy switch        optional, off by default (Settings page)
+//   5  Louver step switch    only with the "louver" feature
 // The numbers never change, so enabling a switch does not move the others.
 //
 // - Thermostat and fan are two devices, not one "room air conditioner": with that
 //   type Apple Home sends Cool when Auto is chosen
 //   (https://developer.apple.com/forums/thread/851099).
-// - The switches are "bridged" devices because Apple Home shows the names of those
-//   only, and expects them to come and go without a new pairing. The bridge is there
-//   even without switches, so that it is known since the pairing.
+// - Dry and Economy are parts of the same accessory. Apple Home ignores the names of
+//   the parts ("Outlet 1") and, once paired, does not see new ones. As devices of a
+//   bridge they had their names, but showed up as separate accessories (beta4-beta6).
 // - The unit has one setpoint, Matter has two (heating and cooling). They are kept
 //   equal, with a dead band of 0.
 // - WiFi belongs to WifiManager: Matter starts only when WiFi is connected and the
@@ -59,7 +58,7 @@ static bool matterSafe = false;        // not started, after repeated crashes
 static bool matterFail = false;        // could not start
 static TaskHandle_t mainTask = nullptr;
 
-enum MatterEp : uint16_t { EP_THERMO = 1, EP_FAN, EP_BRIDGE, EP_DRY, EP_ECO, EP_LOUVER };
+enum MatterEp : uint16_t { EP_THERMO = 1, EP_FAN, EP_DRY, EP_ECO, EP_LOUVER };
 static bool extDry = false, extEco = false;
 
 struct ChipLock {
@@ -526,26 +525,12 @@ static bool createEndpoints() {
       ff::rocking::add(cl, &rk);
     }
   }
-  endpoint::aggregator::config_t ac;
-  endpoint_t *bridge = endpoint::aggregator::create(node, &ac, ENDPOINT_FLAG_NONE, nullptr);
-  if (!bridge || endpoint::get_id(bridge) != EP_BRIDGE) return false;
-  const struct { bool want; const char *name, *id; } sw[] = {
-    {extDry, DRY_NAME[lang], "dry"}, {extEco, "Economy", "eco"}, {featOn(F_LOUVER), features[F_LOUVER].name[lang], "louver"}};
+  const bool want[] = {extDry, extEco, featOn(F_LOUVER)};
   for (int i = 0; i < 3; i++) {
-    endpoint::bridged_node::config_t bc;
-    endpoint_t *ep = endpoint::bridged_node::create(node, &bc, ENDPOINT_FLAG_DESTROYABLE, nullptr);
-    if (!ep || endpoint::get_id(ep) != EP_DRY + i) return false;
-    if (!sw[i].want) { endpoint::destroy(node, ep); continue; }        // its number stays reserved
     endpoint::on_off_plugin_unit::config_t c;
-    if (endpoint::on_off_plugin_unit::add(ep, &c) != ESP_OK || endpoint::set_parent_endpoint(ep, bridge) != ESP_OK) return false;
-    namespace info = cluster::bridged_device_basic_information::attribute;
-    cluster_t *cl = cluster::get(ep, mc::BridgedDeviceBasicInformation::Id);
-    char name[33], id[33];
-    strlcpy(name, sw[i].name, sizeof(name));
-    snprintf(id, sizeof(id), "%s-%s", serialNo, sw[i].id);
-    esp_matter_attr_val_t uid = esp_matter_char_str(id, strlen(id));      // it already exists, empty
-    if (!info::create_node_label(cl, name, strlen(name)) ||
-        attribute::set_val(attribute::get(cl, mc::BridgedDeviceBasicInformation::Attributes::UniqueID::Id), &uid) != ESP_OK) return false;
+    endpoint_t *ep = endpoint::on_off_plugin_unit::create(node, &c, ENDPOINT_FLAG_DESTROYABLE, nullptr);
+    if (!ep || endpoint::get_id(ep) != EP_DRY + i) return false;
+    if (!want[i]) endpoint::destroy(node, ep);               // its number stays reserved
   }
   return true;
 }

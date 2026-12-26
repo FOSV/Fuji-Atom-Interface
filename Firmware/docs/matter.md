@@ -49,9 +49,9 @@ While one build runs, the accessory of the other one shows *No Response* in the 
 | Economy (optional) | Outlet, enabled in Settings |
 | Louver step (optional) | Momentary outlet, only with the *Louver step* feature |
 
-- The optional devices are grouped under a Matter bridge, because Apple Home takes the names only of bridged devices. The
-  name is in the language of the web app when the device is added; later it can be changed in the app. They should also
-  appear and disappear without a new pairing. *(To be confirmed with Apple Home.)*
+- **Apple Home and the optional outlets**: enable them in Settings **before pairing**, because Home does not see parts
+  added later. It gives them generic names: change them in the accessory settings of Home. There an outlet can
+  be shown as an outlet, a light or a fan.
 - The unit has a single setpoint: in Auto the heating and the cooling one are always equal.
 - With the unit off, turning the fan on starts *Fan only*. Turning the fan off stops the unit only in *Fan only*;
   in the other modes the command is ignored and the app goes back to the real state.

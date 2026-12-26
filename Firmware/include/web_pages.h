@@ -745,7 +745,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
     <button class="act" id="mOpen"></button>
     <button class="act" id="mCode" data-t="mCode"></button>
     <div class="row"><div><div class="t" data-t="dry"></div><div class="d" data-t="dryD"></div></div><button class="sw" id="mDry"></button></div>
-    <div class="row"><div><div class="t">Economy</div><div class="d" data-t="ecoD"></div></div><button class="sw" id="mEco"></button></div>
+    <div class="row"><div><div class="t">Economy</div><div class="d" data-t="dryD"></div></div><button class="sw" id="mEco"></button></div>
   </div>
   <div class="row hide" id="hkCode" style="border-top:1px solid var(--line);margin-top:12px;display:block">
     <div class="t" data-t="newCode"></div>
@@ -822,7 +822,7 @@ const TX={
   mPaired:'Abbinato',mOpenNow:'Abbinamento aperto ancora per ',min:' min',mOpen:'Aggiungi un altro sistema',mClose:'Chiudi abbinamento',mRetry:'Riprova ad avviare Matter',
   mScan:'Nell\'app (Casa, Google Home, Alexa, SmartThings, Home Assistant) scegli di aggiungere un dispositivo Matter e inquadra il QR o scrivi il codice. L\'app dirà che l\'accessorio non è certificato: è normale.',
   mCode:'Cambia codice di abbinamento',mUnpair:'Rimuovi tutti gli abbinamenti Matter',mConfirm:'Rimuovere tutti gli abbinamenti Matter? L\'accessorio andrà aggiunto di nuovo in ogni app. WiFi, programma e impostazioni restano.',
-  dry:'Deumidificazione',dryD:'Aggiunge un interruttore nelle app. Riavvia l\'Atom.',ecoD:'Aggiunge un interruttore nelle app. Riavvia l\'Atom.',err:'Non riuscito, riprova',
+  dry:'Deumidificazione',dryD:'Aggiunge una presa nelle app. Riavvia l\'Atom. In Casa compare solo se la attivi prima dell\'abbinamento, e il nome va cambiato lì.',err:'Non riuscito, riprova',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
  en:{title:'Settings',region:'Language and time',lang:'Language',wifi:'Saved networks and hotspot',
   pass:'Password',passDef:'You are using the initial password, which is public: change it.',passCur:'Current password',passNew:'New password',passRep:'Repeat the new password',passGo:'Change password',
@@ -845,7 +845,7 @@ const TX={
   mPaired:'Paired',mOpenNow:'Pairing open for ',min:' more min',mOpen:'Add another system',mClose:'Close pairing',mRetry:'Try to start Matter again',
   mScan:'In the app (Home, Google Home, Alexa, SmartThings, Home Assistant) choose to add a Matter device and scan the QR code or type the code. The app will say that the accessory is not certified: this is normal.',
   mCode:'Change the pairing code',mUnpair:'Remove all Matter pairings',mConfirm:'Remove all Matter pairings? The accessory must be added again in every app. WiFi, schedule and settings are kept.',
-  dry:'Dry',dryD:'Adds a switch in the apps. Restarts the Atom.',ecoD:'Adds a switch in the apps. Restarts the Atom.',err:'It did not work, try again',
+  dry:'Dry',dryD:'Adds an outlet in the apps. Restarts the Atom. Apple Home shows it only if you turn it on before pairing, and the name is to be changed there.',err:'It did not work, try again',
   desc:{swing:'Continuous louver swing',louver:'Moves the louvers one step, like the button on the wired remote'}},
  es:{title:'Ajustes',region:'Idioma y hora',lang:'Idioma',
   wifi:'Redes guardadas y punto de acceso',
@@ -869,7 +869,7 @@ const TX={
   mPaired:'Enlazado',mOpenNow:'Enlace abierto durante ',min:' min más',mOpen:'Añadir otro sistema',mClose:'Cerrar el enlace',mRetry:'Volver a iniciar Matter',
   mScan:'En la app (Casa, Google Home, Alexa, SmartThings, Home Assistant) elige añadir un dispositivo Matter y escanea el código QR o escribe el código. La app dirá que el accesorio no está certificado: es normal.',
   mCode:'Cambiar el código de enlace',mUnpair:'Eliminar todos los enlaces Matter',mConfirm:'¿Eliminar todos los enlaces Matter? Habrá que añadir de nuevo el accesorio en cada app. WiFi, programa y ajustes se conservan.',
-  dry:'Deshumidificación',dryD:'Añade un interruptor en las apps. Reinicia el Atom.',ecoD:'Añade un interruptor en las apps. Reinicia el Atom.',err:'No ha funcionado, inténtalo de nuevo',
+  dry:'Deshumidificación',dryD:'Añade un enchufe en las apps. Reinicia el Atom. En Casa solo aparece si lo activas antes de enlazar, y el nombre se cambia allí.',err:'No ha funcionado, inténtalo de nuevo',
   desc:{swing:'Oscilación continua de las lamas',louver:'Mueve las lamas un paso, como el botón del mando con cable'}},
  de:{title:'Einstellungen',region:'Sprache und Uhrzeit',lang:'Sprache',
   wifi:'Gespeicherte Netzwerke und Hotspot',
@@ -893,7 +893,7 @@ const TX={
   mPaired:'Gekoppelt',mOpenNow:'Kopplung noch offen für ',min:' min',mOpen:'Weiteres System hinzufügen',mClose:'Kopplung schließen',mRetry:'Matter erneut starten',
   mScan:'Wähle in der App (Home, Google Home, Alexa, SmartThings, Home Assistant) ein Matter-Gerät hinzuzufügen und scanne den QR-Code oder gib den Code ein. Die App meldet, dass das Gerät nicht zertifiziert ist: Das ist normal.',
   mCode:'Kopplungscode ändern',mUnpair:'Alle Matter-Kopplungen entfernen',mConfirm:'Alle Matter-Kopplungen entfernen? Das Gerät muss in jeder App neu hinzugefügt werden. WLAN, Zeitplan und Einstellungen bleiben erhalten.',
-  dry:'Entfeuchten',dryD:'Fügt in den Apps einen Schalter hinzu. Startet den Atom neu.',ecoD:'Fügt in den Apps einen Schalter hinzu. Startet den Atom neu.',err:'Fehlgeschlagen, versuche es erneut',
+  dry:'Entfeuchten',dryD:'Fügt in den Apps eine Steckdose hinzu. Startet den Atom neu. In Home erscheint sie nur, wenn du sie vor dem Koppeln aktivierst, und der Name wird dort geändert.',err:'Fehlgeschlagen, versuche es erneut',
   desc:{swing:'Lamellen schwenken dauerhaft',louver:'Bewegt die Lamellen einen Schritt, wie die Taste der Kabelfernbedienung'}},
  fr:{title:"Réglages",region:"Langue et heure",lang:"Langue",
   wifi:"Réseaux enregistrés et point d'accès",
@@ -917,7 +917,7 @@ const TX={
   mPaired:"Jumelé",mOpenNow:"Jumelage encore ouvert pendant ",min:" min",mOpen:"Ajouter un autre système",mClose:"Fermer le jumelage",mRetry:"Relancer Matter",
   mScan:"Dans l'app (Maison, Google Home, Alexa, SmartThings, Home Assistant), choisissez d'ajouter un appareil Matter et scannez le code QR ou saisissez le code. L'app dira que l'accessoire n'est pas certifié : c'est normal.",
   mCode:"Changer le code de jumelage",mUnpair:"Supprimer tous les jumelages Matter",mConfirm:"Supprimer tous les jumelages Matter ? Il faudra ajouter à nouveau l'accessoire dans chaque app. Le Wi-Fi, le programme et les réglages sont conservés.",
-  dry:"Déshumidification",dryD:"Ajoute un interrupteur dans les apps. Redémarre l'Atom.",ecoD:"Ajoute un interrupteur dans les apps. Redémarre l'Atom.",err:"Échec, réessayez",
+  dry:"Déshumidification",dryD:"Ajoute une prise dans les apps. Redémarre l'Atom. Dans Maison, elle n'apparaît que si vous l'activez avant le jumelage, et son nom se change là-bas.",err:"Échec, réessayez",
   desc:{swing:"Oscillation continue des volets",louver:"Déplace les volets d'un cran, comme la touche de la télécommande filaire"}}
 }[LANG];
 const $=id=>document.getElementById(id);
