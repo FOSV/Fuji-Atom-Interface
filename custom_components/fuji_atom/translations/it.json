@@ -1,0 +1,173 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Aggiungi un Fuji-Atom",
+        "data": {
+          "host": "Indirizzo",
+          "password": "Password web"
+        },
+        "data_description": {
+          "host": "Indirizzo IP o nome dell'Atom, per esempio 192.168.1.50.",
+          "password": "Quella delle pagine web dell'Atom."
+        }
+      },
+      "confirm": {
+        "title": "Fuji-Atom trovato",
+        "description": "Aggiungere **{name}** ({host}) a Home Assistant?",
+        "data": {
+          "password": "Password web"
+        },
+        "data_description": {
+          "password": "Quella delle pagine web dell'Atom."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Password cambiata",
+        "description": "La password web di **{name}** non è più valida.",
+        "data": {
+          "password": "Password web"
+        },
+        "data_description": {
+          "password": "Quella delle pagine web dell'Atom."
+        }
+      },
+      "reconfigure": {
+        "title": "Cambia indirizzo o password",
+        "data": {
+          "host": "Indirizzo",
+          "password": "Password web"
+        },
+        "data_description": {
+          "host": "Indirizzo IP o nome dell'Atom, per esempio 192.168.1.50.",
+          "password": "Quella delle pagine web dell'Atom."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "L'Atom non risponde a questo indirizzo.",
+      "invalid_auth": "Password errata."
+    },
+    "abort": {
+      "already_configured": "Questo Atom è già configurato.",
+      "cannot_connect": "L'Atom non risponde.",
+      "reauth_successful": "Password aggiornata.",
+      "reconfigure_successful": "Impostazioni aggiornate."
+    }
+  },
+  "entity": {
+    "climate": {
+      "climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "quiet": "Silenziosa"
+            }
+          }
+        }
+      }
+    },
+    "button": {
+      "louver_step": {
+        "name": "Sposta alette"
+      }
+    },
+    "number": {
+      "timer_on": {
+        "name": "Timer accensione"
+      },
+      "timer_off": {
+        "name": "Timer spegnimento"
+      }
+    },
+    "binary_sensor": {
+      "bus": {
+        "name": "Collegamento all'unità"
+      },
+      "problem": {
+        "name": "Errore dell'unità"
+      }
+    },
+    "sensor": {
+      "room_temperature": {
+        "name": "Temperatura ambiente"
+      },
+      "error_code": {
+        "name": "Codice errore"
+      },
+      "next_event": {
+        "name": "Prossimo evento programmato"
+      }
+    },
+    "switch": {
+      "schedule": {
+        "name": "Programma settimanale"
+      },
+      "autodet": {
+        "name": "Rilevamento automatico funzioni"
+      },
+      "diag": {
+        "name": "Registro diagnostico"
+      }
+    }
+  },
+  "exceptions": {
+    "rejected": {
+      "message": "L'Atom ha rifiutato il comando: {error}"
+    },
+    "command_failed": {
+      "message": "L'Atom non ha ricevuto il comando: {error}"
+    },
+    "device_not_found": {
+      "message": "Il dispositivo non è un Fuji-Atom collegato."
+    }
+  },
+  "selector": {
+    "days": {
+      "options": {
+        "mon": "Lunedì",
+        "tue": "Martedì",
+        "wed": "Mercoledì",
+        "thu": "Giovedì",
+        "fri": "Venerdì",
+        "sat": "Sabato",
+        "sun": "Domenica"
+      }
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Leggi il programma settimanale",
+      "description": "Restituisce gli eventi memorizzati sull'Atom.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositivo",
+          "description": "L'Atom."
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Modifica il programma settimanale",
+      "description": "Ciò che non è indicato resta com'è.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositivo",
+          "description": "L'Atom."
+        },
+        "enabled": {
+          "name": "Attivo",
+          "description": "Avvia o mette in pausa tutto il programma."
+        },
+        "events": {
+          "name": "Eventi",
+          "description": "Lista completa: sostituisce quella memorizzata."
+        },
+        "skip_days": {
+          "name": "Giorni di pausa",
+          "description": "Giorni da saltare una volta. Una lista vuota li annulla."
+        }
+      }
+    }
+  }
+}
