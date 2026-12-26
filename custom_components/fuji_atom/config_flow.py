@@ -93,14 +93,14 @@ class FujiAtomConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_homekit(
         self, discovery_info: ZeroconfServiceInfo
     ) -> ConfigFlowResult:
-        """Handle an Atom found through the announcement of the HomeKit firmware."""
+        """Handle an Atom found through the announcement of firmware 2.x (HomeKit)."""
         self._hap_id = (discovery_info.properties.get("id") or "").lower()
         return await self._discovered(discovery_info, self._hap_id)
 
     async def async_step_zeroconf(
         self, discovery_info: ZeroconfServiceInfo
     ) -> ConfigFlowResult:
-        """Handle an Atom found through the announcement of the Matter firmware."""
+        """Handle an Atom found through the announcement of firmware 3.0 (Matter)."""
         return await self._discovered(
             discovery_info, board_id(discovery_info.properties)
         )

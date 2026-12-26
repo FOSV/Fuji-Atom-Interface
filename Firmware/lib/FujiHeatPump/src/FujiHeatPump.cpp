@@ -111,10 +111,30 @@ void FujiHeatPump::sendPendingFrame() {
         _serial->write(writeBuf, 8);
         _serial->flush();
         pendingFrame = false;
-        updateFields = 0;
+        if(!holdWrite) updateFields = 0;
 
         _serial->readBytes(writeBuf, 8); // read back our own frame so we dont process it again
     }
+}
+
+// [Fuji-Atom] forget the sent fields that the unit reports, or all of them after a while.
+// A field sent again before being reported is only forgotten after a while: with "on" and then
+// "off" to a unit that is off, the state read now is the old one, not the answer to "off".
+void FujiHeatPump::checkSentFields(const FujiFrame &ff) {
+    if(!sentFields) return;
+    if(millis() - sentAt > kSentFieldsTimeout) {
+        sentFields = 0;
+        resentFields = 0;
+        return;
+    }
+    byte reported = 0;
+    if(ff.onOff       == updateState.onOff)       reported |= kOnOffUpdateMask;
+    if(ff.temperature == updateState.temperature) reported |= kTempUpdateMask;
+    if(ff.acMode      == updateState.acMode)      reported |= kModeUpdateMask;
+    if(ff.fanMode     == updateState.fanMode)     reported |= kFanModeUpdateMask;
+    if(ff.swingMode   == updateState.swingMode)   reported |= kSwingModeUpdateMask;
+    if(ff.economyMode == updateState.economyMode) reported |= kEconomyModeUpdateMask;
+    sentFields &= ~(reported & ~resentFields & ~updateFields);
 }
 
 bool FujiHeatPump::waitForFrame() {
@@ -147,6 +167,16 @@ bool FujiHeatPump::waitForFrame() {
             lastFrameReceived = millis();
             
             if(ff.messageType == static_cast<byte>(FujiMessageType::STATUS)){
+
+                checkSentFields(ff);
+
+                // [Fuji-Atom] a write is a copy of this frame with the changes: if the frame has no
+                // valid mode (damaged reading), wait for the next one, up to three times
+                bool validMode = ff.acMode >= static_cast<byte>(FujiMode::FAN) && ff.acMode <= static_cast<byte>(FujiMode::AUTO);
+                holdWrite = updateFields && !validMode && heldWrites < 3;
+                heldWrites = holdWrite ? heldWrites + 1 : 0;
+                byte newFields = updateFields;
+                if(holdWrite) updateFields = 0;
 
                 if(ff.controllerPresent == 1) {
                     // we have logged into the indoor unit
@@ -205,6 +235,12 @@ bool FujiHeatPump::waitForFrame() {
                 // if we have any updates, set the flags
                 if(updateFields) {
                     ff.writeBit = 1;
+                    // [Fuji-Atom] a write carries every field: without the previous changes, not
+                    // reported yet, it would undo them (for example "on" followed by a new temperature)
+                    resentFields |= updateFields & sentFields;
+                    updateFields |= sentFields;
+                    sentFields = updateFields & ~kSwingStepUpdateMask;   // a step is sent only once
+                    sentAt = millis();
                 }
                 
                 if(updateFields & kOnOffUpdateMask) {
@@ -235,6 +271,8 @@ bool FujiHeatPump::waitForFrame() {
                     ff.economyMode = updateState.economyMode;
                 }
                 
+                if(holdWrite) updateFields = newFields;
+
                 memcpy(&currentState, &ff, sizeof(FujiFrame));
 
             }

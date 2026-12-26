@@ -1,8 +1,8 @@
 #pragma once
 
 // =====================================================================
-//  Fuji-Atom HomeKit - build-time configuration
-//  Everything else (WiFi, pairing code, web password, language) can be
+//  Fuji-Atom - build-time configuration
+//  Everything else (WiFi, web password, language) can be
 //  set at runtime, so the prebuilt binaries work for most installations.
 // =====================================================================
 
@@ -30,7 +30,7 @@
 #define TEMP_MIN            16
 #define TEMP_MAX            30
 
-// After a command from HomeKit or the web page, the state read from the bus
+// After a command from an app or the web page, the state read from the bus
 // is ignored for this long: the indoor unit applies changes a few seconds
 // later, so without it the controls would "bounce back" to the old value.
 #define HK_HOLDOFF_MS       6000
@@ -38,8 +38,9 @@
 // Print bus frames on the serial monitor (115200 baud)
 #define FUJI_DEBUG          false
 
-// Default language of HomeKit names and web pages for a new device: "it" or "en".
-// It can be changed at any time from the web page or with the serial command  @L it|en
+// Default language of the web pages and of the names for a new device:
+// "it", "en", "es", "de" or "fr". Until one is chosen, the web pages follow the browser.
+// It can be changed at any time from the web Settings page or with the serial command  @L it|en|es|de|fr
 #define DEFAULT_LANG        "en"
 
 // Default time zone (POSIX format) for the weekly schedule and the event log: Central Europe.
@@ -47,13 +48,12 @@
 #define TIMEZONE            "CET-1CEST,M3.5.0,M10.5.0/3"
 
 // Web pages: http://<atom-ip>:8080/
-// Default password "fujiatom": change it with the serial command  @P newpassword
+// Default password "fujiatom": change it from the web Settings page
+// or with the serial command  @P newpassword. It is also the password of the setup hotspot (8 to 63 characters).
 #define WEB_PORT            8080
 #define WEB_DEFAULT_PASS    "fujiatom"
 
-// Optional: hard-code WiFi credentials and pairing code.
-// If left commented out, set them from the serial monitor ('W' and 'S')
-// or from the HomeSpan access point (long press on the Atom button).
+// Optional: hard-code WiFi credentials.
+// If left commented out, set WiFi from the hotspot that the Atom opens by itself.
 // #define WIFI_SSID        "MyNetwork"
 // #define WIFI_PASSWORD    "password"
-// #define PAIRING_CODE     "11122333"

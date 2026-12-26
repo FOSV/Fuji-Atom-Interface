@@ -1,15 +1,15 @@
 # Fuji-Atom for Home Assistant
 
 Custom integration that controls the air conditioner through the local API of the
-[Fuji-Atom firmware](../../Firmware/README.md). No cloud, no MQTT broker, and no change to the firmware:
-the HomeKit pairing and the web pages keep working at the same time.
+[Fuji-Atom firmware](../../Firmware/README.md). No cloud and no MQTT broker: the Matter pairings
+and the web pages keep working at the same time.
 
 > **Status:** tested in Home Assistant 2026.10 with a *simulated* Atom that reproduces the firmware API, and with the
 > Matter firmware 3.0.0-beta1 running in an emulator with a simulated indoor unit.
 > **Not tested yet with a real Atom or air conditioner.**
 
-Requires firmware **2.3.0** or later, HomeKit or Matter version. Changing between the two keeps the same
-device and entities in Home Assistant.
+Use it with firmware **3.0.0** or later. It also works with 2.3.0, the last HomeKit version: updating from that one
+keeps the same device and entities in Home Assistant.
 
 ## Install
 
@@ -20,9 +20,10 @@ device and entities in Home Assistant.
    **Add integration → Fuji-Atom** and type its IP address.
 4. Type the password of the Atom's web pages.
 
-With the HomeKit firmware, Home Assistant may also offer the Atom as a *HomeKit Device* when it is not paired with Apple Home. Ignore it:
-that integration would take the HomeKit pairing, which accepts one controller only.
-With the Matter firmware the *Matter* integration is not needed: it exposes fewer functions than this one.
+The *Matter* integration of Home Assistant is not needed: it exposes fewer functions than this one.
+
+With firmware 2.3.0, Home Assistant may also offer the Atom as a *HomeKit Device*. Ignore it: that integration would
+take the HomeKit pairing, which accepts one controller only.
 
 ## What you get
 
@@ -39,7 +40,7 @@ With the Matter firmware the *Matter* integration is not needed: it exposes fewe
 | Unit connection, unit error, error code | Diagnostics |
 | Feature auto-detection, diagnostic log | Disabled by default |
 
-These stay on the Atom's web pages, linked from the device page: optional features, HomeKit pairing, language,
+These stay on the Atom's web pages, linked from the device page: optional features, Matter pairing, language,
 time zone and firmware update.
 
 The state is read every 10 seconds, so a change made on the wired remote can take that long to appear.

@@ -1,7 +1,7 @@
-# Fuji-Atom Interface for [HomeSpan](https://github.com/HomeSpan/HomeSpan) and [ESPHome](https://github.com/esphome/esphome)
+# Fuji-Atom Interface for [Matter](https://csa-iot.org/all-solutions/matter/) and [ESPHome](https://github.com/esphome/esphome)
 
-Control your **Fuji-Electric Air Conditioning Indoor Unit** (with 3-Wires Remote Controller) from
-[HomeKit](https://en.wikipedia.org/wiki/HomeKit) or [Home Assistant](https://www.home-assistant.io/),
+Control your **Fuji-Electric Air Conditioning Indoor Unit** (with 3-Wires Remote Controller) from Apple Home, Alexa,
+[Home Assistant](https://www.home-assistant.io/) and the other Matter systems, or from any browser,
 with an [Atom Lite](https://shop.m5stack.com/collections/m5-controllers/products/atom-lite-esp32-development-kit) (ESP32 based) and this interface board.
 
 <p align="center">
@@ -13,7 +13,7 @@ with an [Atom Lite](https://shop.m5stack.com/collections/m5-controllers/products
 | ------------ | ----- |
 | Order or build the board | [The board](#the-board-v2_rev20), [Bill of Materials](#bill-of-materials), [Assembly](#assembly) |
 | Connect it to the air conditioner | [Connection](#connection) |
-| Install the HomeKit firmware | [Firmware](#firmware), [full guide](Firmware/README.md) |
+| Install the Matter firmware | [Firmware](#firmware), [full guide](Firmware/README.md) |
 | Use it in Home Assistant with all its functions | [Home Assistant integration](custom_components/fuji_atom/README.md) (not tested on a real unit yet) |
 | Find the older boards | [Previous versions](Previous_versions/README.md) |
 
@@ -108,30 +108,33 @@ Complete [Installation Manual of UTY-RNNUM Remote Controller (3-Wires)](https://
 
 ## Firmware
 
-The [`Firmware`](Firmware) folder contains a native HomeKit firmware for the Atom Lite, built on
-[HomeSpan](https://github.com/HomeSpan/HomeSpan) 2.x and the
-[FujiHeatPump](https://github.com/unreality/FujiHeatPump) library.
+The [`Firmware`](Firmware) folder contains a [Matter](https://csa-iot.org/all-solutions/matter/) firmware for the Atom Lite, built on the
+[FujiHeatPump](https://github.com/unreality/FujiHeatPump) library, with its own web app.
 
 <p align="center">
   <img src="Firmware/docs/images/preview.png" alt="Fuji-Atom web interface" width="800">
 </p>
 
-* **HomeKit**: thermostat (Off / Heat / Cool / Auto), fan speed with Auto, Fan only, Dry and Economy, synced with the wired remote
+* **Matter** (new in v3.0.0, instead of HomeKit): thermostat (Off / Heat / Cool / Auto) and fan speed, optional Dry and Economy,
+  synced with the wired remote. Tested with Apple Home and Alexa; Google Home, SmartThings and Home Assistant are not tested yet
+* **Two device types**: thermostat with a separate fan for Apple Home, or a single air conditioner for Alexa
 * **Web interface**: control page for any browser, installable as a web app on iPhone, status page with event log
-* **Timers and weekly schedule** run by the Atom: on/off timers, turn on, turn off or change temperature on chosen days (new in v2.3.0)
+* **Timers and weekly schedule** run by the Atom: on/off timers, turn on, turn off or change temperature on chosen days
+* **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot; up to 5 saved networks
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed after the first installation
-* **HomeKit pairing from the web page**: status, QR code, pairing code, unpair
 * **Optional louver controls** (swing, louver step) for units that support them, enabled by hand or suggested by passive auto-detection (experimental)
-* **Italian and English**
+* **Five languages**: English, Italian, Spanish, German and French
+
+Coming from v2.x (HomeKit)? See [Updating from v2.x](Firmware/README.md#updating-from-v2x): the Atom has to be paired again.
 
 **Quick start**
 
 1. Download `firmware.factory.bin` from the [Releases](https://github.com/FOSV/Fuji-Atom-Interface/releases) page.
 2. Flash it at address `0x0` with the [Espressif web flasher](https://espressif.github.io/esptool-js/) (Chrome or Edge).
-3. Set WiFi and pairing code from the serial monitor (`W`, `S 11122333`) or from the `FujiAtom-XXXX` access point.
-4. Connect the interface to the indoor unit (see [Connection](#connection)) and add the accessory in the Home app.
+3. Join the `FujiAtom-XXXX` hotspot with your phone (password `fujiatom`) and choose your WiFi network.
+4. Connect the interface to the indoor unit (see [Connection](#connection)) and pair it with your app: the QR code is in **Settings** of the web page, `http://<atom-ip>:8080/settings`.
 
-Full instructions, HomeKit behaviour, web interface and troubleshooting: **[Firmware/README.md](Firmware/README.md)**.
+Full instructions, what the apps show, web interface and troubleshooting: **[Firmware/README.md](Firmware/README.md)**.
 
 ## Bill of Materials
 
