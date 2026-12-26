@@ -24,6 +24,7 @@
 #include "web_pages_gz.h"  // web_pages.h compressed by tools/gen_pages.py
 #include "web_icons.h"
 #include "schedule.h"
+#include "patient_web_server.h"
 #include "wifi_manager.h"
 
 #define FW_VERSION "2.4.0"
@@ -1152,7 +1153,7 @@ static void logChanges() {
 // Web server on WEB_PORT: controls, API, login, firmware update, language
 // ------------------------------------------------------------------
 
-static WebServer web(WEB_PORT);
+static PatientWebServer web(WEB_PORT);
 static bool      webStarted = false;
 static String    webPass;
 
@@ -1319,7 +1320,7 @@ static void cmdFeatures(const char *buf) {
   Serial.printf("\n");
 }
 
-static void sendPage(const GzPage &p);
+static void sendPage(const GzPage &p, bool keep = false);
 
 // Language of the web pages: the chosen one or, until there is one, the first
 // language of the browser that the pages have.
@@ -1363,9 +1364,16 @@ static bool auth() {
   return false;
 }
 
+// Language and build of the pages, read by the script that tools/gen_pages.py adds to them
+static void langCookie() {
+  String v = String("fa_c=") + LANG_CODES[pageLang()] + "." PAGES_BUILD;
+  if (web.header("Cookie").indexOf(v) < 0)
+    web.sendHeader("Set-Cookie", v + "; Max-Age=31536000; Path=/; SameSite=Lax");
+}
+
 // API: answer 401 when not authenticated (the page redirects to login)
 static bool authApi() {
-  if (isAuthed()) return true;
+  if (isAuthed()) { langCookie(); return true; }
   web.send(401, "text/plain", "E_AUTH");
   return false;
 }
@@ -1377,7 +1385,7 @@ static bool wifiAllowed() {
 }
 
 static bool wifiAuthApi() {
-  if (wifiAllowed()) return true;
+  if (wifiAllowed()) { langCookie(); return true; }
   web.send(401, "text/plain", "E_AUTH");
   return false;
 }
@@ -1425,27 +1433,24 @@ static void handleManifest() {
   web.send(200, "application/manifest+json", m);
 }
 
-static void sendPage(const GzPage &p) {
-  web.sendHeader("Cache-Control", "no-store");
+// "keep": the browser opens the page again without asking. When firmware or language
+// change, the cookie tells the page to reload itself (see tools/gen_pages.py).
+static void sendPage(const GzPage &p, bool keep) {
+  langCookie();
+  web.sendHeader("Cache-Control", keep ? "private, max-age=31536000" : "no-cache");
+  web.sendHeader("ETag", "\"" PAGES_BUILD "\"");
+  if (web.header("If-None-Match").indexOf(PAGES_BUILD) >= 0) { web.send(304); return; }
   web.sendHeader("Content-Encoding", "gzip");
   web.send_P(200, "text/html; charset=utf-8", (const char *)p.data, p.len);
 }
 
-// The values that change are here, so the pages can stay compressed
-static void handlePageJs() {
-  int l = pageLang();
-  String j = String("const PL='") + LANG_CODES[l] + "',PN='" + ACC_NAME[l] + "',PA='" + APP_NAME[l] +
-             "',PV='" FW_VERSION "';" + PAGE_JS;
-  web.sendHeader("Cache-Control", "no-store");
-  web.send(200, "text/javascript; charset=utf-8", j);
-}
-
-static void handleControlPage() { if (auth()) sendPage(CONTROL_PAGE); }
+static void handleControlPage() { if (auth()) sendPage(CONTROL_PAGE, true); }
 static void handleUpdatePage()  { if (auth()) sendPage(UPDATE_PAGE); }
 
 static void handleLang() {
   if (!auth()) return;
   saveLang(langOf(web.arg("l")));
+  langCookie();
   String r = web.arg("r");
   web.sendHeader("Location", (r.startsWith("/") && !r.startsWith("//")) ? r : "/");
   web.send(302);
@@ -1663,7 +1668,19 @@ static String jsonStr(const char *s) {
   return o + "\"";
 }
 
-static void handleWifiPage() { if (wifiAllowed() || auth()) sendPage(WIFI_PAGE); }
+// The language is also in the address, because the window that phones open on a
+// hotspot may not keep cookies. For the same reason the browser does not keep this page.
+static void handleWifiPage() {
+  if (!wifiAllowed() && !auth()) return;
+  const char *l = LANG_CODES[pageLang()];
+  if (web.arg("l") != l) {
+    web.sendHeader("Location", String("/wifi?l=") + l);
+    web.sendHeader("Cache-Control", "no-store");
+    web.send(302);
+    return;
+  }
+  sendPage(WIFI_PAGE);
+}
 
 // GET /api/wifi   (use=1: the page has just been opened)
 static void handleWifiGet() {
@@ -1803,8 +1820,8 @@ static void handleUpdateDone() {
 static void startWeb() {
   if (webStarted) return;
   webToken = loadToken();
-  const char *hdrs[] = {"Cookie", "Accept-Language"};
-  web.collectHeaders(hdrs, 2);
+  const char *hdrs[] = {"Cookie", "Accept-Language", "If-None-Match"};
+  web.collectHeaders(hdrs, 3);
   web.on("/login",     HTTP_GET,  handleLoginPage);
   web.on("/login",     HTTP_POST, handleLoginPost);
   web.on("/logout",    HTTP_GET,  handleLogout);
@@ -1816,15 +1833,14 @@ static void startWeb() {
   web.on("/",          HTTP_GET,  handleControlPage);
   web.on("/api/state", HTTP_GET,  handleState);
   web.on("/api/set",   HTTP_POST, handleSet);
-  web.on("/schedule",     HTTP_GET,  []() { if (auth()) sendPage(SCHEDULE_PAGE); });
+  web.on("/schedule",     HTTP_GET,  []() { if (auth()) sendPage(SCHEDULE_PAGE, true); });
   web.on("/api/schedule", HTTP_GET,  handleScheduleGet);
   web.on("/api/schedule", HTTP_POST, handleSchedulePost);
   web.on("/api/timer",    HTTP_POST, handleTimer);
-  web.on("/page.js",   HTTP_GET,  handlePageJs);
   web.on("/lang",      HTTP_GET,  handleLang);
   web.on("/update",    HTTP_GET,  handleUpdatePage);
   web.on("/update",    HTTP_POST, handleUpdateDone, handleUpdateUpload);
-  web.on("/settings",  HTTP_GET,  []() { if (auth()) sendPage(SETTINGS_PAGE); });
+  web.on("/settings",  HTTP_GET,  []() { if (auth()) sendPage(SETTINGS_PAGE, true); });
   web.on("/wifi",      HTTP_GET,  handleWifiPage);
   web.on("/api/wifi",  HTTP_GET,  handleWifiGet);
   web.on("/api/wifi",  HTTP_POST, handleWifiPost);
@@ -1893,6 +1909,7 @@ void setup() {
   new SpanUserCommand('F', "[swing|louver|auto|diag 1|0] - optional features, auto-detection, diagnostic log", cmdFeatures);
 
   homeSpan.begin(Category::AirConditioners, accName(), "FujiAtom", "Fuji-Atom HK");
+  WiFi.setSleep(false);          // answer at once: with power saving every request waits for the radio to wake up
 
   new SpanAccessory();
     new Service::AccessoryInformation();

@@ -1,7 +1,7 @@
 #pragma once
 // Web pages served on WEB_PORT.
 // tools/gen_pages.py compresses them at build time and fills the placeholders
-// %LANG% %NAME% %APP% %VER% %TMIN% %TMAX%: the first four come from /page.js.
+// %LANG% %NAME% %APP% %VER% %TMIN% %TMAX%. The language comes from the cookie fa_c or from ?l=.
 // Texts are in five languages (TX): keep the same keys in all of them.
 
 // ------------------------------------------------------------------

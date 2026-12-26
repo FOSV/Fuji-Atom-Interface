@@ -523,6 +523,7 @@ pio device monitor                     # serial monitor
 ```
 
 The web pages are in `include/web_pages.h`. The build compresses them with `tools/gen_pages.py`.
+The browser keeps the pages and asks the Atom only for the data. After a firmware update or a language change they reload by themselves.
 
 The binaries are in `.pio/build/<env>/`: `firmware.bin` and `firmware.factory.bin`.
 
@@ -552,6 +553,7 @@ Firmware/
 ├── include/
 │   ├── config.h        build options
 │   ├── web_pages.h     HTML/CSS/JS of the web pages
+│   ├── patient_web_server.h  web server that ignores idle connections
 │   ├── wifi_manager.h saved networks, automatic hotspot
 │   ├── wifi_known.h   list of saved networks
 │   ├── schedule.h      weekly schedule: format and date logic

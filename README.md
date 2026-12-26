@@ -122,7 +122,7 @@ The [`Firmware`](Firmware) folder contains a native HomeKit firmware for the Ato
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed after the first installation
 * **HomeKit pairing from the web page**: status, QR code, pairing code, unpair
 * **Optional louver controls** (swing, louver step) for units that support them, enabled by hand or suggested by passive auto-detection (experimental)
-* **Five languages**: English, Italian, Spanish, German and French (new in v2.3.2)
+* **Five languages**: English, Italian, Spanish, German and French (new in v2.3.3)
 
 **Quick start**
 

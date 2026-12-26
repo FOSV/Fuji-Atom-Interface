@@ -19,7 +19,7 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <WebServer.h>
+#include <patient_web_server.h>
 #include <DNSServer.h>
 #include "wifi_known.h"
 
@@ -160,7 +160,7 @@ private:
   const char *_apName = "";
   String      _apPass, _openPass, _target;
   DNSServer   _dns;
-  WebServer  *_portal = nullptr;
+  PatientWebServer *_portal = nullptr;
 
   State    _st = WAIT;
   uint32_t _stAt = 0, _waitMs = 0;
@@ -261,7 +261,7 @@ private:
 
   // Port 80 of the hotspot: every address leads to the WiFi page
   void openPortal() {
-    _portal = new WebServer(80);
+    _portal = new PatientWebServer(80);
     _portal->onNotFound([this]() {
       _portal->sendHeader("Location", _target);
       _portal->sendHeader("Cache-Control", "no-store");

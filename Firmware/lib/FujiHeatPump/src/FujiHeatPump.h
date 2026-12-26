@@ -88,6 +88,7 @@ class FujiHeatPump
     
     byte            updateFields = 0;      // [Fuji-Atom] was not initialized: random writes after power on
     byte            sentFields = 0;        // [Fuji-Atom] fields sent and not yet reported by the unit
+    byte            resentFields = 0;      // [Fuji-Atom] of these, the ones sent again before the unit reported them
     unsigned long   sentAt = 0;
     byte            heldWrites = 0;        // [Fuji-Atom] writes put off because of a frame without a mode
     bool            holdWrite = false;
