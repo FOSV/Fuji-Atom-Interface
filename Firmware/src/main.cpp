@@ -119,9 +119,12 @@ static void queueCmd(uint8_t mask, F apply) {
   if (xSemaphoreTake(mtx, pdMS_TO_TICKS(200)) == pdTRUE) {
     apply(pending);
 #ifdef USE_MATTER
-    // remember what was asked, see readWanted()
+    // Matter sends mode, temperature and fan as separate commands: repeat the latest ones too.
+    // The bus library does it only for the fields that the unit has not confirmed, and "off"
+    // soon after "on" looks confirmed by the old state: the next command turned the unit on again.
     if (millis() - lastHkWrite >= HK_HOLDOFF_MS) recentMask = 0;
     recentMask |= mask & ~kSwingStepUpdateMask;
+    mask |= recentMask;
 #endif
     pendingMask |= mask;
     lastHkWrite = millis();
