@@ -1098,7 +1098,7 @@ const TX={
   error:{password:'Collegamento rifiutato: controlla la password.',absent:'Nessuna rete salvata trovata. L\'Atom continua a cercarle.',other:'Collegamento non riuscito. L\'Atom riproverà da solo.','':'Scegli la tua rete e scrivi la password.'},
   absent1:()=>'Rete non trovata. L\'Atom usa solo WiFi a 2,4 GHz: controlla il nome.',
   bad:'La password deve avere almeno 8 caratteri, oppure essere vuota per una rete aperta.',full:'Hai già 5 reti salvate: rimuovine una.',
-  ok:'Rete salvata',lost:'Connessione con l\'Atom persa. Se l\'hotspot non compare più, si è collegato alla tua rete.',
+  ok:'Rete salvata. La password non è stata controllata, perché l\'Atom è già collegato a un\'altra rete',fail:'Collegamento non riuscito.',nosave:'La rete non è stata salvata.',lost:'Connessione con l\'Atom persa. Se l\'hotspot non compare più, si è collegato alla tua rete.',
   ap:n=>'Dopo l\'accensione, se non trova nessuna rete salvata, l\'Atom apre l\'hotspot '+n+'. ',
   apSame:'La password è la stessa di queste pagine.',apDef:'La password è fujiatom, perché quella di queste pagine ha meno di 8 caratteri o contiene lettere accentate.'},
  en:{add:'Add a network',name:'Network name',pwd:'Password',show:'Show password',hide:'Hide password',
@@ -1111,7 +1111,7 @@ const TX={
   error:{password:'Connection refused: check the password.',absent:'No saved network found. The Atom keeps looking for them.',other:'Connection failed. The Atom will try again by itself.','':'Choose your network and type the password.'},
   absent1:()=>'Network not found. The Atom uses 2.4 GHz WiFi only: check the name.',
   bad:'The password must have at least 8 characters, or be empty for an open network.',full:'You already have 5 saved networks: remove one.',
-  ok:'Network saved',lost:'Connection with the Atom lost. If the hotspot is gone, it has joined your network.',
+  ok:'Network saved. The password was not checked, because the Atom is already connected to another network',fail:'Connection failed.',nosave:'The network was not saved.',lost:'Connection with the Atom lost. If the hotspot is gone, it has joined your network.',
   ap:n=>'After power on, if it finds no saved network, the Atom opens the hotspot '+n+'. ',
   apSame:'Its password is the same as these pages.',apDef:'Its password is fujiatom, because the one of these pages is shorter than 8 characters or has accented letters.'},
  es:{add:'Añadir una red',name:'Nombre de la red',pwd:'Contraseña',show:'Mostrar contraseña',hide:'Ocultar contraseña',
@@ -1124,7 +1124,7 @@ const TX={
   error:{password:'Conexión rechazada: comprueba la contraseña.',absent:'No se ha encontrado ninguna red guardada. El Atom sigue buscando.',other:'La conexión ha fallado. El Atom lo intentará de nuevo solo.','':'Elige tu red y escribe la contraseña.'},
   absent1:()=>'Red no encontrada. El Atom solo usa WiFi de 2,4 GHz: comprueba el nombre.',
   bad:'La contraseña debe tener al menos 8 caracteres, o estar vacía para una red abierta.',full:'Ya tienes 5 redes guardadas: elimina una.',
-  ok:'Red guardada',lost:'Conexión con el Atom perdida. Si el punto de acceso ya no aparece, se ha conectado a tu red.',
+  ok:'Red guardada. La contraseña no se ha comprobado, porque el Atom ya está conectado a otra red',fail:'La conexión ha fallado.',nosave:'La red no se ha guardado.',lost:'Conexión con el Atom perdida. Si el punto de acceso ya no aparece, se ha conectado a tu red.',
   ap:n=>'Al encenderse, si no encuentra ninguna red guardada, el Atom abre el punto de acceso '+n+'. ',
   apSame:'La contraseña es la misma de estas páginas.',apDef:'La contraseña es fujiatom, porque la de estas páginas tiene menos de 8 caracteres o contiene letras acentuadas.'},
  de:{add:'Netzwerk hinzufügen',name:'Name des Netzwerks',pwd:'Passwort',show:'Passwort anzeigen',hide:'Passwort verbergen',
@@ -1137,7 +1137,7 @@ const TX={
   error:{password:'Verbindung abgelehnt: Prüfe das Passwort.',absent:'Kein gespeichertes Netzwerk gefunden. Der Atom sucht weiter.',other:'Verbindung fehlgeschlagen. Der Atom versucht es selbst erneut.','':'Wähle dein Netzwerk und gib das Passwort ein.'},
   absent1:()=>'Netzwerk nicht gefunden. Der Atom nutzt nur WLAN mit 2,4 GHz: Prüfe den Namen.',
   bad:'Das Passwort braucht mindestens 8 Zeichen oder bleibt bei einem offenen Netzwerk leer.',full:'Du hast schon 5 Netzwerke gespeichert: Entferne eines.',
-  ok:'Netzwerk gesichert',lost:'Verbindung zum Atom verloren. Ist der Hotspot weg, hat er sich mit deinem Netzwerk verbunden.',
+  ok:'Netzwerk gesichert. Das Passwort wurde nicht geprüft, weil der Atom schon mit einem anderen Netzwerk verbunden ist',fail:'Verbindung fehlgeschlagen.',nosave:'Das Netzwerk wurde nicht gesichert.',lost:'Verbindung zum Atom verloren. Ist der Hotspot weg, hat er sich mit deinem Netzwerk verbunden.',
   ap:n=>'Findet der Atom nach dem Einschalten kein gespeichertes Netzwerk, öffnet er den Hotspot '+n+'. ',
   apSame:'Das Passwort ist dasselbe wie für diese Seiten.',apDef:'Das Passwort ist fujiatom, weil das dieser Seiten weniger als 8 Zeichen oder Umlaute oder Akzente enthält.'},
  fr:{add:"Ajouter un réseau",name:"Nom du réseau",pwd:"Mot de passe",show:"Afficher le mot de passe",hide:"Masquer le mot de passe",
@@ -1150,7 +1150,7 @@ const TX={
   error:{password:"Connexion refusée : vérifiez le mot de passe.",absent:"Aucun réseau enregistré trouvé. L'Atom continue à chercher.",other:"Échec de la connexion. L'Atom réessaiera tout seul.","":"Choisissez votre réseau et saisissez le mot de passe."},
   absent1:()=>"Réseau introuvable. L'Atom utilise seulement le Wi-Fi 2,4 GHz : vérifiez le nom.",
   bad:"Le mot de passe doit avoir au moins 8 caractères, ou être vide pour un réseau ouvert.",full:"Vous avez déjà 5 réseaux enregistrés : supprimez-en un.",
-  ok:"Réseau enregistré",lost:"Connexion avec l'Atom perdue. Si le point d'accès n'apparaît plus, il s'est connecté à votre réseau.",
+  ok:"Réseau enregistré. Le mot de passe n'a pas été vérifié, car l'Atom est déjà connecté à un autre réseau",fail:"Échec de la connexion.",nosave:"Le réseau n'a pas été enregistré.",lost:"Connexion avec l'Atom perdue. Si le point d'accès n'apparaît plus, il s'est connecté à votre réseau.",
   ap:n=>"Après la mise sous tension, s'il ne trouve aucun réseau enregistré, l'Atom ouvre le point d'accès "+n+". ",
   apSame:"Le mot de passe est le même que pour ces pages.",apDef:"Le mot de passe est fujiatom, car celui de ces pages a moins de 8 caractères ou contient des lettres accentuées."}
 }[LANG];
@@ -1159,7 +1159,7 @@ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
 $('back').ariaLabel={it:'Indietro',en:'Back',es:'Atrás',de:'Zurück',fr:'Retour'}[LANG];
 $('show').textContent=TX.show;
 $('show').onclick=()=>{const h=$('pwd').type=='password';$('pwd').type=h?'text':'password';$('show').textContent=h?TX.hide:TX.show};
-let st=null,misses=0,drawn='',tried='';
+let st=null,misses=0,drawn='',told='';
 function msg(t,ok){$('msg').textContent=t;$('msg').className=ok?'ok':'err'}
 async function api(p){
  const r=p&&p!='use'?await fetch('/api/wifi',{method:'POST',body:new URLSearchParams(p)}):await fetch('/api/wifi'+(p?'?use=1':''),{cache:'no-store'});
@@ -1170,7 +1170,10 @@ function render(){
  $('dot').className='dot '+(up?'ok':'no');
  $('stat').textContent=up?TX.on(st.ssid):ing?TX.ing(st.ssid):TX.off;
  $('sub').textContent=up?(st.hotspot?TX.addr('http://'+st.ip+':'+st.port+'/'):st.ip):ing?(st.hotspot?TX.ingD:''):
-  st.error=='absent'&&tried?TX.absent1():TX.error[st.error];
+  st.rejected?'':TX.error[st.error];
+ // the network just tried was refused: tell it next to the password
+ if(st.rejected&&!up&&!ing){const f=st.rejected+': '+(st.error=='absent'?TX.absent1():st.error=='password'?TX.error.password:TX.fail)+' '+TX.nosave;
+  if(told!=f){told=f;msg(f);if(!$('ssid').value)$('ssid').value=st.rejected}}
  $('go').textContent=up?TX.save:TX.join;$('go').disabled=ing;
  $('scan').textContent=st.scanning?TX.scanning:TX.scan;$('scan').disabled=st.scanning||ing;
  $('apNote').textContent=TX.ap(st.ap)+(st.apDefault?TX.apDef:TX.apSame);
@@ -1206,7 +1209,7 @@ $('f').onsubmit=async e=>{e.preventDefault();
  msg('');$('go').disabled=true;
  try{const r=await api({ssid:s,pwd:p});
   if(!r.ok){msg((await r.text())=='E_FULL'?TX.full:TX.bad);$('go').disabled=false;return}
-  tried=s;$('pwd').value='';
+  told='';$('pwd').value='';
   if(st&&st.state=='connected')msg(TX.ok,1);
   load()}
  catch(e){$('go').disabled=false}};

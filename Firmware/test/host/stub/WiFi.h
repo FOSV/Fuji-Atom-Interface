@@ -33,6 +33,7 @@ struct FakeWiFi {
   void scanDelete() { found.clear(); }
   int  scanNetworks(bool, bool) { scanWhileJoining |= joining; scans++; scanBusy = true; scanEnd = fakeMs + 3000; return WIFI_SCAN_RUNNING; }
   int  scanComplete() { return scanBusy ? WIFI_SCAN_RUNNING : (int)found.size(); }
+  String SSID() { return cur; }
   String SSID(int i) { return found[i].hidden ? String("") : found[i].ssid; }
   int  RSSI(int i) { return found[i].rssi; }
   int  encryptionType(int i) { return found[i].pwd.empty() ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK; }

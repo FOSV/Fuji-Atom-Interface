@@ -10,6 +10,8 @@ FakeWiFi WiFi;
 static int fails = 0, checks = 0;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 
+static WifiManager *mgr;
+
 struct Sim {
   std::unique_ptr<WifiManager> m{new WifiManager};
   Sim(std::vector<Router> air, std::vector<std::pair<const char *, const char *>> saved, bool openNow = false, uint32_t t0 = 1000) {
@@ -18,10 +20,18 @@ struct Sim {
     WiFi.STA.w = &WiFi;
     WiFi.air = air;
     for (auto &s : saved) wifiPut(m->known, s.first, s.second);
+    mgr = m.get();
+    m->onJoined = [](const WifiNet &w) { wifiPut(mgr->known, w.ssid, w.pwd); };       // as main.cpp does
     m->begin("FujiAtom-TEST", "fujiatom", 8080, "/wifi", openNow);
   }
   // HomeSpan needs port 80 as soon as WiFi is up, and the radio does one thing at a time
   ~Sim() { CHECK(!WiFi.portalOpenAtJoin && !WiFi.scanWhileJoining); }
+  void join(const char *ssid, const char *pwd) {
+    WifiNet w = {};
+    strcpy(w.ssid, ssid);
+    strcpy(w.pwd, pwd);
+    m->join(w);
+  }
   void run(uint32_t sec) { for (uint32_t i = 0; i < sec * 20; i++) { fakeMs += 50; WiFi.step(); m->tick(); } }
   // seconds until the condition, or -1
   template <class F> int until(F f, int maxSec) { for (int i = 0; i < maxSec; i++) { if (f()) return i; run(1); } return f() ? maxSec : -1; }
@@ -55,7 +65,7 @@ int main() {
     // the phone saves the network: it connects, the hotspot closes after a minute
     WiFi.stations = 1;
     s.m->used();
-    s.m->join(wifiPut(s.m->known, "Home", "password1"));
+    s.join("Home", "password1");
     CHECK(s.m->connecting());
     int t = s.until(up, 30);
     CHECK(t >= 0 && t < 8 && WiFi.ap);
@@ -66,14 +76,33 @@ int main() {
     Sim s({home}, {});
     s.run(5);
     WiFi.stations = 1; s.m->used();
-    s.m->join(wifiPut(s.m->known, "Home", "wrongpass"));
+    s.join("Home", "wrongpass");
     s.run(12);
     CHECK(s.m->error() == WifiManager::ERR_PASSWORD && WiFi.ap && WiFi.portals == 1 && !s.m->connecting());
+    CHECK(!s.m->known.n && !strcmp(s.m->rejected(), "Home"));                       // not saved
     int j = WiFi.joins;
     s.run(200); CHECK(WiFi.joins == j);              // paused: the page is in use
     s.m->used();
-    s.m->join(wifiPut(s.m->known, "Home", "password1"));
+    s.join("Home", "password1");
     CHECK(s.until(up, 30) >= 0);
+  }
+  { // a wrong password does not replace the one already saved; a right one does
+    Sim s({other}, {{"Home", "password1"}, {"Office", "oldpassword"}});
+    s.run(30); WiFi.stations = 1; s.m->used();
+    WiFi.air = {office};
+    s.join("Office", "wrongpass"); s.run(12);
+    CHECK(s.m->known.n == 2 && !strcmp(s.m->known.item[1].pwd, "oldpassword") && !strcmp(s.m->rejected(), "Office"));
+    s.m->used(); s.join("Office", "password2");
+    CHECK(!s.m->rejected()[0] && s.until(up, 30) >= 0);
+    CHECK(s.m->known.n == 2 && !strcmp(s.m->known.item[1].pwd, "password2"));
+  }
+  { // a refused network does not stop the search of the saved ones for ever
+    Sim s({other}, {{"Home", "password1"}});
+    s.run(30); WiFi.stations = 1; s.m->used();
+    s.join("Neighbour", "wrongpass"); s.run(30);
+    CHECK(s.m->known.n == 1 && s.m->error() == WifiManager::ERR_PASSWORD);
+    WiFi.air = {home};
+    CHECK(s.until(up, 400) >= 0 && WiFi.cur == "Home");
   }
   { // saved and visible: connects, never opens the hotspot; strongest first
     Sim s({other, home, office}, {{"Home", "password1"}, {"Office", "password2"}});

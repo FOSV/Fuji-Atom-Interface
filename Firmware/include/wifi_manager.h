@@ -35,6 +35,7 @@ public:
   int      nSeen = 0;
 
   void (*onHotspot)(bool open) = nullptr;     // called after the hotspot opens or closes
+  void (*onJoined)(const WifiNet &w) = nullptr;   // the network of join() works: to be saved
 
   // pagePath: page opened by the captive portal, on port pagePort
   void begin(const char *apName, const char *apPass, uint16_t pagePort, const char *pagePath, bool openNow) {
@@ -62,7 +63,12 @@ public:
     bool scanEnded = pollScan();
 
     if (connected()) {
-      if (!_wasUp) { _wasUp = _everUp = true; _upAt = millis(); _err = ERR_NONE; _rounds = 0; _single = -1; }
+      if (!_wasUp) {
+        _wasUp = _everUp = true; _upAt = millis(); _err = ERR_NONE; _rounds = 0;
+        if (_new == TRYING && WiFi.SSID() == _cand.ssid && onJoined) onJoined(_cand);
+        _new = NONE;
+        _rejected[0] = 0;
+      }
       _st = WAIT;
       // the phone in use on the hotspot has one minute to read the new address
       if (_ap && (!WiFi.softAPgetStationNum() || millis() - _upAt > 60000)) closeHotspot();
@@ -75,19 +81,17 @@ public:
       case WAIT:
         if (_scanAsked && !_scanning) startScan();
         if (_scanning) break;
-        if (_single >= 0) {
+        if (_new == ASKED) {
           if (millis() - _stAt < _waitMs) break;
-          _order[0] = _single;
-          _nOrder = 1;
-          _roundVisible = true;                // chosen by the user
-          _single = -1;
-          tryNet(0);
+          _new = TRYING;
+          tryNet(_cand);
           break;
         }
         if (millis() - _stAt < _waitMs) break;
         if (!known.n) { openHotspot(); wait(5000); break; }
         if (!inUse()) _hold = false;
         if (_hold) break;
+        _rejected[0] = 0;
         WiFi.disconnect();
         _st = SCAN;
         startScan();
@@ -102,7 +106,7 @@ public:
         if (!visible && _ap && (inUse() || WiFi.softAPgetStationNum()) && ++_quiet < 4) { wait(30000); break; }
         _quiet = 0;
         if (!visible) openHotspot();
-        if (_nOrder) tryNet(0); else wait(0);
+        if (_nOrder) tryNet(known.item[_order[_idx = 0]]); else wait(0);
         break;
       }
 
@@ -110,11 +114,20 @@ public:
         uint32_t now = millis();
         bool failed = _failReason && now - _failAt > 4000;
         if (!failed && now - _stAt < 20000) break;
+        if (_new == TRYING) {                  // refused: forget it
+          _err = errorOf(_failReason);
+          strcpy(_rejected, _cand.ssid);
+          _new = NONE;
+          _hold = true;                        // whoever is on the page has to correct the password
+          WiFi.disconnect();
+          wait(30000);
+          break;
+        }
         // the reason of a visible network is more useful than "not found" of the others
         Error e = errorOf(_failReason);
         if (e != ERR_ABSENT || _nOrder == 1 || _err == ERR_NONE) _err = e;
         WiFi.disconnect();
-        if (_idx + 1 < _nOrder) { tryNet(_idx + 1); break; }
+        if (_idx + 1 < _nOrder) { tryNet(known.item[_order[++_idx]]); break; }
         if (_rounds < 255) _rounds++;
         if (_roundVisible && _rounds >= 2) openHotspot();
         if (_roundVisible) _hold = true;       // whoever is on the page has to correct the password
@@ -123,16 +136,18 @@ public:
       }
     }
     // reopened one second after an attempt, when a late connection can no longer arrive
-    if (_ap && !_portal && !_everUp && _st == WAIT && _single < 0 && millis() - _stAt > 1000) openPortal();
+    if (_ap && !_portal && !_everUp && _st == WAIT && _new == NONE && millis() - _stAt > 1000) openPortal();
   }
 
   // Tell that somebody is using the WiFi page, for the next 5 minutes
   void used() { _usedAt = millis(); _usedOnce = true; }
 
-  // Join this saved network now. When already connected it stays saved for later.
-  void join(int i) {
+  // Try this network now. It is not in the list: onJoined() is called if it works.
+  void join(const WifiNet &w) {
     if (connected()) return;
-    _single = i;
+    _cand = w;
+    _new = ASKED;
+    _rejected[0] = 0;
     _err = ERR_NONE;
     if (_st == TRY) WiFi.disconnect();
     wait(700);                       // let the answer reach the phone first
@@ -141,7 +156,7 @@ public:
   bool remove(const char *ssid) {
     if (!wifiRemove(known, ssid)) return false;
     // indexes have changed: start again
-    _single = -1;
+    if (_new != NONE) return true;
     if (!connected()) { if (_st == TRY) WiFi.disconnect(); wait(1000); }
     return true;
   }
@@ -151,11 +166,14 @@ public:
   // The status alone is not enough: Arduino leaves it on "connected" when the router
   // ends the connection with reason 2 (authentication expired)
   bool connected() const { return WiFi.status() == WL_CONNECTED && WiFi.STA.hasIP(); }
-  bool connecting() const { return !connected() && (_st == TRY || _single >= 0); }
+  bool connecting() const { return !connected() && (_st == TRY || _new != NONE); }
+  // Name of the last network of join() that did not work, or ""
+  const char *rejected() const { return _rejected; }
   bool hotspot() const  { return _ap; }
   Error error() const   { return _err; }
   const char *trying() const {
-    int i = _single >= 0 ? _single : (_st == TRY ? _order[_idx] : -1);
+    if (_new != NONE) return _cand.ssid;
+    int i = _st == TRY ? _order[_idx] : -1;
     return i >= 0 && i < known.n ? known.item[i].ssid : "";
   }
   // Is this client connected through the hotspot?
@@ -175,7 +193,10 @@ private:
   State    _st = WAIT;
   uint32_t _stAt = 0, _waitMs = 0;
   uint8_t  _order[WIFI_KNOWN_MAX] = {};
-  int      _nOrder = 0, _idx = 0, _single = -1;
+  int      _nOrder = 0, _idx = 0;
+  enum New : uint8_t { NONE, ASKED, TRYING } _new = NONE;
+  WifiNet  _cand = {};                  // network of join(), not saved yet
+  char     _rejected[33] = "";
   uint8_t  _rounds = 0;
   bool     _roundVisible = false;
   bool     _hold = false;               // no search while the WiFi page is in use
@@ -204,13 +225,11 @@ private:
     }
   }
 
-  void tryNet(int idx) {
+  void tryNet(const WifiNet &w) {
     closePortal();
-    _idx = idx;
     _failReason = 0;
     _st = TRY;
     _stAt = millis();
-    const WifiNet &w = known.item[_order[idx]];
     WiFi.begin(w.ssid, w.pwd);
   }
 

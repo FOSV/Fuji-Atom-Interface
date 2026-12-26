@@ -94,6 +94,7 @@ Choose one of the two ways.
 2. Join it with your phone. The password is the one of the web pages: **`fujiatom`** until you change it.
 3. The WiFi page opens by itself. If it does not, open `http://10.47.80.1:8080/wifi`.
 4. Choose your network, type its password and tap **Connect**. The Atom uses 2.4 GHz WiFi only.
+   The network is saved only if the connection works: with a wrong password the page tells you and nothing is saved.
 5. When it is connected, the page shows the new address of the Atom and the hotspot closes by itself.
 
 Then open **Settings** on the web page and change the password: `fujiatom` is public, and it also opens the hotspot.
@@ -117,7 +118,7 @@ Open a serial monitor at **115200 baud** that sends a newline after each line
 ### Saved networks and hotspot
 
 - The Atom keeps up to **5 networks** and joins the visible one with the strongest signal. Hidden networks work too.
-  Add or remove them in **Settings → WiFi**.
+  Add or remove them in **Settings → WiFi**. While the Atom is connected, the password of a network you add is not checked.
 - **After power on** the hotspot opens if there is no saved network, if none is found, or if the saved ones
   refuse the connection twice (for example because the router password has changed).
 - With the hotspot open, the Atom keeps looking for the saved networks and closes it as soon as it connects.
@@ -425,7 +426,8 @@ max 1440); `GET /api/schedule`; `POST /api/schedule` with `on=0|1`, `items=...` 
 `/api/state` also returns `clock`, `timer` (seconds left) and `week` (next event).
 
 WiFi endpoints: `GET /api/wifi` (state, saved and visible networks, never the passwords) and `POST /api/wifi` with
-`ssid=<name>&pwd=<password>`, `remove=<name>` or `scan=1`.
+`ssid=<name>&pwd=<password>`, `remove=<name>` or `scan=1`. From the hotspot a network is saved only after a successful
+connection: otherwise `rejected` has its name and `error` the reason.
 
 `POST /api/password` with `cur=<current>&new=<new>` changes the password and returns a new cookie.
 

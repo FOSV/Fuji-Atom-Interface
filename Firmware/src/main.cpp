@@ -36,7 +36,7 @@
 #include "wifi_manager.h"
 
 #ifdef USE_MATTER
-#define FW_VERSION "3.0.0-beta5"
+#define FW_VERSION "3.0.0-beta6"
 #else
 #define FW_VERSION "2.4.0"
 #endif
@@ -997,6 +997,14 @@ static void requestHotspot() {
   ESP.restart();
 }
 
+// A network chosen in the WiFi page is saved only now that it works
+static void onWifiJoined(const WifiNet &w) {
+  if (wifiPut(wifi.known, w.ssid, w.pwd) < 0) return;
+  saveWifiList();
+  syncHomeSpanWifi(w);
+  WEBLOG("%s", TR("Rete WiFi salvata", "WiFi network saved"));
+}
+
 static void startWifi() {
   Preferences pr;
   pr.begin("fujiatom", false);
@@ -1004,6 +1012,7 @@ static void startWifi() {
   if (openNow) pr.remove("hotspot");
   pr.end();
   wifi.onHotspot = onHotspot;
+  wifi.onJoined = onWifiJoined;
   wifi.begin(apName, webPassFitsHotspot() ? webPass.c_str() : WEB_DEFAULT_PASS, WEB_PORT, "/wifi", openNow);
 }
 
@@ -1459,6 +1468,7 @@ static void handleWifiGet() {
   j += ",\"ip\":\"" + (up ? WiFi.localIP().toString() : String("")) + "\"";
   j += ",\"port\":" + String(WEB_PORT);
   j += ",\"error\":\"" + String(ERR[wifi.error()]) + "\"";
+  j += ",\"rejected\":" + jsonStr(wifi.rejected());
   j += ",\"hotspot\":" + String(wifi.hotspot() ? "true" : "false");
   j += ",\"ap\":" + jsonStr(apName);
   j += ",\"apDefault\":" + String(webPassFitsHotspot() ? "false" : "true");
@@ -1493,12 +1503,18 @@ static void handleWifiPost() {
   if (web.hasArg("ssid")) {
     String s = web.arg("ssid"), p = web.arg("pwd");
     if (!wifiValid(s.c_str(), p.c_str())) { web.send(400, "text/plain", "E_WIFI"); return; }
-    int i = wifiPut(wifi.known, s.c_str(), p.c_str());
-    if (i < 0) { web.send(409, "text/plain", "E_FULL"); return; }
-    saveWifiList();
-    if (!hsWifi.ssid[0] || s == hsWifi.ssid) syncHomeSpanWifi(wifi.known.item[i]);
-    WEBLOG("%s", TR("Rete WiFi salvata", "WiFi network saved"));
-    wifi.join(i);
+    if (wifi.known.n == WIFI_KNOWN_MAX && wifiFind(wifi.known, s.c_str()) < 0) { web.send(409, "text/plain", "E_FULL"); return; }
+    WifiNet w = {};
+    strcpy(w.ssid, s.c_str());
+    strcpy(w.pwd, p.c_str());
+    if (wifi.connected()) {            // it cannot be tried without leaving the network in use
+      wifiPut(wifi.known, w.ssid, w.pwd);
+      saveWifiList();
+      if (s == hsWifi.ssid) syncHomeSpanWifi(w);
+      WEBLOG("%s", TR("Rete WiFi salvata, password non verificata", "WiFi network saved, password not verified"));
+    } else {
+      wifi.join(w);
+    }
   }
   web.send(200, "application/json", "{\"ok\":true}");
 }
