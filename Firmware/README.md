@@ -357,7 +357,8 @@ Good to know:
   Until you choose one, the web pages follow the language of the browser. The event log and the status page
   are in Italian or English only
 - **Time zone** used by the weekly schedule and the event log
-- **Main page**: show or hide the chart of today, for every device
+- **Main page**: show or hide the chart of today. Each phone or computer has its own choice, kept for one year in a cookie.
+  Safari and the app on the Home Screen of the iPhone count as two devices
 - **Matter**: pairing status and paired systems, QR code and pairing code, *Add another system*, device type, *Dry* and
   *Economy* outlets, *Remove all Matter pairings*
 - **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
@@ -435,7 +436,7 @@ connection: otherwise `rejected` has its name and `error` the reason.
 `POST /api/password` with `cur=<current>&new=<new>` changes the password and returns a new cookie.
 
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
-or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `today=0|1`, `reset=1`,
+or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`, `today=0|1` (a cookie, only for who asks),
 `tz=<POSIX time zone>`.
 `/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state,
 `fw` (firmware version) and `id` (MAC address of the board, 12 hexadecimal digits).

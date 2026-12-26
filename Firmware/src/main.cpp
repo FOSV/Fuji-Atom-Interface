@@ -30,7 +30,7 @@
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.1.0-beta3"
+#define FW_VERSION "3.1.0-beta4"
 
 // ------------------------------------------------------------------
 // Language of the web pages and of the names, stored in NVS.
@@ -175,7 +175,6 @@ static Feature features[F_COUNT] = {
 
 static bool autoDetect = true;
 static bool diagLog    = false;
-static bool todayChart = true;    // chart of today on the control page
 static volatile bool detectFlag[F_COUNT] = {false};   // set by the bus task
 
 static bool featOn(int i) { return features[i].enabled; }
@@ -185,7 +184,6 @@ static void loadFeatures() {
   pr.begin("fujiatom", true);
   autoDetect = pr.getBool("autodet", true);
   diagLog    = pr.getBool("diag", false);
-  todayChart = pr.getBool("today", true);
   for (auto &f : features) {
     f.enabled   = pr.getBool((String("fe_") + f.key).c_str(), false);
     f.detected  = pr.getBool((String("fd_") + f.key).c_str(), false);
@@ -199,7 +197,6 @@ static void saveFeatures() {
   pr.begin("fujiatom", false);
   pr.putBool("autodet", autoDetect);
   pr.putBool("diag", diagLog);
-  pr.putBool("today", todayChart);
   for (auto &f : features) {
     pr.putBool((String("fe_") + f.key).c_str(), f.enabled);
     pr.putBool((String("fd_") + f.key).c_str(), f.detected);
@@ -1368,7 +1365,7 @@ static void handleState() {
   out += schedJson() + ",\"tz\":\"" + tzStr + "\",";
   out += "\"autodet\":"; out += autoDetect ? "true" : "false";
   out += ",\"diag\":";   out += diagLog ? "true" : "false";
-  out += ",\"today\":";  out += todayChart ? "true" : "false";
+  out += ",\"today\":";  out += web.header("Cookie").indexOf("fa_t=0") < 0 ? "true" : "false";
   out += ",\"defpass\":"; out += webPass == WEB_DEFAULT_PASS ? "true" : "false";
   out += ",\"crash\":";
   out += crashSize ? "{\"size\":" + String(crashSize) + ",\"time\":" + String(crashTime) + "}" : String("null");
@@ -1549,7 +1546,9 @@ static void handleSettings() {
   }
   if (web.hasArg("autodet")) autoDetect = web.arg("autodet") == "1";
   if (web.hasArg("diag"))    diagLog    = web.arg("diag") == "1";
-  if (web.hasArg("today"))   todayChart = web.arg("today") == "1";
+  // Chart of today on the control page: each browser has its own choice, in a cookie
+  if (web.hasArg("today"))
+    web.sendHeader("Set-Cookie", String("fa_t=") + (web.arg("today") == "0" ? "0" : "1") + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax");
   if (web.hasArg("reset")) {
     for (auto &f : features) { f.detected = false; f.dismissed = false; }
     for (int i = 0; i < F_COUNT; i++) detectFlag[i] = false;
