@@ -13,7 +13,7 @@ and the wired remote keeps working.
 **[📖 Firmware guide](Firmware/README.md)**
 
 <p align="center">
-  <img src="Firmware/docs/images/preview.png" alt="Web app: controls with the chart of today, weekly schedule, history of a day and of a year" width="900">
+  <img src="Firmware/docs/images/web-preview.png" alt="Web app: controls with the chart of today (light and dark), history of a day and of a year" width="900">
 </p>
 <p align="center"><sub>The web app, served by the Atom. The pictures show simulated data.</sub></p>
 

@@ -5,7 +5,7 @@ The Atom pairs directly with Apple Home, Alexa and the other Matter systems, als
 and has a web app that works from any browser, without cloud or bridges.
 
 <p align="center">
-  <img src="docs/images/preview.png" alt="Web interface: controls with the chart of today, weekly schedule, history of a day and of a year" width="900">
+  <img src="docs/images/web-preview.png" alt="Web interface: controls with the chart of today (light and dark), history of a day and of a year" width="900">
 </p>
 
 **Features**
@@ -324,8 +324,8 @@ Good to know:
 > The pictures show simulated data.
 
 <p align="center">
-  <img src="docs/images/web-today.png" width="260" alt="Control page with the chart of today">
   <img src="docs/images/web-history-day.png" width="260" alt="History of one day">
+  <img src="docs/images/web-history-month.png" width="260" alt="History of one month">
   <img src="docs/images/web-history-year.png" width="260" alt="History of the last 12 months">
 </p>
 
