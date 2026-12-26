@@ -1,4 +1,4 @@
-"""PlatformIO pre-build script of the Matter build.
+"""PlatformIO pre-build script.
 
 Writes web_pages_gz.h: the pages of include/web_pages.h, compressed. The browser
 unpacks them, so the firmware cannot replace the placeholders: the values come

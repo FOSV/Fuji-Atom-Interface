@@ -126,7 +126,7 @@ struct FujiFan : Service::Fan {
   uint32_t lastSync = 0;
 
   FujiFan() : Service::Fan() {
-    new Characteristic::ConfiguredName(TR("Ventola", "Fan"));
+    new Characteristic::ConfiguredName(FAN_NAME[lang]);
     active = new Characteristic::Active(0);
     speed  = new Characteristic::RotationSpeed(100);
     speed->setRange(0, 100, 20);
@@ -193,7 +193,7 @@ struct LouverStepSwitch : Service::Switch {
   uint32_t onSince = 0;
 
   LouverStepSwitch() : Service::Switch() {
-    new Characteristic::ConfiguredName(TR("Sposta alette", "Louver step"));
+    new Characteristic::ConfiguredName(features[F_LOUVER].name[lang]);
     on = new Characteristic::On(0);
   }
 
@@ -223,7 +223,7 @@ struct DrySwitch : Service::Switch {
   const uint8_t DRY = static_cast<uint8_t>(FujiMode::DRY);
 
   DrySwitch() : Service::Switch() {
-    new Characteristic::ConfiguredName(TR("Deumidificazione", "Dry"));
+    new Characteristic::ConfiguredName(DRY_NAME[lang]);
     on = new Characteristic::On(0);
   }
 
@@ -393,7 +393,7 @@ static void linkBegin() {
           .setWebLogCallback(webStatus);
   homeSpan.setConnectionCallback(onNetUp);
   new SpanUserCommand('P', "<password> - set the web pages password", cmdSetPass);
-  new SpanUserCommand('L', "<it|en> - set the language of HomeKit names and web pages", cmdSetLang);
+  new SpanUserCommand('L', "<it|en|es|de|fr> - set the language of HomeKit names and web pages", cmdSetLang);
   new SpanUserCommand('F', "[swing|louver|auto|diag 1|0] - optional features, auto-detection, diagnostic log", cmdFeatures);
 
   homeSpan.begin(Category::AirConditioners, accName(), "FujiAtom", "Fuji-Atom HK");

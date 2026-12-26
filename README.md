@@ -123,7 +123,7 @@ The [`Firmware`](Firmware) folder contains a native HomeKit firmware for the Ato
 * **HomeKit pairing from the web page**: status, QR code, pairing code, unpair
 * **Optional louver controls** (swing, louver step) for units that support them, enabled by hand or suggested by passive auto-detection (experimental)
 * **Matter build** (beta, never run on a real Atom yet): Apple Home, Google Home, Alexa, SmartThings and Home Assistant, see [its guide](Firmware/docs/matter.md)
-* **Italian and English**
+* **Five languages**: English, Italian, Spanish, German and French (new in v2.3.2)
 
 **Quick start**
 

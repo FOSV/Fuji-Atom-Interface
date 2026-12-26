@@ -779,7 +779,7 @@ static void serialCommands() {
                     linkPayload().c_str(), WiFi.localIP().toString().c_str(), (unsigned long)ESP.getFreeHeap(), (unsigned long)ESP.getMinFreeHeap());
     } else {
       Serial.println("s status   A restart with the hotspot   U remove the Matter pairings   R restart\n"
-                     "@P <password>   @L it|en   @F [swing|louver|auto|diag 1|0]");
+                     "@P <password>   @L it|en|es|de|fr   @F [swing|louver|auto|diag 1|0]");
     }
   }
 }
