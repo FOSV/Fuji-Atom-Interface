@@ -38,8 +38,9 @@
 // Print bus frames on the serial monitor (115200 baud)
 #define FUJI_DEBUG          false
 
-// Default language of HomeKit names and web pages for a new device: "it" or "en".
-// It can be changed at any time from the web page or with the serial command  @L it|en
+// Default language of HomeKit names and web pages for a new device:
+// "it", "en", "es", "de" or "fr". Until one is chosen, the web pages follow the browser.
+// It can be changed at any time from the web Settings page or with the serial command  @L it|en|es|de|fr
 #define DEFAULT_LANG        "en"
 
 // Default time zone (POSIX format) for the weekly schedule and the event log: Central Europe.

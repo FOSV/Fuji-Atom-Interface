@@ -69,6 +69,10 @@ typedef struct FujiFrames  {
     byte messageDest = 0;
 } FujiFrame;
 
+// [Fuji-Atom] the unit reports a change a few seconds after receiving it. For this
+// time (ms) a new write also repeats the fields sent before and not reported yet.
+const unsigned long kSentFieldsTimeout = 6000;
+
 class FujiHeatPump
 {
   private:
@@ -80,15 +84,20 @@ class FujiHeatPump
     bool            controllerIsPrimary = true;  
     bool            seenSecondaryController = false;  
     bool            controllerLoggedIn = false; 
-    unsigned long   lastFrameReceived;
+    unsigned long   lastFrameReceived = 0;
     
-    byte            updateFields;
+    byte            updateFields = 0;      // [Fuji-Atom] was not initialized: random writes after power on
+    byte            sentFields = 0;        // [Fuji-Atom] fields sent and not yet reported by the unit
+    unsigned long   sentAt = 0;
+    byte            heldWrites = 0;        // [Fuji-Atom] writes put off because of a frame without a mode
+    bool            holdWrite = false;
     FujiFrame       updateState;
     FujiFrame       currentState;
 
     FujiFrame decodeFrame();
     void encodeFrame(FujiFrame ff);
     void printFrame(byte buf[8], FujiFrame ff);
+    void checkSentFields(const FujiFrame &ff);
     
     bool pendingFrame = false;
   public:

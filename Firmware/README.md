@@ -16,15 +16,13 @@ offers a web page that works from any browser.
 - On/off timers and weekly schedule with temperature changes and days off, run by the Atom itself
 - Firmware update from the browser (no PlatformIO or Arduino IDE needed)
 - Status page with an event log
-- Italian and English for HomeKit names and web pages
+- English, Italian, Spanish, German and French for HomeKit names and web pages
 - Two-way sync: changes made from the wired remote show up in HomeKit and on the web page
 - HomeKit pairing from the web page: status, QR code, pairing code, unpair
 - Optional louver controls (swing, louver step) for units that support them, enabled by hand or
   suggested by passive auto-detection (experimental)
 
 > **Tested** on Atom Lite with the Fuji-Atom Interface V2_Rev1.5.
-> The timers, the weekly schedule and the new control page (v2.3.0) are checked by simulation only
-> and have **not** been tested on a real unit yet.
 > The AtomS3 Lite build compiles but has **not** been tested on the interface.
 
 ---
@@ -111,7 +109,7 @@ Open a serial monitor at **115200 baud** that sends a newline after each line
 3. Type `@P yourpassword` to change the **password of the web pages and of the hotspot** (default `fujiatom`, 8 to 63 characters).
    You can also change it later in **Settings → Password**.
    Change it: anyone nearby who knows the default one can join the hotspot when it is open.
-4. Optional: `@L it` for Italian, `@L en` for English (default).
+4. Optional: language with `@L en` (default), `@L it`, `@L es`, `@L de` or `@L fr`. You can also choose it later in the web Settings page.
 
 ### Saved networks and hotspot
 
@@ -162,7 +160,7 @@ or, if the page is open on the iPhone itself, tap **Add to Home**.
 **Manually:**
 
 1. Open the Home app → **+** → **Add Accessory** → **More options…**
-2. Select **Air Conditioner** (or *Condizionatore* in Italian).
+2. Select **Air Conditioner** (or its name in the chosen language, such as *Condizionatore*).
 3. Enter the pairing code you set (or `466-37-726`). The Home app warns that the accessory is not certified: tap *Add Anyway*.
 4. Assign a room. The controls appear grouped in a single tile; to see them as separate tiles
    use *Accessory settings → Show as Separate Tiles*.
@@ -259,15 +257,15 @@ or a USB flash with *Erase Flash*. A firmware update keeps the pairing.
 
 ### Language of the names
 
-HomeKit names follow the language setting (`@L it` / `@L en`, or the link on the web page):
+HomeKit names follow the language chosen in the web Settings page or with the serial command `@L`:
 
-| English | Italiano |
-|---|---|
-| Air Conditioner | Condizionatore |
-| Fan | Ventola |
-| Dry | Deumidificazione |
-| Economy | Economy |
-| Louver step | Sposta alette |
+| English | Italiano | Español | Deutsch | Français |
+|---|---|---|---|---|
+| Air Conditioner | Condizionatore | Aire acondicionado | Klimaanlage | Climatiseur |
+| Fan | Ventola | Ventilador | Lüfter | Ventilateur |
+| Dry | Deumidificazione | Deshumidificación | Entfeuchten | Déshumidification |
+| Economy | Economy | Economy | Economy | Economy |
+| Louver step | Sposta alette | Mover lamas | Lamellen bewegen | Déplacer les volets |
 
 The serial command `@L` restarts the Atom and applies the new names right away. Changing the language
 from the web page applies to the web pages immediately and to HomeKit names at the next restart.
@@ -282,7 +280,7 @@ The Atom serves two sets of pages:
 |---|---|---|
 | `http://<atom-ip>:8080/` | **Controls** | password |
 | `http://<atom-ip>:8080/schedule` | **Weekly schedule** | password |
-| `http://<atom-ip>:8080/settings` | **Settings**: optional features, time zone, auto-detection, diagnostics, language | password |
+| `http://<atom-ip>:8080/settings` | **Settings**: language, time zone, HomeKit pairing, optional features, auto-detection, diagnostics | password |
 | `http://<atom-ip>:8080/update` | **Firmware update** | password |
 | `http://<atom-ip>/status` | HomeSpan **status page** and event log | open (read only) |
 
@@ -313,8 +311,7 @@ Wrong passwords are slowed down by one second per attempt.
 - Warnings when the bus is not connected or the unit reports an error
 - Refreshes every 2 seconds, so changes from HomeKit or the wired remote are shown too
 - Follows the light/dark theme of the device
-- The link at the bottom right switches between **English and Italian**; the choice is saved on the Atom
-- **Settings** at the bottom left
+- The **gear** at the top right opens Settings. On every other page the **arrow** at the top left goes back
 
 ### Timers and weekly schedule
 
@@ -356,16 +353,19 @@ Good to know:
 
 <p align="center"><img src="docs/images/web-settings.png" width="280" alt="Settings page"></p>
 
+- **Language** of the web pages and of the HomeKit names: English, Italian, Spanish, German or French.
+  Until you choose one, the web pages follow the language of the browser. The event log and the status page
+  are in Italian or English only
+- **Time zone** used by the weekly schedule and the event log
 - **HomeKit**: pairing status (paired Apple devices and active connections), QR code and pairing code,
   *Add to Home* button, change the pairing code (or generate a random one), *Remove HomeKit pairing*
 - **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
 - **WiFi**: saved networks, add and remove
 - **Password** of the web pages and of the hotspot: it asks for the current one and signs out the other devices.
   If the hotspot is open, it takes the new password the next time it opens
-- **Time zone** used by the weekly schedule and the event log
 - **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
 - **Diagnostics**: log of unknown bits
-- Links to the status page and firmware update, language, log out
+- Links to the status page and firmware update, log out, installed version
 
 ### Install it as an app on iPhone
 
@@ -470,7 +470,7 @@ HomeSpan's own OTA (Arduino IDE / espota) is disabled since v2.1.1 to save resou
 | `X` | Erase all the WiFi networks (restarts) |
 | `S <8 digits>` | Set the HomeKit pairing code (the web page cannot show a code set this way) |
 | `@P <password>` | Set the password of the web pages and of the hotspot (8 to 63 characters) and sign out every device |
-| `@L it` / `@L en` | Set the language of HomeKit names and web pages (restarts) |
+| `@L en` / `it` / `es` / `de` / `fr` | Set the language of HomeKit names and web pages (restarts) |
 | `@F` | Show optional features, auto-detection and diagnostics |
 | `@F swing 1` / `@F louver 0` | Enable/disable an optional feature (restarts) |
 | `@F auto 1` / `@F diag 0` | Auto-detection / diagnostic log of unknown bits on or off |
@@ -522,6 +522,8 @@ pio run -e m5stack-atoms3 -t upload    # AtomS3 Lite (untested on the interface)
 pio device monitor                     # serial monitor
 ```
 
+The web pages are in `include/web_pages.h`. The build compresses them with `tools/gen_pages.py`.
+
 The binaries are in `.pio/build/<env>/`: `firmware.bin` and `firmware.factory.bin`.
 
 The project uses the [pioarduino](https://github.com/pioarduino/platform-espressif32) platform,
@@ -536,7 +538,7 @@ because HomeSpan 2.x needs Arduino-ESP32 core 3.x, which the official PlatformIO
 | `TEMP_MIN` / `TEMP_MAX` | 16 / 30 | Setpoint range |
 | `HK_HOLDOFF_MS` | 6000 | Time the bus state is ignored after a command |
 | `FUJI_DEBUG` | `false` | Print bus frames on the serial monitor |
-| `DEFAULT_LANG` | `"en"` | Language of a new device (`"it"` or `"en"`) |
+| `DEFAULT_LANG` | `"en"` | Language of a new device (`"en"`, `"it"`, `"es"`, `"de"` or `"fr"`) |
 | `TIMEZONE` | Central Europe | Default time zone (POSIX), can be changed in Settings |
 | `WEB_PORT` | 8080 | Port of the control and update pages |
 | `WEB_DEFAULT_PASS` | `"fujiatom"` | Password of the web pages and of the hotspot on a new device |
@@ -558,8 +560,9 @@ Firmware/
 │   └── FujiHeatPump/   bus protocol library (bundled, with a frame hook)
 ├── src/
 │   └── main.cpp        bus task, HomeKit services, optional features, web server
-├── test/host/          tests of schedule.h that run on a computer
+├── test/host/          tests of the schedule and of the bus library that run on a computer
 ├── tools/
+│   ├── gen_pages.py    compresses the web pages at every build
 │   └── icon_draw.py    draws the icon and regenerates web_icons.h
 └── docs/images/        screenshots
 ```
