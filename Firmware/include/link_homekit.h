@@ -397,6 +397,7 @@ static void linkBegin() {
   new SpanUserCommand('F', "[swing|louver|auto|diag 1|0] - optional features, auto-detection, diagnostic log", cmdFeatures);
 
   homeSpan.begin(Category::AirConditioners, accName(), "FujiAtom", "Fuji-Atom HK");
+  WiFi.setSleep(false);          // answer at once: with power saving every request waits for the radio to wake up
 
   new SpanAccessory();
     new Service::AccessoryInformation();

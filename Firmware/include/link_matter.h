@@ -540,6 +540,7 @@ static void startMatter() {
     ChipLock lock;                          // the radio belongs to WifiManager
     chip::DeviceLayer::ConnectivityMgr().SetWiFiStationMode(chip::DeviceLayer::ConnectivityManager::kWiFiStationMode_ApplicationControlled);
   }
+  WiFi.setSleep(false);                     // again, in case Matter turned the power saving on
   matterOn = true;
   WEBLOG("Matter: %s (%lu KB > %lu KB)", TR("avviato, memoria libera", "started, free memory"),
          (unsigned long)before / 1024, (unsigned long)ESP.getFreeHeap() / 1024);
@@ -846,6 +847,7 @@ static void linkBegin() {
   WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   WiFi.mode(WIFI_STA);
   WiFi.enableIPv6();
+  WiFi.setSleep(false);                     // answer at once, without waiting for the radio to wake up
   if (!setupPin) newPairCode();             // after the radio is on: better random numbers
   configTzTime(tzStr, "pool.ntp.org");
 
