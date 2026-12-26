@@ -272,7 +272,8 @@ Wrong passwords are slowed down by one second per attempt.
 - **Fan** tile: Auto, Quiet, Low, Medium, High
 - **Economy** tile: tap to turn it on or off
 - **Schedule** tile: shows the next event and opens the weekly schedule
-- **Today** tile: chart of the room temperature and of the running time of today. Tap it to open the [history](#history)
+- **Today** tile: chart of the room temperature and of the running time of today. Tap it to open the [history](#history).
+  The chart can be hidden in Settings: a *History* button stays in its place
 - Louver tiles (swing, move one step), only when the optional features are enabled
 - Banner offering to enable a feature found by auto-detection
 - Warnings when the bus is not connected or the unit reports an error
@@ -356,6 +357,7 @@ Good to know:
   Until you choose one, the web pages follow the language of the browser. The event log and the status page
   are in Italian or English only
 - **Time zone** used by the weekly schedule and the event log
+- **Main page**: show or hide the chart of today, for every device
 - **Matter**: pairing status and paired systems, QR code and pairing code, *Add another system*, device type, *Dry* and
   *Economy* outlets, *Remove all Matter pairings*
 - **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
@@ -433,7 +435,7 @@ connection: otherwise `rejected` has its name and `error` the reason.
 `POST /api/password` with `cur=<current>&new=<new>` changes the password and returns a new cookie.
 
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
-or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`,
+or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `today=0|1`, `reset=1`,
 `tz=<POSIX time zone>`.
 `/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state,
 `fw` (firmware version) and `id` (MAC address of the board, 12 hexadecimal digits).

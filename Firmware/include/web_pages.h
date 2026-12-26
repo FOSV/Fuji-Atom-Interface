@@ -150,7 +150,7 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .tm .v{flex:1;text-align:center;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .note{font-size:13px;color:var(--tx2);margin:4px 0 14px;line-height:1.4}
 .full{width:100%}
-#day{display:block;padding:0 0 12px;color:var(--tx)}#day .tile{background:none;box-shadow:none;padding-bottom:4px}#day .go{color:var(--tx2)}#day:active{filter:brightness(.95)}
+#day{display:block;padding:0 0 12px;color:var(--tx)}#day .tile{background:none;box-shadow:none;padding-bottom:4px}#day .go{color:var(--tx2)}#day:active{filter:brightness(.95)}#day.min{padding:0}#day.min .tile{padding-bottom:12px}.min small,.min #dayC{display:none}
 #dayC{display:block;width:calc(100% - 28px);height:142px;margin:4px 14px 0}#dayC text{fill:var(--tx2);font-size:12px}#dayC .g{stroke:var(--line)}
 #dayC .v{fill:none;stroke:var(--ac);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 :root{--c0:#f2a600;--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#6a4ce2}
@@ -195,9 +195,9 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
   <button class="tile hide" id="tStep"><svg class="ic"><use href="#i-louver"/></svg><span class="w"><small data-t="louvers"></small><b data-t="step"></b></span></button>
 </div>
 
-<a class="card" id="day" href="/history">
+<a class="card min" id="day" href="/history">
   <span class="tile"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4v16h16M7.5 15l3.5-4.5 3 2.5 5-6.5"/></svg><span class="w"><small data-t="today1"></small><b id="dayV" data-t="hist"></b></span><svg class="ic go" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></span>
-  <svg id="dayC" class="hide" aria-hidden="true"></svg>
+  <svg id="dayC" aria-hidden="true"></svg>
 </a>
 
 <dialog id="dPick"><h2 id="pickT"></h2><div id="pickL"></div></dialog>
@@ -337,9 +337,10 @@ function render(){
  if(nf&&$('cNew').dataset.f!=nf){$('newTxt').textContent=TX.newf+F[nf].name+TX.newq;$('cNew').dataset.f=nf}
 }
 async function load(){
+ const was=st&&st.today;
  try{const r=await fetch('/api/state',{cache:'no-store'});if(r.status==401){location='/login';return}if(!r.ok)throw 0;st=await r.json();down=false}
  catch(e){down=true;$('status').textContent=TX.neterr;$('status').className='err'}
- render()
+ render();if(st&&st.today!=was)loadDay()
 }
 async function post(u,p){try{const r=await fetch(u,{method:'POST',body:new URLSearchParams(p)});if(r.status==401)location='/login';return r.ok?await r.json():{}}catch(e){return{}}}
 function send(p){
@@ -404,8 +405,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 let dayB=null;
 function drawDay(){
  const l=[],c=$('dayC');let on=0;
- if(dayB)for(let i=0;i<48;i++){const a=dayB[2*i],b=dayB[2*i+1];if(a<255){l.push({i,a:a/4,m:b>>5,n:b&31});on+=b&31}}
- c.classList.toggle('hide',!l.length);
+ if(dayB&&st.today)for(let i=0;i<48;i++){const a=dayB[2*i],b=dayB[2*i+1];if(a<255){l.push({i,a:a/4,m:b>>5,n:b&31});on+=b&31}}
+ $('day').classList.toggle('min',!l.length);   // no data, or hidden in Settings
  if(!l.length){$('dayV').textContent=TX.hist;return}
  const v=l.map(p=>p.a),mn=Math.min(...v),mx=Math.max(...v),r=x=>Math.round(x)+'°',h=Math.floor(on/60);
  $('dayV').textContent=(r(mn)==r(mx)?r(mn):Math.round(mn)+'–'+r(mx))+(on?' · '+TX.onFor+' '+(h?h+' h ':'')+(on%60||!h?on%60+' min':''):'');
@@ -418,8 +419,8 @@ function drawDay(){
   // a half hour that is only partly on: the band touches the neighbour that is on
   if(p.n){const f=p.n/30,nx=l[j+1],end=f<1&&nx&&nx.n?1-f:0;g+='<rect x="'+X(p.i+end)+'" y="111" width="'+Math.max(2,(w-30)/48*f+.4)+'" height="7" fill="var(--c'+p.m+')"/>'}});
  c.innerHTML=g+'<path class="v" d="'+q+'"/>'}
-async function loadDay(){try{const r=await fetch('/api/today',{cache:'no-store'});if(!r.ok)throw 0;dayB=new Uint8Array(await r.arrayBuffer());if(dayB.length<96)dayB=null}catch(e){}drawDay()}
-loadDay();setInterval(()=>{if(!document.hidden)loadDay()},60000);
+async function loadDay(){if(st&&st.today)try{const r=await fetch('/api/today',{cache:'no-store'});if(!r.ok)throw 0;dayB=new Uint8Array(await r.arrayBuffer());if(dayB.length<96)dayB=null}catch(e){}drawDay()}
+setInterval(()=>{if(!document.hidden)loadDay()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadDay()});addEventListener('resize',drawDay);
 </script></body></html>)HTML";
 
@@ -1041,6 +1042,11 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card">
+  <p class="lbl" data-t="main"></p>
+  <div class="row"><div><div class="t" data-t="day"></div><div class="d" data-t="dayD"></div></div><button class="sw" id="today"></button></div>
+</div>
+
+<div class="card">
   <p class="lbl">Matter</p>
   <div class="hstat"><span class="dot" id="hdot"></span><span id="hstat">…</span></div>
   <div class="d note" id="hsub"></div>
@@ -1107,7 +1113,7 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 <script>
 const LANG='%LANG%';
 const TX={
- it:{cr:"Ultimo blocco del firmware",crNo:"Nessuno registrato.",crYes:"Registrato",crGo:"Scarica la diagnostica",crNote:"Il file serve a capire la causa. Può contenere dati riservati, come la password del WiFi: non pubblicarlo.",crErr:"Non disponibile: riprova",title:'Impostazioni',region:'Lingua e ora',lang:'Lingua',wifi:'Reti salvate e hotspot',
+ it:{main:"Pagina principale",day:"Grafico di oggi",dayD:"Se lo nascondi resta il tasto Storico e i dati si registrano comunque. Vale per tutti i dispositivi.",cr:"Ultimo blocco del firmware",crNo:"Nessuno registrato.",crYes:"Registrato",crGo:"Scarica la diagnostica",crNote:"Il file serve a capire la causa. Può contenere dati riservati, come la password del WiFi: non pubblicarlo.",crErr:"Non disponibile: riprova",title:'Impostazioni',region:'Lingua e ora',lang:'Lingua',wifi:'Reti salvate e hotspot',
   pass:'Password',passDef:'Stai usando la password iniziale, che è pubblica: cambiala.',passCur:'Password attuale',passNew:'Nuova password',passRep:'Ripeti la nuova password',passGo:'Cambia password',
   passNote:'Vale per queste pagine e per l\'hotspot. Gli altri dispositivi dovranno accedere di nuovo.',
   passOk:'Password cambiata',passWrong:'La password attuale non è corretta',passDiff:'Le due password nuove sono diverse',passBad:'Usa da 8 a 63 caratteri, senza lettere accentate',passErr:'Password non cambiata: riprova',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
@@ -1125,7 +1131,7 @@ const TX={
   mCode:'Cambia codice di abbinamento',mUnpair:'Rimuovi tutti gli abbinamenti Matter',mConfirm:'Rimuovere tutti gli abbinamenti Matter? L\'accessorio andrà aggiunto di nuovo in ogni app. WiFi, programma e impostazioni restano.',
   dry:'Deumidificazione',dryD:'Aggiunge una presa nelle app. Riavvia l\'Atom. In Casa compare solo se la attivi prima dell\'abbinamento, e il nome va cambiato lì.',err:'Non riuscito, riprova',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
- en:{cr:"Last firmware crash",crNo:"None recorded.",crYes:"Recorded",crGo:"Download the crash report",crNote:"The file helps to find the cause. It may contain private data, such as the WiFi password: do not publish it.",crErr:"Not available: try again",title:'Settings',region:'Language and time',lang:'Language',wifi:'Saved networks and hotspot',
+ en:{main:"Main page",day:"Chart of today",dayD:"If you hide it, the History button stays and the data is still recorded. It applies to every device.",cr:"Last firmware crash",crNo:"None recorded.",crYes:"Recorded",crGo:"Download the crash report",crNote:"The file helps to find the cause. It may contain private data, such as the WiFi password: do not publish it.",crErr:"Not available: try again",title:'Settings',region:'Language and time',lang:'Language',wifi:'Saved networks and hotspot',
   pass:'Password',passDef:'You are using the initial password, which is public: change it.',passCur:'Current password',passNew:'New password',passRep:'Repeat the new password',passGo:'Change password',
   passNote:'It is used for these pages and for the hotspot. Other devices will have to sign in again.',
   passOk:'Password changed',passWrong:'The current password is not correct',passDiff:'The two new passwords are different',passBad:'Use 8 to 63 characters, without accented letters',passErr:'Password not changed: try again',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
@@ -1143,7 +1149,7 @@ const TX={
   mCode:'Change the pairing code',mUnpair:'Remove all Matter pairings',mConfirm:'Remove all Matter pairings? The accessory must be added again in every app. WiFi, schedule and settings are kept.',
   dry:'Dry',dryD:'Adds an outlet in the apps. Restarts the Atom. Apple Home shows it only if you turn it on before pairing, and the name is to be changed there.',err:'It did not work, try again',
   desc:{swing:'Continuous louver swing',louver:'Moves the louvers one step, like the button on the wired remote'}},
- es:{cr:"Último fallo del firmware",crNo:"Ninguno registrado.",crYes:"Registrado",crGo:"Descargar el diagnóstico",crNote:"El archivo ayuda a encontrar la causa. Puede contener datos privados, como la contraseña del WiFi: no lo publiques.",crErr:"No disponible: inténtalo de nuevo",title:'Ajustes',region:'Idioma y hora',lang:'Idioma',
+ es:{main:"Página principal",day:"Gráfico de hoy",dayD:"Si lo ocultas, queda el botón Historial y los datos se siguen registrando. Vale para todos los dispositivos.",cr:"Último fallo del firmware",crNo:"Ninguno registrado.",crYes:"Registrado",crGo:"Descargar el diagnóstico",crNote:"El archivo ayuda a encontrar la causa. Puede contener datos privados, como la contraseña del WiFi: no lo publiques.",crErr:"No disponible: inténtalo de nuevo",title:'Ajustes',region:'Idioma y hora',lang:'Idioma',
   wifi:'Redes guardadas y punto de acceso',
   pass:'Contraseña',passDef:'Estás usando la contraseña inicial, que es pública: cámbiala.',passCur:'Contraseña actual',passNew:'Nueva contraseña',passRep:'Repite la nueva contraseña',passGo:'Cambiar contraseña',
   passNote:'Sirve para estas páginas y para el punto de acceso. Los demás dispositivos tendrán que entrar de nuevo.',
@@ -1162,7 +1168,7 @@ const TX={
   mCode:'Cambiar el código de enlace',mUnpair:'Eliminar todos los enlaces Matter',mConfirm:'¿Eliminar todos los enlaces Matter? Habrá que añadir de nuevo el accesorio en cada app. WiFi, programa y ajustes se conservan.',
   dry:'Deshumidificación',dryD:'Añade un enchufe en las apps. Reinicia el Atom. En Casa solo aparece si lo activas antes de enlazar, y el nombre se cambia allí.',err:'No ha funcionado, inténtalo de nuevo',
   desc:{swing:'Oscilación continua de las lamas',louver:'Mueve las lamas un paso, como el botón del mando con cable'}},
- de:{cr:"Letzter Firmware-Absturz",crNo:"Keiner aufgezeichnet.",crYes:"Aufgezeichnet",crGo:"Diagnose herunterladen",crNote:"Die Datei hilft, die Ursache zu finden. Sie kann private Daten wie das WLAN-Passwort enthalten: Veröffentliche sie nicht.",crErr:"Nicht verfügbar: versuche es erneut",title:'Einstellungen',region:'Sprache und Uhrzeit',lang:'Sprache',
+ de:{main:"Hauptseite",day:"Diagramm von heute",dayD:"Wenn du es ausblendest, bleibt die Taste Verlauf und die Daten werden weiter aufgezeichnet. Gilt für alle Geräte.",cr:"Letzter Firmware-Absturz",crNo:"Keiner aufgezeichnet.",crYes:"Aufgezeichnet",crGo:"Diagnose herunterladen",crNote:"Die Datei hilft, die Ursache zu finden. Sie kann private Daten wie das WLAN-Passwort enthalten: Veröffentliche sie nicht.",crErr:"Nicht verfügbar: versuche es erneut",title:'Einstellungen',region:'Sprache und Uhrzeit',lang:'Sprache',
   wifi:'Gespeicherte Netzwerke und Hotspot',
   pass:'Passwort',passDef:'Du verwendest das öffentlich bekannte Startpasswort: Ändere es.',passCur:'Aktuelles Passwort',passNew:'Neues Passwort',passRep:'Neues Passwort wiederholen',passGo:'Passwort ändern',
   passNote:'Gilt für diese Seiten und für den Hotspot. Andere Geräte müssen sich neu anmelden.',
@@ -1181,7 +1187,7 @@ const TX={
   mCode:'Kopplungscode ändern',mUnpair:'Alle Matter-Kopplungen entfernen',mConfirm:'Alle Matter-Kopplungen entfernen? Das Gerät muss in jeder App neu hinzugefügt werden. WLAN, Zeitplan und Einstellungen bleiben erhalten.',
   dry:'Entfeuchten',dryD:'Fügt in den Apps eine Steckdose hinzu. Startet den Atom neu. In Home erscheint sie nur, wenn du sie vor dem Koppeln aktivierst, und der Name wird dort geändert.',err:'Fehlgeschlagen, versuche es erneut',
   desc:{swing:'Lamellen schwenken dauerhaft',louver:'Bewegt die Lamellen einen Schritt, wie die Taste der Kabelfernbedienung'}},
- fr:{cr:"Dernier plantage du firmware",crNo:"Aucun enregistré.",crYes:"Enregistré",crGo:"Télécharger le diagnostic",crNote:"Le fichier aide à trouver la cause. Il peut contenir des données privées, comme le mot de passe Wi-Fi : ne le publiez pas.",crErr:"Indisponible : réessayez",title:"Réglages",region:"Langue et heure",lang:"Langue",
+ fr:{main:"Page principale",day:"Graphique du jour",dayD:"Si vous le masquez, le bouton Historique reste et les données sont toujours enregistrées. Valable pour tous les appareils.",cr:"Dernier plantage du firmware",crNo:"Aucun enregistré.",crYes:"Enregistré",crGo:"Télécharger le diagnostic",crNote:"Le fichier aide à trouver la cause. Il peut contenir des données privées, comme le mot de passe Wi-Fi : ne le publiez pas.",crErr:"Indisponible : réessayez",title:"Réglages",region:"Langue et heure",lang:"Langue",
   wifi:"Réseaux enregistrés et point d'accès",
   pass:"Mot de passe",passDef:"Vous utilisez le mot de passe initial, qui est public : changez-le.",passCur:"Mot de passe actuel",passNew:"Nouveau mot de passe",passRep:"Répétez le nouveau mot de passe",passGo:"Changer le mot de passe",
   passNote:"Il sert pour ces pages et pour le point d'accès. Les autres appareils devront se reconnecter.",
@@ -1225,7 +1231,7 @@ function render(){
  $('tz').value=st.tz;
  const ck=st.clock;$('tzNow').textContent=ck.ok?TX.tzNow+String(Math.floor(ck.min/60)).padStart(2,'0')+':'+String(ck.min%60).padStart(2,'0'):TX.tzNone;
  $('defpass').classList.toggle('hide',!st.defpass);
- $('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
+ $('today').classList.toggle('on',st.today);$('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
  const cr=st.crash;$('crB').classList.toggle('hide',!cr);
  $('crD').textContent=cr?TX.crYes+(cr.time?' '+new Date(cr.time*1000).toLocaleString(LANG,{dateStyle:'medium',timeStyle:'short'}):'')+' · '+Math.ceil(cr.size/1024)+' KB':TX.crNo;
  const box=$('feats');box.innerHTML='';
@@ -1243,6 +1249,7 @@ function render(){
 }
 async function load(){const r=await fetch('/api/state',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
  st=await r.json();render()}
+$('today').onclick=async()=>{st.today=!st.today;render();await post('/api/settings',{today:st.today?1:0});say(TX.saved)};
 $('autodet').onclick=async()=>{st.autodet=!st.autodet;render();await post('/api/settings',{autodet:st.autodet?1:0});say(TX.saved)};
 $('diag').onclick=async()=>{st.diag=!st.diag;render();await post('/api/settings',{diag:st.diag?1:0});say(TX.saved)};
 function saveFile(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
