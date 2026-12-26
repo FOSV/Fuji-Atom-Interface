@@ -5,7 +5,7 @@ The Atom pairs directly with Apple Home, Alexa and the other Matter systems, als
 and has a web app that works from any browser, without cloud or bridges.
 
 <p align="center">
-  <img src="docs/images/preview.png" alt="Web interface: controls with the chart of today, weekly schedule, history of a day and of a year" width="900">
+  <img src="docs/images/web-screens.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
 
 **Features**
@@ -252,9 +252,8 @@ serial monitor. Sharing that log in an issue helps adding new features.
 All the pages ask for the password.
 
 <p align="center">
-  <img src="docs/images/web-control-light.png" width="260" alt="Control page">
-  <img src="docs/images/web-control-dark.png" width="260" alt="Control page, dark mode">
-  <img src="docs/images/web-control-it.png" width="260" alt="Control page in Italian">
+  <img src="docs/images/web-control-light.png" width="260" alt="Control page with the chart of today">
+  <img src="docs/images/web-control-dark.png" width="260" alt="Control page in the compact view, dark mode">
 </p>
 
 ### Login
@@ -274,7 +273,7 @@ Wrong passwords are slowed down by one second per attempt.
 - **Economy** tile: tap to turn it on or off
 - **Schedule** tile: shows the next event and opens the weekly schedule
 - **Today** tile: chart of the room temperature and of the running time of today. Tap it to open the [history](#history).
-  The chart can be hidden in Settings: a *History* button stays in its place
+  The chart can be hidden in Settings: a *History* button stays in its place, as in the dark picture above
 - Louver tiles (swing, move one step), only when the optional features are enabled
 - Banner offering to enable a feature found by auto-detection
 - Warnings when the bus is not connected or the unit reports an error
@@ -324,8 +323,8 @@ Good to know:
 > The pictures show simulated data.
 
 <p align="center">
-  <img src="docs/images/web-today.png" width="260" alt="Control page with the chart of today">
   <img src="docs/images/web-history-day.png" width="260" alt="History of one day">
+  <img src="docs/images/web-history-month.png" width="260" alt="History of one month">
   <img src="docs/images/web-history-year.png" width="260" alt="History of the last 12 months">
 </p>
 
