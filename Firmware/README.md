@@ -340,7 +340,8 @@ year. Slide a finger on the chart to read the temperature, mode, set temperature
 
 Good to know:
 
-- The unit sends the room temperature in whole degrees: the decimals are averages.
+- The wired remote measures the room temperature and sends it in whole degrees: the decimals are averages. In the day view the line is
+  the average of the hour around each minute; the cursor and the CSV give the value received.
 - When a half hour or an hour has more than one mode or fan speed, only the one used longest is kept.
 - Running hours are the time the unit was on, not the energy it used.
 - Recording needs the time from the internet (NTP) and the bus connected. Otherwise the chart has a gap.
