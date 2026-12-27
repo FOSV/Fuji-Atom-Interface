@@ -819,16 +819,22 @@ function drawT(){
  const flush=()=>{if(q.length){const n=q.length,x0=X(q[0].x-e),x1=X(q[n-1].x+e),l=v=>x0+' '+Y(v(q[0].s))+'L'+q.map(p=>X(p.x)+' '+Y(v(p.s))).join('L')+'L'+x1+' '+Y(v(q[n-1].s));
    g+='<path d="M'+l(s=>s.hi)+'L'+l(s=>s.lo).split('L').reverse().join('L')+'z" fill="var(--ac)" opacity=".2"/><path d="M'+l(s=>s.a)+'" class="v" stroke-width="'+(T.length>99?1.5:2.5)+'"/>'}q=[]};
  if(kT)T.forEach(p=>has(p)?q.push(p):flush()),flush();
- else g+='<path d="'+steps(s=>s.a)+'" class="v" stroke-width="2.5"/>';
+ // minutes: the unit sends whole degrees, so draw the average of the hour around each minute (less near a gap)
+ // (at midnight also the minutes of the day before and after)
+ else{const o=n=>(days.get(key(plus(cur,n)))||[[]])[0],q=T.map(p=>p.s),B=o(-1),A=o(1);let d='',c=[],b=0;
+  for(let i=0;i<30;i++){q.push(A[i]);q.unshift(B[1439-i])}
+  const end=i=>{const n=c.length-1;for(let j=0;j<n;j++){const m=b+j-30,p=T[m],l=Math.max(0,j-30),h=Math.min(n,j+31);if(!p)continue;
+    p.v=(c[h]-c[l])/(h-l);if(!(m%5)||!d||j==n-1||m==1439||!j)d+=(d&&j&&m?'L':'M')+X(p.x)+' '+Y(p.v)}c=[0];b=i+1};
+  c=[0];q.forEach((s,i)=>s&&s.n?c.push(c[c.length-1]+s.a):end(i));end();g+='<path d="'+d+'" class="v" stroke-width="2.5"/>'}
  if(!view)z=steps(s=>s.on&&s.s1);
  if(z)g+='<path d="'+z+'" fill="none" stroke="var(--tx)" stroke-width="1.5" stroke-dasharray="6 4"/>';
  $('tc').innerHTML=g+'<g id="to"></g>';G.t=f;
  const k=(i,t)=>'<span><svg width="18" height="12">'+i+'</svg>'+t+'</span>';
- $('tl').innerHTML=ok.length?k('<path d="M1 6h16" class="v" stroke-width="2.5"/>',kT?TX.avg:TX.room)+(kT?k('<path d="M0 0h18v12H0z" fill="var(--ac)" opacity=".25"/>','min–max'):'')+(z?k('<path d="M0 6h18" stroke="var(--tx)" stroke-width="1.5" stroke-dasharray="6 4"/>',TX.set):''):'';
+ $('tl').innerHTML=ok.length?k('<path d="M1 6h16" class="v" stroke-width="2.5"/>',TX.avg)+(kT?k('<path d="M0 0h18v12H0z" fill="var(--ac)" opacity=".25"/>','min–max'):'')+(z?k('<path d="M0 6h18" stroke="var(--tx)" stroke-width="1.5" stroke-dasharray="6 4"/>',TX.set):''):'';
  readT()}
 function readT(){
  const p=T[sT],{X,Y}=G.t,s=p?p.s:sum(okT.map(p=>p.s)),y=s&&s.n,one=p&&!kT;
- $('to').innerHTML=p?'<path class="x" d="M'+X(p.x)+' '+P+'V'+(H-B)+'"/>'+(y?'<circle cx="'+X(p.x)+'" cy="'+Y(s.a)+'" r="6" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/>':''):'';
+ $('to').innerHTML=p?'<path class="x" d="M'+X(p.x)+' '+P+'V'+(H-B)+'"/>'+(y?'<circle cx="'+X(p.x)+'" cy="'+Y(p.v||s.a)+'" r="6" fill="var(--ac)" stroke="var(--card)" stroke-width="2"/>':''):'';
  $('t1').textContent=y?nf(s.a,one?0:1)+'°':'–';
  $('t2').textContent=[p&&p.t,!y?TX.none:p?'':TX.avg,y&&!one&&!(p&&s.lo==s.hi)&&'min '+s.lo+'° · max '+s.hi+'°'].filter(x=>x).join(' · ');
  cursor(p&&s);$('ts').classList.toggle('hide',!!view||!p);
