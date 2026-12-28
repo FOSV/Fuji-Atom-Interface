@@ -26,11 +26,12 @@
 #include "web_pages_gz.h"  // web_pages.h compressed by tools/gen_pages.py
 #include "web_icons.h"
 #include "schedule.h"
+#include "bus_info.h"
 #include "history.h"
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.2.0"
+#define FW_VERSION "3.3.0"
 
 // ------------------------------------------------------------------
 // Language of the web pages and of the names, stored in NVS.
@@ -95,7 +96,18 @@ struct AcState {
   bool    swing    = false;
   uint8_t roomTemp = 22;
   uint8_t error    = 0;
+  bool    half     = false;      // half a degree more than roomTemp
+  bool    pause    = false;      // defrost or other technical pause
+  bool    filter   = false;      // filter to be cleaned
+  uint8_t errCode  = 0;          // 0 = none or not known, see BusInfo::text()
 };
+
+static String roomText(const AcState &st) { return String(st.roomTemp) + (st.half ? ".5" : ""); }
+static String errorText(const AcState &st) {
+  char s[3];
+  BusInfo::text(st.errCode, s);
+  return s;
+}
 
 static AcState           shared;        // last state read from the bus
 static AcState           pending;       // commands waiting to be sent
@@ -211,8 +223,9 @@ static int featIndex(const String &k) {
 }
 
 // ---- Diagnostic log of unknown bits ----
-// Bits of the 8-byte frame whose meaning is not known yet.
-static const uint8_t UNKNOWN_MASK[8] = {0x00, 0x00, 0xC7, 0x00, 0x00, 0x09, 0x80, 0xFF};
+// Bits of the state frames whose meaning is not known, or known only from other projects and never
+// seen changing on a real unit (half degree excluded: it changes too often). Of the other types, everything.
+static const uint8_t UNKNOWN_MASK[8] = {0x00, 0x00, 0x0F, 0x80, 0x60, 0xF9, 0x80, 0xFF};
 
 struct DiagEvent { uint8_t raw[8]; };
 static DiagEvent    diagQueue[8];
@@ -253,30 +266,33 @@ static const char *remoteRole() {
   return "";
 }
 
+static BusInfo busInfo;                                // used by the bus task only
+
 // Called by the bus task for every frame (see lib/FujiHeatPump)
 static void onBusFrame(const byte raw[8], const FujiFrame &ff) {
   noteRemote(raw[0], ff.messageDest);
-  if (ff.messageType != static_cast<byte>(FujiMessageType::STATUS)) return;
+  busInfo.frame(raw, millis());
+  const bool status = ff.messageType == static_cast<byte>(FujiMessageType::STATUS);
 
-  if (autoDetect) {
+  if (autoDetect && status) {
     if (ff.swingMode && !features[F_SWING].enabled)  detectFlag[F_SWING]  = true;
     if (ff.swingStep && !features[F_LOUVER].enabled) detectFlag[F_LOUVER] = true;
   }
 
   if (diagLog) {
-    // remember the unknown bits per source/destination pair, queue changes
-    static uint8_t  keys[8][2];
-    static uint32_t last[8][2];
+    // remember the unknown bits per source, destination and type, queue changes
+    static uint8_t  keys[12][3];
+    static uint32_t last[12][2];
     static int      used = 0;
     uint32_t a = 0, b = 0;
-    for (int i = 0; i < 4; i++) a = (a << 8) | (raw[i] & UNKNOWN_MASK[i]);
-    for (int i = 4; i < 8; i++) b = (b << 8) | (raw[i] & UNKNOWN_MASK[i]);
+    for (int i = 0; i < 4; i++) a = (a << 8) | (raw[i] & (status ? UNKNOWN_MASK[i] : 0xFF));
+    for (int i = 4; i < 8; i++) b = (b << 8) | (raw[i] & (status ? UNKNOWN_MASK[i] : 0xFF));
     int k = -1;
-    for (int i = 0; i < used; i++) if (keys[i][0] == raw[0] && keys[i][1] == ff.messageDest) { k = i; break; }
+    for (int i = 0; i < used; i++) if (keys[i][0] == raw[0] && keys[i][1] == ff.messageDest && keys[i][2] == ff.messageType) { k = i; break; }
     bool changed = false;
-    if (k < 0 && used < 8) {
+    if (k < 0 && used < 12) {
       k = used++;
-      keys[k][0] = raw[0]; keys[k][1] = ff.messageDest;
+      keys[k][0] = raw[0]; keys[k][1] = ff.messageDest; keys[k][2] = ff.messageType;
       changed = true;
     } else if (k >= 0 && (last[k][0] != a || last[k][1] != b)) {
       changed = true;
@@ -342,7 +358,12 @@ static void fujiTask(void *) {
       st.economy  = s->economyMode;
       st.swing    = s->swingMode;
       st.roomTemp = s->controllerTemp;
-      st.error    = s->acError;
+      uint32_t now = millis();
+      st.half     = busInfo.half(st.roomTemp, now);
+      st.pause    = busInfo.pause(now);
+      st.filter   = busInfo.filter(now);
+      st.errCode  = busInfo.code(now);
+      st.error    = s->acError || busInfo.error(now);
 
       if (xSemaphoreTake(mtx, pdMS_TO_TICKS(50)) == pdTRUE) {
         shared = st;
@@ -966,12 +987,14 @@ static void webStatus(String &r) {
   row(TR("Stato:", "State:"), st.on ? TR("Acceso", "On") : TR("Spento", "Off"));
   row(TR("Modalit&agrave;:", "Mode:"), modeName(st.mode));
   row("Setpoint:", String(st.temp) + " &deg;C");
-  row(TR("Temperatura ambiente:", "Room temperature:"), String(st.roomTemp) + " &deg;C");
+  row(TR("Temperatura ambiente:", "Room temperature:"), roomText(st) + " &deg;C");
   row(TR("Ventola:", "Fan:"), fanName(st.fan));
   row("Economy:", st.economy ? TR("S&igrave;", "Yes") : "No");
   if (featOn(F_SWING)) row("Swing:", st.swing ? "ON" : "OFF");
   row(TR("Errore unit&agrave;:", "Unit error:"),
-      st.error ? String("<b>") + st.error + "</b>" : String(TR("Nessuno", "None")));
+      !st.error ? String(TR("Nessuno", "None")) : "<b>" + (st.errCode ? errorText(st) : String(TR("codice non ricevuto", "code not received"))) + "</b>");
+  row(TR("Pausa tecnica:", "Technical pause:"), st.pause ? TR("S&igrave;", "Yes") : "No");
+  row(TR("Filtro da pulire:", "Filter to be cleaned:"), st.filter ? TR("S&igrave;", "Yes") : "No");
 }
 
 // Write state changes read from the bus to the web log
@@ -992,7 +1015,10 @@ static void logChanges() {
     if (st.fan != prev.fan)         WEBLOG("%s: %s", TR("Ventola", "Fan"), fanName(st.fan));
     if (st.economy != prev.economy) WEBLOG("Economy: %s", st.economy ? "ON" : "OFF");
     if (st.swing != prev.swing && featOn(F_SWING)) WEBLOG("Swing: %s", st.swing ? "ON" : "OFF");
-    if (st.error != prev.error && st.error) WEBLOG("%s: %d", TR("ERRORE unit\u00e0", "UNIT ERROR"), st.error);
+    if (st.pause != prev.pause)     WEBLOG("%s: %s", TR("Pausa tecnica", "Technical pause"), st.pause ? "ON" : "OFF");
+    if (st.filter != prev.filter)   WEBLOG("%s: %s", TR("Filtro da pulire", "Filter to be cleaned"), st.filter ? "ON" : "OFF");
+    if (st.error && (!prev.error || st.errCode != prev.errCode)) WEBLOG("%s %s", TR("ERRORE unit\u00e0", "UNIT ERROR"), errorText(st).c_str());
+    if (!st.error && prev.error)    WEBLOG("%s", TR("Errore unit\u00e0 finito", "Unit error over"));
   }
   prev = st;
   first = false;
@@ -1416,10 +1442,12 @@ static void handleState() {
   if (!readShared(st)) { web.send(503); return; }
   char j[256];
   snprintf(j, sizeof(j),
-    "{\"bound\":%s,\"on\":%s,\"mode\":\"%s\",\"temp\":%d,\"room\":%d,\"fan\":\"%s\",\"eco\":%s,\"swing\":%s,\"error\":%d,",
+    "{\"bound\":%s,\"on\":%s,\"mode\":\"%s\",\"temp\":%d,\"room\":%s,\"fan\":\"%s\",\"eco\":%s,\"swing\":%s,\"error\":%d,",
     st.bound ? "true" : "false", st.on ? "true" : "false", keyOf(MODE_KEYS, st.mode), st.temp,
-    st.roomTemp, keyOf(FAN_KEYS, st.fan), st.economy ? "true" : "false", st.swing ? "true" : "false", st.error);
+    roomText(st).c_str(), keyOf(FAN_KEYS, st.fan), st.economy ? "true" : "false", st.swing ? "true" : "false", st.error);
   String out = j;
+  out += "\"errcode\":\"" + errorText(st) + "\",\"standby\":"; out += st.pause ? "true" : "false";
+  out += ",\"filter\":"; out += st.filter ? "true," : "false,";
   out += "\"fw\":\"" FW_VERSION "\",\"id\":\"" + boardId() + "\",";
   out += schedJson() + ",\"tz\":\"" + tzStr + "\",";
   out += "\"autodet\":"; out += autoDetect ? "true" : "false";

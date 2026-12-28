@@ -9,5 +9,7 @@ Copy of [unreality/FujiHeatPump](https://github.com/unreality/FujiHeatPump)
 - a write repeats the fields sent in the last seconds that the unit has not reported yet, not to undo them.
   A field sent twice in that time is repeated until the time is over
 - a write waits for a frame with a valid mode (up to three frames)
+- the message type is read from four bits, they were two. Types above 2 get no answer, before they were
+  taken for another type
 
 Changes are marked with `[Fuji-Atom]`.

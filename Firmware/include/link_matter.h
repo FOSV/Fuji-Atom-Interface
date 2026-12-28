@@ -454,7 +454,7 @@ static void matterSync() {
     uint8_t m = acToSysMode(st);
     sysMode = m;
     put(EP_THERMO, C, SystemMode::Id, esp_matter_enum8(m));
-    put(EP_THERMO, C, LocalTemperature::Id, esp_matter_nullable_int16(st.roomTemp * 100));
+    put(EP_THERMO, C, LocalTemperature::Id, esp_matter_nullable_int16(st.roomTemp * 100 + (st.half ? 50 : 0)));
     put(EP_THERMO, C, OccupiedHeatingSetpoint::Id, esp_matter_int16(t));
     put(EP_THERMO, C, OccupiedCoolingSetpoint::Id, esp_matter_int16(t));
     uint16_t run = 0;                              // bits: 0 heating, 1 cooling, 2 fan
