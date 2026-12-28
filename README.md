@@ -13,7 +13,7 @@ and the wired remote keeps working.
 **[📖 Firmware guide](Firmware/README.md)**
 
 <p align="center">
-  <img src="Firmware/docs/images/web-screens.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
+  <img src="Firmware/docs/images/web-screens-v3.2.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
 <p align="center"><sub>The web app, served by the Atom. The chart of today can be hidden for a more compact view, as in the second picture. Light or dark follows your device. The pictures show simulated data.</sub></p>
 
@@ -35,6 +35,7 @@ and the wired remote keeps working.
 * **Timers and weekly schedule**, run by the Atom itself: turn on, turn off or change temperature on chosen days
 * **History** (new in v3.1): charts of room temperature and running hours by day, week, month and year, with CSV download
 * **Home Assistant integration** on the local API, without cloud or MQTT (experimental)
+* **Master or Slave** on the bus, chosen from the web app (new in v3.2; the Master role was never tried on a real unit)
 * **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot when it starts; up to 5 saved networks
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed
 * **Crash report** (new in v3.1), to download from the web app if the firmware crashes
@@ -51,6 +52,7 @@ and the wired remote keeps working.
 | **AtomS3 Lite** | ⚠️ Firmware available, never run on a real one |
 | **Home Assistant** | ⚠️ Tested only with a simulated Atom and an emulated one |
 | Google Home, SmartThings | ⚠️ Not tested |
+| Atom as **Master** (no wired remote, or remote set as Slave) | ⚠️ Tested only with a simulated unit |
 | Louver controls | ⚠️ Not tested: no unit with louvers available |
 | Crash report | ⚠️ Tested only with crashes forced in an emulator |
 
@@ -65,8 +67,8 @@ If you try one of the parts not tested yet, please [open an issue](https://githu
 3. **Set up the WiFi**: join the `FujiAtom-XXXX` hotspot with your phone (password `fujiatom`) and choose your network.
    Then change the password in **Settings**.
 4. **Turn the indoor unit off at the breaker** and connect the interface: read [Connection](#connection) first.
-5. **Pair it**: the QR code is in **Settings** of the web app, `http://<atom-ip>:8080/settings`.
-   Choose the device type, Dry and Economy *before* pairing.
+5. **Pair it**: first choose the device type, Dry and Economy in **Settings → Advanced settings → Matter options** of the web app,
+   `http://<atom-ip>:8080/settings`. Then scan the QR code in **Settings → Home and voice assistants**.
 
 Every step is explained in the [firmware guide](Firmware/README.md).
 
@@ -128,7 +130,7 @@ Then, the Fuji-Atom Interface will replace one of the two Remote Controllers.
 
 There are three possible configurations:
 * **Remote Controller = Master Unit --- & --- Atom = Slave Unit** (Suggested)  
-To do so, make sure the Atom is **set via firmware** to be a **Slave Unit** (the [included firmware](Firmware/README.md) is a **Slave Unit by default**; the [Unreality's firmware](https://github.com/unreality/FujiHK#secondary-mode) also **automatically sets itself as a Slave Unit**).  
+To do so, make sure the Atom is set to be a **Slave Unit** (the [included firmware](Firmware/README.md) is a **Slave Unit by default**; the [Unreality's firmware](https://github.com/unreality/FujiHK#secondary-mode) also **automatically sets itself as a Slave Unit**).  
 Also, make sure that **DIP-Switch 1-No.2** of the existing Remote Controller is set to **OFF** so that it assumes the role of the **Master Unit**.
 
 ```mermaid
@@ -138,7 +140,7 @@ graph TD;
 ```
 
 * **Remote Controller = Slave Unit --- & --- Atom = Master Unit**  
-In this configuration you have to set **DIP-Switch 1-No.2** of the existing Remote Controller to **ON** while you have to set the Atom via firmware to be the Master Unit (Not recommended because **a Slave Unit will not work in the absence of a Master Unit**, so if the Atom dies you will not be able to control the Indoor Unit via Remote Controller).
+In this configuration you have to set **DIP-Switch 1-No.2** of the existing Remote Controller to **ON** while you have to set the Atom to be the Master Unit in **Settings → Advanced settings → Connection to the air conditioner** of the web app (Not recommended because **a Slave Unit will not work in the absence of a Master Unit**, so if the Atom dies you will not be able to control the Indoor Unit via Remote Controller).
 
 ```mermaid
 graph TD;
@@ -147,7 +149,7 @@ graph TD;
 ```
 
 * **Remote Controller = Not present --- & --- Atom = Master Unit**  
-If you strangely do not have a Remote Controller, you only need to set the Atom via firmware to be the Master Unit.
+If you strangely do not have a Remote Controller, you only need to set the Atom to be the Master Unit, in **Settings → Advanced settings → Connection to the air conditioner** of the web app. This was never tried on a real unit: the room temperature may be missing, and the unit may need its power turned off and on after the change.
 
 ```mermaid
 graph TD;

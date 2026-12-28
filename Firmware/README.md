@@ -5,7 +5,7 @@ The Atom pairs directly with Apple Home, Alexa and the other Matter systems, als
 and has a web app that works from any browser, without cloud or bridges.
 
 <p align="center">
-  <img src="docs/images/web-screens.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
+  <img src="docs/images/web-screens-v3.2.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
 
 **Features**
@@ -30,6 +30,7 @@ and has a web app that works from any browser, without cloud or bridges.
 | Alexa (types *Thermostat* and *Air conditioner*) | ✅ |
 | Matter library of Home Assistant | Only with an emulated Atom |
 | Google Home, SmartThings | Not tested |
+| Atom as Master on the bus | Only with a simulated unit |
 | Louver controls | Not tested: no unit with louvers available |
 | AtomS3 Lite | Not tested on a real one, only an emulator |
 
@@ -134,8 +135,12 @@ red → 12V, white → LIN, black → GND, and power the unit back on.
 
 The firmware runs as **Slave** by default, which is the recommended setup:
 the wired remote stays **Master** (its DIP-Switch 1-No.2 = OFF).
-If you need the Atom to be the Master, change `FUJI_SECONDARY` in `include/config.h` and
-[build the firmware yourself](#9-building-from-source).
+Without a wired remote, or with one set as Slave (DIP-Switch 1-No.2 = ON), the Atom must be the **Master**: choose it in
+**Settings → Advanced settings → Connection to the air conditioner**. The Atom restarts. If the bus does not connect
+within a minute, turn the power of the indoor unit off and on. Never set two Masters.
+
+> The Master role was tested only with a simulated unit. Without a wired remote the room temperature may be missing.
+> If you try it on a real unit, please open an issue with the result.
 
 To check that the bus works, open `http://<atom-ip>:8080/status`: the **Fuji bus** row must say *connected*.
 
@@ -146,17 +151,18 @@ To check that the bus works, open `http://<atom-ip>:8080/status`: the **Fuji bus
 You need a Matter controller at home for each system: a HomePod or Apple TV, an Echo, a Nest Hub, a SmartThings hub or Home Assistant.
 The phone must be on the same network as the Atom, and IPv6 must not be blocked on it.
 
-1. Choose the [device type](#device-type) and turn on *Dry* and *Economy*, if you want them, **before pairing**.
-2. Open `http://<atom-ip>:8080/settings`: the **Matter** section shows a QR code and an 11 digit code, random and
+1. Choose the [device type](#device-type) and turn on *Dry* and *Economy*, if you want them, in
+   **Settings → Advanced settings → Matter options**, **before pairing**.
+2. Open `http://<atom-ip>:8080/settings`: **Home and voice assistants** shows a QR code and an 11 digit code, random and
    different for each Atom.
 3. In the app choose to add a Matter device, then scan the QR code or type the digits.
 4. The app warns that the accessory is **not certified** (it uses the test vendor id `0xFFF1`): go on anyway.
    Google Home may ask to register the test product in its developer console first.
 
-<p align="center"><img src="docs/images/web-pairing.png" width="300" alt="Matter pairing in the Settings page"></p>
+<p align="center"><img src="docs/images/web-pairing-page.png" width="300" alt="Matter pairing in the Settings page"></p>
 
 - **More systems**: tap **Add another system** and use the same code. Pairing stays open for 15 minutes.
-- **Remove all Matter pairings** restarts the Atom, ready to be paired again. WiFi and settings are not touched.
+- **Remove all Matter pairings**, in the same *Matter options*, restarts the Atom, ready to be paired again. WiFi and settings are not touched.
 - A firmware update or a language change does not require pairing again.
 
 ---
@@ -165,7 +171,7 @@ The phone must be on the same network as the Atom, and IPv6 must not be blocked 
 
 ### Device type
 
-**Settings → Matter → Device type** chooses how the unit appears. It applies to all the apps. After a change remove the
+**Settings → Advanced settings → Matter options** chooses how the unit appears. It applies to all the apps. After a change remove the
 accessory from every app and pair it again.
 
 - **Thermostat** (default), recommended for **Apple Home**: a thermostat and a separate fan.
@@ -176,8 +182,8 @@ accessory from every app and pair it again.
 |---|---|
 | Thermostat, or air conditioner with the fan | Off, Heat, Cool, Auto, setpoint 16-30 °C, room temperature. Fan only and Dry in the apps that support them |
 | Fan (part of the air conditioner with that type) | Auto and 4 speeds: 25 % Quiet, 50 % Low, 75 % Medium, 100 % High. Rocking, only with the *Louver swing* feature |
-| Dry (optional) | Outlet, enabled in Settings |
-| Economy (optional) | Outlet, enabled in Settings |
+| Dry (optional) | Outlet, enabled in *Matter options* |
+| Economy (optional) | Outlet, enabled in *Matter options* |
 | Louver step (optional) | Momentary outlet, only with the *Louver step* feature |
 
 ### Behaviour in detail
@@ -211,11 +217,11 @@ separate vertical and horizontal swing may only react on one axis.
 
 There are two ways to turn them on, and you can use both:
 
-- **By hand**: in *Settings → Optional features* (or with the serial command `@F swing 1`, `@F louver 1`).
+- **By hand**: in *Settings → Advanced settings → Optional features* (or with the serial command `@F swing 1`, `@F louver 1`).
 - **Auto-detection** (on by default): the firmware **only listens** to the bus and never sends anything
   to test the unit. When it sees the wired remote or the unit use a feature that is not enabled
   (for example you press the swing button on the remote), the feature is marked as *detected* and the
-  web page shows a banner offering to enable it. You choose **Enable** or **Not now**; nothing is
+  web page shows a banner. **Enable** opens *Optional features*, where you turn it on, **Not now** dismisses it; nothing is
   enabled without your confirmation.
 
 <p align="center">
@@ -230,7 +236,7 @@ created at boot. If an app does not show the new controls, remove the accessory 
 
 ### Help decode more features
 
-Several bits of the bus frames are still unknown. Turn on *Settings → Diagnostics → Log unknown bits*
+Several bits of the bus frames are still unknown. Turn on *Settings → Advanced settings → Diagnostics → Log unknown bits*
 (or `@F diag 1`), then use the wired remote (for example the horizontal louver button). Every time an
 unknown bit changes, the full frame is written to the event log on `http://<atom-ip>:8080/status` and to the
 serial monitor. Sharing that log in an issue helps adding new features.
@@ -244,7 +250,7 @@ serial monitor. Sharing that log in an issue helps adding new features.
 | `http://<atom-ip>:8080/` | **Controls** |
 | `http://<atom-ip>:8080/schedule` | **Weekly schedule** |
 | `http://<atom-ip>:8080/history` | **History**: temperature and running hours of the last 12 months |
-| `http://<atom-ip>:8080/settings` | **Settings**: language, time zone, Matter, WiFi, password, optional features, diagnostics |
+| `http://<atom-ip>:8080/settings` | **Settings**: language, time zone, Matter, WiFi, password, [advanced settings](#advanced-settings) |
 | `http://<atom-ip>:8080/wifi` | **WiFi networks** |
 | `http://<atom-ip>:8080/update` | **Firmware update** |
 | `http://<atom-ip>:8080/status` | **Status page** and event log |
@@ -352,25 +358,35 @@ Good to know:
 
 ### Settings page
 
-<p align="center"><img src="docs/images/web-settings.png" width="280" alt="Settings page"></p>
+<p align="center">
+  <img src="docs/images/web-settings-menu.png" width="260" alt="Settings menu">
+  <img src="docs/images/web-advanced-bus.png" width="260" alt="Advanced settings: connection to the air conditioner">
+</p>
 
-- **Language** of the web pages: English, Italian, Spanish, German or French.
-  Until you choose one, the web pages follow the language of the browser. The event log and the status page
-  are in Italian or English only
-- **Time zone** used by the weekly schedule and the event log
-- **Main page**: show or hide the chart of today. Each phone or computer has its own choice, kept for one year in a cookie.
-  Safari and the app on the Home Screen of the iPhone count as two devices
-- **Matter**: pairing status and paired systems, QR code and pairing code, *Add another system*, device type, *Dry* and
-  *Economy* outlets, *Remove all Matter pairings*
-- **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus
+- **General**
+  - Language of the web pages: English, Italian, Spanish, German or French. Until you choose one, the web pages follow the
+    language of the browser. The event log and the status page are in Italian or English only
+  - Time zone used by the weekly schedule and the event log
+  - Show or hide the chart of today. Each phone or computer has its own choice, kept for one year in a cookie.
+    Safari and the app on the Home Screen of the iPhone count as two devices
 - **WiFi**: saved networks, add and remove
+- **Home and voice assistants**: pairing status and paired systems, QR code and pairing code, *Add another system*
 - **Password** of the web pages and of the hotspot: it asks for the current one and signs out the other devices.
   If the hotspot is open, it takes the new password the next time it opens
-- **Auto-detection**: on/off, and *Reset detections* to forget what was detected or dismissed
+- **Firmware update**, **Status and event log**, **Advanced settings**, **Log out**
+
+### Advanced settings
+
+The options that can stop the Atom from working, or require a new pairing, ask for the web password again, so they are not
+changed by mistake. They stay open for 10 minutes on that device.
+
+- **Connection to the air conditioner**: state of the bus, wired remote heard on it, and [role of the Atom](#3-connect-the-atom-to-the-indoor-unit)
+- **Optional features**: enable or disable each feature; a *detected* tag shows the ones seen on the bus.
+  Auto-detection on/off, and *Reset detections* to forget what was detected or dismissed
+- **Matter options**: device type, *Dry* and *Economy* outlets, *Remove all Matter pairings*
 - **Diagnostics**: log of unknown bits, and the last **firmware crash** with a button to download its report.
   The report is a copy of part of the memory: it may contain private data such as the WiFi password, so do not publish it.
   To read it you need the `firmware.elf` of the same version, attached to the release. Tested only with crashes forced in an emulator
-- Links to the status page and firmware update, log out, installed version
 
 ### Install it as an app on iPhone
 
@@ -438,8 +454,10 @@ connection: otherwise `rejected` has its name and `error` the reason.
 
 Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|1` (restarts the Atom)
 or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`, `today=0|1` (a cookie, only for who asks),
-`tz=<POSIX time zone>`.
-`/api/state` also returns `swing`, `autodet`, `diag` and the `feat` object with each feature's state,
+`tz=<POSIX time zone>`, `role=slave|master` (role on the bus, restarts the Atom).
+`POST /api/advanced` with `p=<web password>` returns a second cookie, valid for 10 minutes. Without it these answer 403:
+`role`, `on` of `/api/feature`, `type`, `dry`, `eco` and `unpair` of `/api/pairing`, `/api/crash`.
+`/api/state` also returns `adv` (advanced settings open), `bus` (`role` of the Atom, `remote`: role of the wired remote heard, or empty), `swing`, `autodet`, `diag` and the `feat` object with each feature's state,
 `fw` (firmware version) and `id` (MAC address of the board, 12 hexadecimal digits).
 
 History endpoints (same cookie): `GET /api/today` (96 bytes: 48 half hours of today) and `GET /api/history` (all the data, binary, format in
@@ -467,7 +485,7 @@ WiFi, Matter pairings, password, language, schedule and feature settings are kep
 **An update never requires pairing again.** While the Atom restarts and the home hub
 reconnects, the apps can show *No Response* for 1–2 minutes: this is normal,
 **do not remove the accessory**, or rooms, scenes and automations are lost. If it lasts longer, close
-and reopen the app, then check the Matter section of the Settings page. The page refuses `firmware.factory.bin` and files
+and reopen the app, then check *Home and voice assistants* in Settings. The page refuses `firmware.factory.bin` and files
 that are not ESP32 firmware. If the upload fails, the Atom keeps running the previous firmware.
 
 ### Updating from v2.x
@@ -554,7 +572,7 @@ because the firmware needs Arduino-ESP32 core 3.x, which the official PlatformIO
 
 | Option | Default | Description |
 |---|---|---|
-| `FUJI_SECONDARY` | `true` | `true` = Atom Slave (recommended), `false` = Atom Master |
+| `FUJI_SECONDARY` | `true` | Role of a new device: `true` = Atom Slave (recommended), `false` = Atom Master. It can be changed in Settings |
 | `RX_PIN` / `TX_PIN` | 19 / 22 | Bus pins (AtomS3: 6 / 5) |
 | `TEMP_MIN` / `TEMP_MAX` | 16 / 30 | Setpoint range |
 | `HK_HOLDOFF_MS` | 6000 | Time the bus state is ignored after a command |
@@ -634,16 +652,16 @@ problem can be diagnosed afterwards.
 | Problem | What to check |
 |---|---|
 | Web pages and apps stop answering but ping works | See *Last restart* and *Open sockets* on the status page and open an issue |
-| *Fuji bus: NOT connected* on the status page | Wiring (red/white/black), unit powered, Master/Slave setting vs. the remote's DIP-Switch. Set `FUJI_DEBUG true` and look for `<--` / `-->` frames on the serial monitor |
-| *No Response* in an app right after an update | Normal for 1–2 minutes while the Atom restarts: do not remove the accessory. Then check the Matter section of the Settings page |
+| *Fuji bus: NOT connected* on the status page | Wiring (red/white/black), unit powered, role of the Atom vs. the remote's DIP-Switch (*Advanced settings → Connection to the air conditioner*). Set `FUJI_DEBUG true` and look for `<--` / `-->` frames on the serial monitor |
+| *No Response* in an app right after an update | Normal for 1–2 minutes while the Atom restarts: do not remove the accessory. Then check *Home and voice assistants* in Settings |
 | The app does not find the Atom or pairing fails | Phone and Atom on the same network, IPv6 not blocked, a Matter controller at home. In Settings the pairing must be open: tap *Add another system* |
-| *Dry* or *Economy* do not appear in Apple Home | Turn them on in Settings, then remove the accessory from Home and pair it again |
+| *Dry* or *Economy* do not appear in Apple Home | Turn them on in *Matter options*, then remove the accessory from Home and pair it again |
 | Alexa shows several devices | Choose the *Air conditioner* [device type](#device-type). *Dry* and *Economy* stay separate |
 | The web page keeps asking for the password | The password was changed: sign in again |
 | `E (xxx) gpio: ... input-only pad has no internal PU` at boot | Harmless: GPIO39 has no internal pull-up, the Atom has an external one |
 | The weekly schedule does not run | Open its page: it says if the Atom does not know the time (it needs internet access to `pool.ntp.org`) or if the time zone is wrong. Then check the event log on the status page |
 | Forgot the web password | Set a new one with `@P` on the serial monitor |
-| A louver control does nothing | Your unit may not support it, or uses a different bit: disable the feature in Settings and, if you can, share a diagnostic log |
+| A louver control does nothing | Your unit may not support it, or uses a different bit: disable the feature in *Advanced settings* and, if you can, share a diagnostic log |
 | Web app icon stops working | The Atom got a new IP address: reserve a fixed IP in the router and add the web app again |
 
 ---

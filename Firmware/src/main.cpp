@@ -30,7 +30,7 @@
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.1.3"
+#define FW_VERSION "3.2.0"
 
 // ------------------------------------------------------------------
 // Language of the web pages and of the names, stored in NVS.
@@ -219,8 +219,43 @@ static DiagEvent    diagQueue[8];
 static volatile int diagHead = 0, diagTail = 0;
 static portMUX_TYPE diagMux = portMUX_INITIALIZER_UNLOCKED;
 
+// ---- Role of the Atom on the bus, and wired remote heard on it ----
+static bool busSlave = FUJI_SECONDARY;                 // read from NVS at startup, changed from the web page
+static volatile uint32_t remoteAt[2] = {0, 0};         // last frame sent by a Master [0] or Slave [1] remote
+static volatile uint8_t  remoteFrames[2] = {0, 0};     // frames in a row, less than REMOTE_GONE_MS apart
+static const uint32_t REMOTE_GONE_MS = 15000;
+
+static void loadBusRole() {
+  Preferences pr;
+  pr.begin("fujiatom", true);
+  busSlave = pr.getBool("slave", FUJI_SECONDARY);
+  pr.end();
+}
+
+// The library does not pass the frames of the Atom itself. Three frames, so that one damaged
+// reading is not taken for a remote.
+static void noteRemote(uint8_t source, uint8_t dest) {
+  const uint8_t unit = static_cast<uint8_t>(FujiAddress::UNIT), master = static_cast<uint8_t>(FujiAddress::PRIMARY),
+                slave = static_cast<uint8_t>(FujiAddress::SECONDARY);
+  if (source != master && source != slave) return;
+  // reading started in the middle of a frame: the destination is not an address
+  if (dest == source || (dest != unit && dest != master && dest != slave)) return;
+  int i = source == master ? 0 : 1;
+  uint32_t now = millis();
+  if (now - remoteAt[i] > REMOTE_GONE_MS) remoteFrames[i] = 0;
+  remoteAt[i] = now;
+  if (remoteFrames[i] < 3) remoteFrames[i] = remoteFrames[i] + 1;
+}
+
+static const char *remoteRole() {
+  for (int i = 0; i < 2; i++)
+    if (remoteFrames[i] >= 3 && millis() - remoteAt[i] <= REMOTE_GONE_MS) return i ? "slave" : "master";
+  return "";
+}
+
 // Called by the bus task for every frame (see lib/FujiHeatPump)
 static void onBusFrame(const byte raw[8], const FujiFrame &ff) {
+  noteRemote(raw[0], ff.messageDest);
   if (ff.messageType != static_cast<byte>(FujiMessageType::STATUS)) return;
 
   if (autoDetect) {
@@ -267,8 +302,8 @@ static void fujiTask(void *) {
   FujiHeatPump hp;
   hp.debugPrint = FUJI_DEBUG;
   hp.onFrame = onBusFrame;
-  hp.connect(&Serial2, FUJI_SECONDARY, RX_PIN, TX_PIN);
-  LOG0("Fuji bus started (%s) RX=%d TX=%d\n", FUJI_SECONDARY ? "SLAVE" : "MASTER", RX_PIN, TX_PIN);
+  hp.connect(&Serial2, busSlave, RX_PIN, TX_PIN);
+  LOG0("Fuji bus started (%s) RX=%d TX=%d\n", busSlave ? "SLAVE" : "MASTER", RX_PIN, TX_PIN);
 
   uint32_t lastBoundCheck = 0;
 
@@ -924,8 +959,9 @@ static void webStatus(String &r) {
   row(TR("Programma settimanale:", "Weekly schedule:"), String(schedOn ? "ON" : "OFF") + " (" + sched.n + ")");
   r += "<tr><td colspan=2><b>"; r += TR("Condizionatore", "Air conditioner"); r += "</b></td></tr>\n";
   row(TR("Bus Fuji:", "Fuji bus:"),
-      st.bound ? String(TR("collegato", "connected")) + " (" + (FUJI_SECONDARY ? "slave" : "master") + ")"
-               : String("<b>") + TR("NON collegato", "NOT connected") + "</b>");
+      (st.bound ? String(TR("collegato", "connected")) : String("<b>") + TR("NON collegato", "NOT connected") + "</b>") +
+      " (" + (busSlave ? "slave" : "master") + ")");
+  row(TR("Comando a filo:", "Wired remote:"), *remoteRole() ? remoteRole() : TR("non rilevato", "not detected"));
   if (!st.bound) return;
   row(TR("Stato:", "State:"), st.on ? TR("Acceso", "On") : TR("Spento", "Off"));
   row(TR("Modalit&agrave;:", "Mode:"), modeName(st.mode));
@@ -1200,6 +1236,29 @@ static bool authApi() {
   return false;
 }
 
+// Advanced settings: the web password must have been typed again in the last 10 minutes. This is
+// against mistakes, not against who knows the password. The cookie is valid after a restart too.
+static bool advancedOpen() { return web.header("Cookie").indexOf("fa_a=" + webToken) >= 0; }
+
+static bool advancedApi() {
+  if (advancedOpen()) return true;
+  web.send(403, "text/plain", "E_ADVANCED");
+  return false;
+}
+
+// POST /api/advanced   p=<web password>
+static void handleAdvanced() {
+  if (!authApi()) return;
+  if (web.arg("p") != webPass) {
+    delay(1000);   // slow down guessing
+    WEBLOG("%s", TR("Password web errata", "Wrong web password"));
+    web.send(403, "text/plain", "E_CURRENT");
+    return;
+  }
+  web.sendHeader("Set-Cookie", "fa_a=" + webToken + "; Max-Age=600; Path=/; HttpOnly; SameSite=Lax");
+  web.send(200, "application/json", "{\"ok\":true}");
+}
+
 // WiFi page: who is on the hotspot has already typed the password
 static bool wifiAllowed() {
   if (isAuthed()) return true;
@@ -1235,6 +1294,7 @@ static void handleLoginPost() {
 
 static void handleLogout() {
   web.sendHeader("Set-Cookie", "fa_s=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax");
+  web.sendHeader("Set-Cookie", "fa_a=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax");
   web.sendHeader("Location", "/login");
   web.send(302);
 }
@@ -1336,7 +1396,7 @@ static void handleToday() {
 
 // GET /api/crash  Last crash report (ESP-IDF core dump). It can contain private data.
 static void handleCrash() {
-  if (!authApi()) return;
+  if (!authApi() || !advancedApi()) return;
   if (!crashSize) { web.send(404, "text/plain", "E_NONE"); return; }
   web.sendHeader("Cache-Control", "no-store");
   web.setContentLength(crashSize);
@@ -1366,6 +1426,9 @@ static void handleState() {
   out += ",\"diag\":";   out += diagLog ? "true" : "false";
   out += ",\"today\":";  out += web.header("Cookie").indexOf("fa_t=0") < 0 ? "true" : "false";
   out += ",\"defpass\":"; out += webPass == WEB_DEFAULT_PASS ? "true" : "false";
+  out += ",\"adv\":";     out += advancedOpen() ? "true" : "false";
+  out += ",\"bus\":{\"role\":\""; out += busSlave ? "slave" : "master";
+  out += "\",\"remote\":\""; out += remoteRole(); out += "\"}";
   out += ",\"crash\":";
   out += crashSize ? "{\"size\":" + String(crashSize) + ",\"time\":" + String(crashTime) + "}" : String("null");
   out += ",\"feat\":{";
@@ -1492,6 +1555,7 @@ static void handleFeature() {
     web.send(200, "application/json", "{\"ok\":true,\"restart\":false}");
     return;
   }
+  if (!advancedApi()) return;
   bool on = web.arg("on") == "1";
   bool changed = (on != f.enabled);
   f.enabled = on;
@@ -1513,6 +1577,8 @@ static void handlePairingGet() {
 // POST /api/pairing  (arguments: see linkPairingPost)
 static void handlePairingPost() {
   if (!authApi()) return;
+  for (const char *k : {"type", "dry", "eco", "unpair"})
+    if (web.hasArg(k) && !advancedApi()) return;
   const char *err = linkPairingPost();
   if (err) { web.send(400, "text/plain", err); return; }
   web.send(200, "application/json", "{\"ok\":true}");
@@ -1529,8 +1595,23 @@ static void handleQr() {
 }
 
 // POST /api/settings  autodet=0|1  diag=0|1  today=0|1  reset=1  tz=<POSIX time zone>
+//                     role=slave|master (advanced settings, restarts the Atom)
 static void handleSettings() {
   if (!authApi()) return;
+  if (web.hasArg("role")) {
+    String r = web.arg("role");
+    if (r != "slave" && r != "master") { web.send(400, "text/plain", "E_ROLE"); return; }
+    if (!advancedApi()) return;
+    Preferences pr;
+    pr.begin("fujiatom", false);
+    bool saved = pr.putBool("slave", r == "slave") == 1;
+    pr.end();
+    if (!saved) { web.send(500, "text/plain", "E_SAVE"); return; }
+    WEBLOG("%s: %s", TR("Ruolo sul bus", "Role on the bus"), r.c_str());
+    web.send(200, "application/json", "{\"ok\":true}");
+    restartSoon();
+    return;
+  }
   if (web.hasArg("tz")) {
     String z = web.arg("tz");
     if (!tzAllowed(z)) { web.send(400, "text/plain", "E_TZ"); return; }
@@ -1756,6 +1837,7 @@ static void startWeb() {
   web.on("/api/wifi",  HTTP_GET,  handleWifiGet);
   web.on("/api/wifi",  HTTP_POST, handleWifiPost);
   web.on("/api/password", HTTP_POST, handlePassword);
+  web.on("/api/advanced", HTTP_POST, handleAdvanced);
   web.on("/api/feature",  HTTP_POST, handleFeature);
   web.on("/api/settings", HTTP_POST, handleSettings);
   web.on("/api/pairing",  HTTP_GET,  handlePairingGet);
@@ -1792,6 +1874,7 @@ void setup() {
   snprintf(serialNo, sizeof(serialNo), "%08X", (uint32_t)ESP.getEfuseMac());
   snprintf(apName, sizeof(apName), "FujiAtom-%s", serialNo + 4);
 
+  loadBusRole();
   xTaskCreatePinnedToCore(fujiTask, "fuji", 8192, nullptr, 10, nullptr, 0);
 
   webPass = loadWebPass();
