@@ -220,7 +220,7 @@ const TX={
   timer:'Timer',tOff:'Spegni tra',tOn:'Accendi tra',start:'Avvia',cancel:'Annulla',close:'Chiudi',
   offAt:'Si spegne alle ',onAt:'Si accende alle ',less:'Meno',more:'Più',power:'Accendi o spegni',
   timerNote:'Il timer vale una sola volta. All\'accensione l\'unità riparte con modalità e temperatura dell\'ultimo uso.',
-  newf:'Rilevata una nuova funzione: ',newq:'. Vuoi abilitarla? L\'Atom si riavvierà.',yes:'Abilita',no:'Non ora',restarting:'Riavvio in corso…',
+  newf:'Rilevata una nuova funzione: ',newq:'. Vuoi abilitarla?',yes:'Abilita',no:'Non ora',restarting:'Riavvio in corso…',
   room:'Ambiente',nobus:'Unità non collegata al bus',neterr:'Connessione persa',
   err:'Errore unità',wd:['lun','mar','mer','gio','ven','sab','dom'],
   modes:{auto:'Auto',cool:'Freddo',heat:'Caldo',dry:'Deumidifica',fan:'Solo ventola'},
@@ -232,7 +232,7 @@ const TX={
   timer:'Timer',tOff:'Turn off in',tOn:'Turn on in',start:'Start',cancel:'Cancel',close:'Close',
   offAt:'Turns off at ',onAt:'Turns on at ',less:'Less',more:'More',power:'Turn on or off',
   timerNote:'The timer runs once. When it turns on, the unit starts with the mode and temperature used last.',
-  newf:'New feature detected: ',newq:'. Enable it? The Atom will restart.',yes:'Enable',no:'Not now',restarting:'Restarting…',
+  newf:'New feature detected: ',newq:'. Enable it?',yes:'Enable',no:'Not now',restarting:'Restarting…',
   room:'Inside',nobus:'Unit not connected to the bus',neterr:'Connection lost',
   err:'Unit error',wd:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   modes:{auto:'Auto',cool:'Cool',heat:'Heat',dry:'Dry',fan:'Fan only'},
@@ -244,7 +244,7 @@ const TX={
   timer:'Temporizador',tOff:'Apagar en',tOn:'Encender en',start:'Iniciar',cancel:'Cancelar',close:'Cerrar',
   offAt:'Se apaga a las ',onAt:'Se enciende a las ',less:'Menos',more:'Más',power:'Encender o apagar',
   timerNote:'El temporizador funciona una sola vez. Al encenderse, la unidad usa el modo y la temperatura del último uso.',
-  newf:'Nueva función detectada: ',newq:'. ¿Quieres activarla? El Atom se reiniciará.',yes:'Activar',no:'Ahora no',restarting:'Reiniciando…',
+  newf:'Nueva función detectada: ',newq:'. ¿Quieres activarla?',yes:'Activar',no:'Ahora no',restarting:'Reiniciando…',
   room:'Interior',nobus:'Unidad no conectada al bus',neterr:'Conexión perdida',
   err:'Error de la unidad',wd:['lun','mar','mié','jue','vie','sáb','dom'],
   modes:{auto:'Auto',cool:'Frío',heat:'Calor',dry:'Deshumidificar',fan:'Solo ventilador'},
@@ -256,7 +256,7 @@ const TX={
   timer:'Timer',tOff:'Ausschalten in',tOn:'Einschalten in',start:'Start',cancel:'Abbrechen',close:'Schließen',
   offAt:'Schaltet aus um ',onAt:'Schaltet ein um ',less:'Weniger',more:'Mehr',power:'Ein- oder ausschalten',
   timerNote:'Der Timer läuft einmal. Beim Einschalten startet das Gerät mit dem zuletzt verwendeten Modus und der letzten Temperatur.',
-  newf:'Neue Funktion erkannt: ',newq:'. Aktivieren? Der Atom startet neu.',yes:'Aktivieren',no:'Nicht jetzt',restarting:'Neustart läuft…',
+  newf:'Neue Funktion erkannt: ',newq:'. Aktivieren?',yes:'Aktivieren',no:'Nicht jetzt',restarting:'Neustart läuft…',
   room:'Innen',nobus:'Gerät nicht mit dem Bus verbunden',neterr:'Verbindung verloren',
   err:'Gerätefehler',wd:['Mo','Di','Mi','Do','Fr','Sa','So'],
   modes:{auto:'Auto',cool:'Kühlen',heat:'Heizen',dry:'Entfeuchten',fan:'Nur Lüfter'},
@@ -268,7 +268,7 @@ const TX={
   timer:"Minuterie",tOff:"Éteindre dans",tOn:"Allumer dans",start:"Démarrer",cancel:"Annuler",close:"Fermer",
   offAt:"S'éteint à ",onAt:"S'allume à ",less:"Moins",more:"Plus",power:"Allumer ou éteindre",
   timerNote:"La minuterie ne sert qu'une fois. À l'allumage, l'unité reprend le mode et la température de la dernière utilisation.",
-  newf:"Nouvelle fonction détectée : ",newq:". L'activer ? L'Atom redémarrera.",yes:"Activer",no:"Pas maintenant",restarting:"Redémarrage…",
+  newf:"Nouvelle fonction détectée : ",newq:". L'activer ?",yes:"Activer",no:"Pas maintenant",restarting:"Redémarrage…",
   room:"Intérieur",nobus:"Unité non connectée au bus",neterr:"Connexion perdue",
   err:"Erreur de l'unité",wd:["lun","mar","mer","jeu","ven","sam","dim"],
   modes:{auto:"Auto",cool:"Froid",heat:"Chaud",dry:"Déshumidifier",fan:"Ventilation"},
@@ -395,9 +395,7 @@ const openTimer=()=>{if(st){drawTimers();$('dTimer').showModal()}};
 $('bTimer').onclick=$('pOff').onclick=$('pOn').onclick=openTimer;
 $('tClose').onclick=()=>$('dTimer').close();
 
-$('newYes').onclick=async()=>{const f=$('cNew').dataset.f;$('newTxt').textContent=TX.restarting;
- document.querySelectorAll('#cNew button').forEach(b=>b.disabled=true);
- await post('/api/feature',{f,on:1});setTimeout(()=>location.reload(),12000)};
+$('newYes').onclick=()=>{location='/settings#feat'};
 $('newNo').onclick=async()=>{const f=$('cNew').dataset.f;$('cNew').classList.add('hide');await post('/api/feature',{f,dismiss:1});load()};
 load();setInterval(()=>{if(!document.hidden)load()},2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
@@ -1009,7 +1007,8 @@ if(q.get('e'))$('msg').textContent=TX.bad;
 </script></body></html>)HTML";
 
 // ------------------------------------------------------------------
-// Settings page
+// Settings page: a menu, and one view for each topic (#name in the address). The views of the
+// advanced settings are shown after the web password has been typed again; they stay open for 10 minutes
 // ------------------------------------------------------------------
 static const char SETTINGS_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
@@ -1036,23 +1035,43 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 #pf label{display:block;font-size:14px;color:var(--tx2);margin:10px 0 4px}
 .pin{width:100%;padding:10px;border-radius:14px;border:1px solid var(--line);font-size:16px;background:transparent}
 .note.err{color:var(--red)}.note.ok{color:var(--ac)}#pmsg:empty{display:none}
+.link .t{font-size:16px}.link .d{font-size:13px;color:var(--tx2);margin-top:1px}.link .d.warn{color:var(--org)}
 </style></head><body>
 <header class="head"><a class="hb" id="back" href="/">)HTML" WEB_BACK R"HTML(<h1 data-t="title"></h1></header><div id="msg" role="status"></div>
 
-<div class="card">
+<div class="card hide" data-p="">
+  <a class="link" href="#gen"><span><span class="t" data-t="n_gen"></span><div class="d" id="d_gen"></div></span></a>
+  <a class="link" href="/wifi"><span><span class="t" data-t="n_wifi"></span><div class="d" id="d_wifi"></div></span></a>
+  <a class="link" href="#matter"><span><span class="t" data-t="n_matter"></span><div class="d" id="d_matter"></div></span></a>
+  <a class="link" href="#pass"><span><span class="t" data-t="n_pass"></span><div class="d" id="d_pass"></div></span></a>
+</div>
+
+<div class="card hide" data-p="">
+  <a class="link" href="/update"><span><span class="t" data-t="n_upd"></span><div class="d"><span data-t="d_upd"></span>%VER%</div></span></a>
+  <a class="link" href="/status"><span><span class="t" data-t="n_stat"></span><div class="d" id="d_stat"></div></span></a>
+</div>
+
+<div class="card hide" data-p="">
+  <a class="link" href="#adv"><span><span class="t" data-t="n_adv"></span><div class="d" id="d_adv"></div></span></a>
+</div>
+
+<div class="card hide" data-p="">
+  <a class="link" href="/logout" data-t="logout"></a>
+</div>
+
+<div class="card hide" data-p="gen">
   <p class="lbl" data-t="region"></p>
   <div class="f"><label for="lang" data-t="lang"></label><select id="lang"></select></div>
   <div class="f"><label for="tz" data-t="tz"></label><select id="tz"></select></div>
   <div class="note" id="tzNow"></div>
 </div>
 
-<div class="card">
+<div class="card hide" data-p="gen">
   <p class="lbl" data-t="main"></p>
   <div class="row"><div><div class="t" data-t="day"></div><div class="d" data-t="dayD"></div></div><button class="sw" id="today"></button></div>
 </div>
 
-<div class="card">
-  <p class="lbl">Matter</p>
+<div class="card hide" data-p="matter">
   <div class="hstat"><span class="dot" id="hdot"></span><span id="hstat">…</span></div>
   <div class="d note" id="hsub"></div>
   <div id="pairBox" class="hide">
@@ -1063,21 +1082,11 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
   <div id="mBox">
     <button class="act" id="mOpen"></button>
     <button class="act" id="mCode" data-t="mCode"></button>
-    <div class="f" style="margin:14px 0 12px"><label for="mType" data-t="mType"></label><select id="mType"><option value="thermostat"></option><option value="ac"></option></select>
-      <div class="note" id="mTypeD"></div></div>
-    <div class="row"><div><div class="t" data-t="dry"></div><div class="d" data-t="dryD"></div></div><button class="sw" id="mDry"></button></div>
-    <div class="row"><div><div class="t">Economy</div><div class="d" data-t="dryD"></div></div><button class="sw" id="mEco"></button></div>
   </div>
-  <button class="act danger" id="unpair" data-t="mUnpair"></button>
+  <div class="note" id="mHint" data-t="mHint"></div>
 </div>
 
-<div class="card">
-  <p class="lbl">WiFi</p>
-  <a class="link" href="/wifi" data-t="wifi"></a>
-</div>
-
-<div class="card">
-  <p class="lbl" data-t="pass"></p>
+<div class="card hide" data-p="pass">
   <div class="note err hide" id="defpass" style="margin:0 0 8px" data-t="passDef"></div>
   <form id="pf">
     <label for="pc" data-t="passCur"></label><input class="pin" id="pc" type="password" autocomplete="current-password" required>
@@ -1089,43 +1098,67 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
   <div class="note" data-t="passNote"></div>
 </div>
 
-<div class="card">
-  <p class="lbl" data-t="features"></p>
+<div class="card hide" data-p="lock">
+  <div data-t="lckD"></div>
+  <form id="af"><input class="pin" id="ap" type="password" autocomplete="current-password" required style="margin-top:12px">
+  <button class="act" id="ago" data-t="lckGo"></button></form>
+  <div class="note err" id="amsg" role="alert"></div>
+  <div class="note" data-t="lckN"></div>
+</div>
+
+<div class="card hide" data-p="adv">
+  <a class="link" href="#bus"><span><span class="t" data-t="n_bus"></span><div class="d" id="d_bus"></div></span></a>
+  <a class="link" href="#feat"><span><span class="t" data-t="n_feat"></span><div class="d" id="d_feat"></div></span></a>
+  <a class="link" href="#mopt"><span><span class="t" data-t="n_mopt"></span><div class="d" id="d_mopt"></div></span></a>
+  <a class="link" href="#diag"><span><span class="t" data-t="n_diag"></span><div class="d" id="d_diag"></div></span></a>
+</div>
+
+<div class="card hide" data-p="bus">
+  <div class="hstat"><span class="dot" id="bdot"></span><span id="bstat">…</span></div>
+  <div class="note" id="bsub"></div>
+  <div class="f" style="margin-top:14px"><label for="bRole" data-t="role"></label><select id="bRole"><option value="slave"></option><option value="master"></option></select>
+    <div class="note" id="bRoleD"></div></div>
+</div>
+
+<div class="card hide" data-p="feat">
   <div id="feats"></div>
   <div class="note" data-t="featNote"></div>
 </div>
 
-<div class="card">
-  <p class="lbl" data-t="detection"></p>
+<div class="card hide" data-p="feat">
   <div class="row"><div><div class="t" data-t="auto"></div><div class="d" data-t="autoD"></div></div><button class="sw" id="autodet"></button></div>
   <button class="act" id="reset" data-t="reset"></button>
 </div>
 
-<div class="card">
-  <p class="lbl" data-t="diagnostics"></p>
+<div class="card hide" data-p="mopt">
+  <div class="f" style="margin:0 0 12px"><label for="mType" data-t="mType"></label><select id="mType"><option value="thermostat"></option><option value="ac"></option></select>
+    <div class="note" id="mTypeD"></div></div>
+  <div class="row"><div><div class="t" data-t="dry"></div><div class="d" data-t="dryD"></div></div><button class="sw" id="mDry"></button></div>
+  <div class="row"><div><div class="t">Economy</div><div class="d" data-t="dryD"></div></div><button class="sw" id="mEco"></button></div>
+  <button class="act danger" id="unpair" data-t="mUnpair"></button>
+</div>
+
+<div class="card hide" data-p="diag">
   <div class="row"><div><div class="t" data-t="diag"></div><div class="d" data-t="diagD"></div></div><button class="sw" id="diag"></button></div>
   <div class="row"><div><div class="t" data-t="cr"></div><div class="d" id="crD"></div></div></div>
   <div id="crB" class="hide"><button class="act" id="crG" data-t="crGo"></button><div class="note" data-t="crNote"></div></div>
 </div>
 
-<div class="card">
-  <a class="link" href="/status" data-t="status"></a>
-  <a class="link" href="/update" data-t="update"></a>
-  <a class="link" href="/logout" data-t="logout"></a>
-</div>
 <div class="note" style="text-align:center">%NAME% &middot; %VER%</div>
 
 <script>
 const LANG='%LANG%';
 const TX={
- it:{main:"Pagina principale",day:"Grafico di oggi",dayD:"Se lo nascondi resta il tasto Storico e i dati si registrano comunque. Vale solo per questo dispositivo.",cr:"Ultimo blocco del firmware",crNo:"Nessuno registrato.",crYes:"Registrato",crGo:"Scarica la diagnostica",crNote:"Il file serve a capire la causa. Può contenere dati riservati, come la password del WiFi: non pubblicarlo.",crErr:"Non disponibile: riprova",title:'Impostazioni',region:'Lingua e ora',lang:'Lingua',wifi:'Reti salvate e hotspot',
+ it:{n_gen:"Generali",n_wifi:"WiFi",n_matter:"Casa e assistenti vocali",n_pass:"Password",n_upd:"Aggiornamento firmware",n_stat:"Stato e registro eventi",n_adv:"Impostazioni avanzate",n_bus:"Collegamento al condizionatore",n_feat:"Funzioni opzionali",n_mopt:"Opzioni Matter",n_diag:"Diagnostica",d_gen:"Lingua, ora e pagina principale",d_pass:"Di queste pagine e dell'hotspot",d_upd:"Versione installata: ",d_stat:"Per controllare che tutto funzioni",d_adv:"Opzioni delicate, protette da password",d_bus:"Ruolo Master/Slave",d_feat:"Alette e riconoscimento automatico",d_mopt:"Tipo di dispositivo, prese, abbinamenti",d_diag:"Blocchi del firmware e bit sconosciuti",lckD:"Qui ci sono opzioni che possono interrompere il funzionamento o richiedere un nuovo abbinamento.",lckGo:"Apri",lckN:"È la stessa password di queste pagine. Restano aperte per 10 minuti su questo dispositivo.",lckBad:"Password errata",mHint:"Prima di abbinare, scegli il tipo di dispositivo in Impostazioni avanzate › Opzioni Matter: cambiarlo dopo richiede un nuovo abbinamento.",lckP:"Password",
+  busOk:"Collegato",busNo:"Non collegato",rem:{master:"Comando a filo rilevato: Master",slave:"Comando a filo rilevato: Slave",none:"Nessun comando a filo rilevato"},busTip:{slave:"Serve un comando a filo Master (DIP-Switch 1-2 su OFF). Se non ne hai uno, scegli Master.",master:"Controlla i fili. Se hai appena cambiato ruolo, togli e ridai corrente al condizionatore."},role:"Ruolo dell'Atom",roles:["Slave: con il comando a filo","Master: senza comando a filo"],roleD:{slave:"Consigliato se hai un comando a filo: il Master resta lui (DIP-Switch 1-2 su OFF).",master:"Per chi ha solo il telecomando. Se c'è un comando a filo, va impostato come Slave (DIP-Switch 1-2 su ON). Non ancora provato su un'unità vera."},two:"Ci sono due Master: riporta l'Atom a Slave.",roleC:{slave:"Passare a Slave? Serve un comando a filo Master: senza, l'Atom non può comandare il condizionatore. L'Atom si riavvia.",master:"Passare a Master? Fallo solo se non hai un comando a filo, o se è impostato come Slave. L'Atom si riavvia.",two:"Il tuo comando a filo è già Master: due Master si disturbano e il condizionatore può non rispondere. Passare lo stesso a Master? L'Atom si riavvia."},
+  main:"Pagina principale",day:"Grafico di oggi",dayD:"Se lo nascondi resta il tasto Storico e i dati si registrano comunque. Vale solo per questo dispositivo.",cr:"Ultimo blocco del firmware",crNo:"Nessuno registrato.",crYes:"Registrato",crGo:"Scarica la diagnostica",crNote:"Il file serve a capire la causa. Può contenere dati riservati, come la password del WiFi: non pubblicarlo.",crErr:"Non disponibile: riprova",title:'Impostazioni',region:'Lingua e ora',lang:'Lingua',wifi:'Reti salvate e hotspot',
   pass:'Password',passDef:'Stai usando la password iniziale, che è pubblica: cambiala.',passCur:'Password attuale',passNew:'Nuova password',passRep:'Ripeti la nuova password',passGo:'Cambia password',
   passNote:'Vale per queste pagine e per l\'hotspot. Gli altri dispositivi dovranno accedere di nuovo.',
-  passOk:'Password cambiata',passWrong:'La password attuale non è corretta',passDiff:'Le due password nuove sono diverse',passBad:'Usa da 8 a 63 caratteri, senza lettere accentate',passErr:'Password non cambiata: riprova',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',features:'Funzioni opzionali',detection:'Riconoscimento automatico',diagnostics:'Diagnostica',
+  passOk:'Password cambiata',passWrong:'La password attuale non è corretta',passDiff:'Le due password nuove sono diverse',passBad:'Usa da 8 a 63 caratteri, senza lettere accentate',passErr:'Password non cambiata: riprova',tz:'Fuso orario',tzNow:'Ora dell\'Atom: ',tzNone:'Ora non ancora disponibile: serve internet.',tzOther:'Altro',
   featNote:'Attiva solo le funzioni che la tua unità supporta. Attivare o disattivare una funzione riavvia l\'Atom (circa 10 s).',
   auto:'Riconoscimento automatico',autoD:'Osserva il bus senza inviare nulla: se il comando a filo usa una funzione non attiva, ti propone di abilitarla.',
   reset:'Azzera i rilevamenti',diag:'Registra i bit sconosciuti',diagD:'Scrive nella pagina di stato i frame del bus quando cambiano bit non ancora decodificati. Utile per scoprire nuove funzioni.',
-  status:'Pagina di stato e registro eventi',update:'Aggiornamento firmware',logout:'Esci',
+  logout:'Esci',
   detected:'rilevata',notdet:'non rilevata',restarting:'Riavvio in corso…',saved:'Salvato',resetok:'Rilevamenti azzerati',
   notPaired:'Non abbinato',
   mWait:'In attesa del WiFi',mFail:'Matter non si è avviato: guarda la pagina di stato',mSafe:'Matter disattivato dopo errori ripetuti. Puoi riprovare o installare un altro firmware.',
@@ -1136,14 +1169,16 @@ const TX={
   mCode:'Cambia codice di abbinamento',mUnpair:'Rimuovi tutti gli abbinamenti Matter',mConfirm:'Rimuovere tutti gli abbinamenti Matter? L\'accessorio andrà aggiunto di nuovo in ogni app. WiFi, programma e impostazioni restano.',
   dry:'Deumidificazione',dryD:'Aggiunge una presa nelle app. Riavvia l\'Atom. In Casa compare solo se la attivi prima dell\'abbinamento, e il nome va cambiato lì.',err:'Non riuscito, riprova',
   desc:{swing:'Oscillazione continua delle alette',louver:'Sposta le alette di un passo, come il tasto del comando a filo'}},
- en:{main:"Main page",day:"Chart of today",dayD:"If you hide it, the History button stays and the data is still recorded. It applies to this device only.",cr:"Last firmware crash",crNo:"None recorded.",crYes:"Recorded",crGo:"Download the crash report",crNote:"The file helps to find the cause. It may contain private data, such as the WiFi password: do not publish it.",crErr:"Not available: try again",title:'Settings',region:'Language and time',lang:'Language',wifi:'Saved networks and hotspot',
+ en:{n_gen:"General",n_wifi:"WiFi",n_matter:"Home and voice assistants",n_pass:"Password",n_upd:"Firmware update",n_stat:"Status and event log",n_adv:"Advanced settings",n_bus:"Connection to the air conditioner",n_feat:"Optional features",n_mopt:"Matter options",n_diag:"Diagnostics",d_gen:"Language, time and main page",d_pass:"For these pages and the hotspot",d_upd:"Installed version: ",d_stat:"To check that everything works",d_adv:"Delicate options, protected by password",d_bus:"Master/Slave role",d_feat:"Louvers and auto-detection",d_mopt:"Device type, outlets, pairings",d_diag:"Firmware crashes and unknown bits",lckD:"These options can stop the Atom from working properly or require a new pairing.",lckGo:"Open",lckN:"It is the same password as these pages. They stay open for 10 minutes on this device.",lckBad:"Wrong password",mHint:"Before pairing, choose the device type in Advanced settings › Matter options: changing it later requires a new pairing.",lckP:"Password",
+  busOk:"Connected",busNo:"Not connected",rem:{master:"Wired remote detected: Master",slave:"Wired remote detected: Slave",none:"No wired remote detected"},busTip:{slave:"It needs a wired remote set as Master (DIP-Switch 1-2 OFF). If you have none, choose Master.",master:"Check the wires. If you have just changed the role, turn the power of the air conditioner off and on."},role:"Role of the Atom",roles:["Slave: with the wired remote","Master: no wired remote"],roleD:{slave:"Recommended if you have a wired remote: it stays the Master (DIP-Switch 1-2 OFF).",master:"If you only have the infrared remote. A wired remote, if any, must be set as Slave (DIP-Switch 1-2 ON). Not tested on a real unit yet."},two:"There are two Masters: set the Atom back to Slave.",roleC:{slave:"Switch to Slave? It needs a wired remote set as Master: without one, the Atom cannot control the air conditioner. The Atom restarts.",master:"Switch to Master? Do it only if you have no wired remote, or if it is set as Slave. The Atom restarts.",two:"Your wired remote is already the Master: two Masters disturb each other and the air conditioner may not respond. Switch to Master anyway? The Atom restarts."},
+  main:"Main page",day:"Chart of today",dayD:"If you hide it, the History button stays and the data is still recorded. It applies to this device only.",cr:"Last firmware crash",crNo:"None recorded.",crYes:"Recorded",crGo:"Download the crash report",crNote:"The file helps to find the cause. It may contain private data, such as the WiFi password: do not publish it.",crErr:"Not available: try again",title:'Settings',region:'Language and time',lang:'Language',wifi:'Saved networks and hotspot',
   pass:'Password',passDef:'You are using the initial password, which is public: change it.',passCur:'Current password',passNew:'New password',passRep:'Repeat the new password',passGo:'Change password',
   passNote:'It is used for these pages and for the hotspot. Other devices will have to sign in again.',
-  passOk:'Password changed',passWrong:'The current password is not correct',passDiff:'The two new passwords are different',passBad:'Use 8 to 63 characters, without accented letters',passErr:'Password not changed: try again',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',features:'Optional features',detection:'Auto-detection',diagnostics:'Diagnostics',
+  passOk:'Password changed',passWrong:'The current password is not correct',passDiff:'The two new passwords are different',passBad:'Use 8 to 63 characters, without accented letters',passErr:'Password not changed: try again',tz:'Time zone',tzNow:'Time on the Atom: ',tzNone:'Time not available yet: it needs internet.',tzOther:'Other',
   featNote:'Enable only the features your unit supports. Enabling or disabling a feature restarts the Atom (about 10 s).',
   auto:'Auto-detection',autoD:'Watches the bus without sending anything: if the wired remote uses a feature that is not enabled, you are offered to enable it.',
   reset:'Reset detections',diag:'Log unknown bits',diagD:'Writes bus frames to the status page when bits that are not decoded yet change. Useful to discover new features.',
-  status:'Status page and event log',update:'Firmware update',logout:'Log out',
+  logout:'Log out',
   detected:'detected',notdet:'not detected',restarting:'Restarting…',saved:'Saved',resetok:'Detections reset',
   notPaired:'Not paired',
   mWait:'Waiting for WiFi',mFail:'Matter could not start: see the status page',mSafe:'Matter disabled after repeated errors. You can try again or install another firmware.',
@@ -1154,15 +1189,17 @@ const TX={
   mCode:'Change the pairing code',mUnpair:'Remove all Matter pairings',mConfirm:'Remove all Matter pairings? The accessory must be added again in every app. WiFi, schedule and settings are kept.',
   dry:'Dry',dryD:'Adds an outlet in the apps. Restarts the Atom. Apple Home shows it only if you turn it on before pairing, and the name is to be changed there.',err:'It did not work, try again',
   desc:{swing:'Continuous louver swing',louver:'Moves the louvers one step, like the button on the wired remote'}},
- es:{main:"Página principal",day:"Gráfico de hoy",dayD:"Si lo ocultas, queda el botón Historial y los datos se siguen registrando. Vale solo para este dispositivo.",cr:"Último fallo del firmware",crNo:"Ninguno registrado.",crYes:"Registrado",crGo:"Descargar el diagnóstico",crNote:"El archivo ayuda a encontrar la causa. Puede contener datos privados, como la contraseña del WiFi: no lo publiques.",crErr:"No disponible: inténtalo de nuevo",title:'Ajustes',region:'Idioma y hora',lang:'Idioma',
+ es:{n_gen:"General",n_wifi:"WiFi",n_matter:"Casa y asistentes de voz",n_pass:"Contraseña",n_upd:"Actualizar firmware",n_stat:"Estado y registro de eventos",n_adv:"Ajustes avanzados",n_bus:"Conexión con el aire acondicionado",n_feat:"Funciones opcionales",n_mopt:"Opciones de Matter",n_diag:"Diagnóstico",d_gen:"Idioma, hora y página principal",d_pass:"De estas páginas y del punto de acceso",d_upd:"Versión instalada: ",d_stat:"Para comprobar que todo funciona",d_adv:"Opciones delicadas, protegidas con contraseña",d_bus:"Función Master/Slave",d_feat:"Lamas y detección automática",d_mopt:"Tipo de dispositivo, enchufes, enlaces",d_diag:"Fallos del firmware y bits desconocidos",lckD:"Aquí hay opciones que pueden interrumpir el funcionamiento o exigir un nuevo enlace.",lckGo:"Abrir",lckN:"Es la misma contraseña de estas páginas. Quedan abiertos 10 minutos en este dispositivo.",lckBad:"Contraseña incorrecta",mHint:"Antes de enlazar, elige el tipo de dispositivo en Ajustes avanzados › Opciones de Matter: cambiarlo después exige un nuevo enlace.",lckP:"Contraseña",
+  busOk:"Conectado",busNo:"No conectado",rem:{master:"Mando con cable detectado: Master",slave:"Mando con cable detectado: Slave",none:"Ningún mando con cable detectado"},busTip:{slave:"Hace falta un mando con cable Master (DIP-Switch 1-2 en OFF). Si no tienes ninguno, elige Master.",master:"Revisa los cables. Si acabas de cambiar la función, corta y vuelve a dar corriente al aire acondicionado."},role:"Función del Atom",roles:["Slave: con el mando con cable","Master: sin mando con cable"],roleD:{slave:"Recomendado si tienes un mando con cable: sigue siendo el Master (DIP-Switch 1-2 en OFF).",master:"Si solo tienes el mando a distancia. Si hay un mando con cable, debe estar como Slave (DIP-Switch 1-2 en ON). Aún no probado en una unidad real."},two:"Hay dos Master: vuelve a poner el Atom como Slave.",roleC:{slave:"¿Cambiar a Slave? Hace falta un mando con cable Master: sin él, el Atom no puede controlar el aire acondicionado. El Atom se reinicia.",master:"¿Cambiar a Master? Hazlo solo si no tienes un mando con cable, o si está como Slave. El Atom se reinicia.",two:"Tu mando con cable ya es Master: dos Master se interfieren y el aire acondicionado puede no responder. ¿Cambiar a Master de todos modos? El Atom se reinicia."},
+  main:"Página principal",day:"Gráfico de hoy",dayD:"Si lo ocultas, queda el botón Historial y los datos se siguen registrando. Vale solo para este dispositivo.",cr:"Último fallo del firmware",crNo:"Ninguno registrado.",crYes:"Registrado",crGo:"Descargar el diagnóstico",crNote:"El archivo ayuda a encontrar la causa. Puede contener datos privados, como la contraseña del WiFi: no lo publiques.",crErr:"No disponible: inténtalo de nuevo",title:'Ajustes',region:'Idioma y hora',lang:'Idioma',
   wifi:'Redes guardadas y punto de acceso',
   pass:'Contraseña',passDef:'Estás usando la contraseña inicial, que es pública: cámbiala.',passCur:'Contraseña actual',passNew:'Nueva contraseña',passRep:'Repite la nueva contraseña',passGo:'Cambiar contraseña',
   passNote:'Sirve para estas páginas y para el punto de acceso. Los demás dispositivos tendrán que entrar de nuevo.',
-  passOk:'Contraseña cambiada',passWrong:'La contraseña actual no es correcta',passDiff:'Las dos contraseñas nuevas son distintas',passBad:'Usa de 8 a 63 caracteres, sin letras acentuadas',passErr:'Contraseña no cambiada: inténtalo de nuevo',tz:'Zona horaria',tzNow:'Hora del Atom: ',tzNone:'Hora aún no disponible: necesita internet.',tzOther:'Otra',features:'Funciones opcionales',detection:'Detección automática',diagnostics:'Diagnóstico',
+  passOk:'Contraseña cambiada',passWrong:'La contraseña actual no es correcta',passDiff:'Las dos contraseñas nuevas son distintas',passBad:'Usa de 8 a 63 caracteres, sin letras acentuadas',passErr:'Contraseña no cambiada: inténtalo de nuevo',tz:'Zona horaria',tzNow:'Hora del Atom: ',tzNone:'Hora aún no disponible: necesita internet.',tzOther:'Otra',
   featNote:'Activa solo las funciones que tu unidad admite. Activar o desactivar una función reinicia el Atom (unos 10 s).',
   auto:'Detección automática',autoD:'Observa el bus sin enviar nada: si el mando con cable usa una función no activa, te propone activarla.',
   reset:'Borrar las detecciones',diag:'Registrar bits desconocidos',diagD:'Escribe en la página de estado las tramas del bus cuando cambian bits aún sin descifrar. Útil para descubrir nuevas funciones.',
-  status:'Página de estado y registro de eventos',update:'Actualizar firmware',logout:'Cerrar sesión',
+  logout:'Cerrar sesión',
   detected:'detectada',notdet:'no detectada',restarting:'Reiniciando…',saved:'Guardado',resetok:'Detecciones borradas',
   notPaired:'No enlazado',
   mWait:'Esperando el WiFi',mFail:'Matter no se ha iniciado: mira la página de estado',mSafe:'Matter desactivado tras errores repetidos. Puedes reintentar o instalar otro firmware.',
@@ -1173,15 +1210,17 @@ const TX={
   mCode:'Cambiar el código de enlace',mUnpair:'Eliminar todos los enlaces Matter',mConfirm:'¿Eliminar todos los enlaces Matter? Habrá que añadir de nuevo el accesorio en cada app. WiFi, programa y ajustes se conservan.',
   dry:'Deshumidificación',dryD:'Añade un enchufe en las apps. Reinicia el Atom. En Casa solo aparece si lo activas antes de enlazar, y el nombre se cambia allí.',err:'No ha funcionado, inténtalo de nuevo',
   desc:{swing:'Oscilación continua de las lamas',louver:'Mueve las lamas un paso, como el botón del mando con cable'}},
- de:{main:"Hauptseite",day:"Diagramm von heute",dayD:"Wenn du es ausblendest, bleibt die Taste Verlauf und die Daten werden weiter aufgezeichnet. Gilt nur für dieses Gerät.",cr:"Letzter Firmware-Absturz",crNo:"Keiner aufgezeichnet.",crYes:"Aufgezeichnet",crGo:"Diagnose herunterladen",crNote:"Die Datei hilft, die Ursache zu finden. Sie kann private Daten wie das WLAN-Passwort enthalten: Veröffentliche sie nicht.",crErr:"Nicht verfügbar: versuche es erneut",title:'Einstellungen',region:'Sprache und Uhrzeit',lang:'Sprache',
+ de:{n_gen:"Allgemein",n_wifi:"WLAN",n_matter:"Smart Home und Sprachassistenten",n_pass:"Passwort",n_upd:"Firmware aktualisieren",n_stat:"Status und Ereignisprotokoll",n_adv:"Erweiterte Einstellungen",n_bus:"Verbindung zur Klimaanlage",n_feat:"Optionale Funktionen",n_mopt:"Matter-Optionen",n_diag:"Diagnose",d_gen:"Sprache, Uhrzeit und Hauptseite",d_pass:"Für diese Seiten und den Hotspot",d_upd:"Installierte Version: ",d_stat:"Zum Prüfen, ob alles funktioniert",d_adv:"Heikle Optionen, mit Passwort geschützt",d_bus:"Master/Slave-Rolle",d_feat:"Lamellen und automatische Erkennung",d_mopt:"Gerätetyp, Steckdosen, Kopplungen",d_diag:"Firmware-Abstürze und unbekannte Bits",lckD:"Diese Optionen können den Betrieb unterbrechen oder eine neue Kopplung erfordern.",lckGo:"Öffnen",lckN:"Es ist dasselbe Passwort wie für diese Seiten. Sie bleiben auf diesem Gerät 10 Minuten offen.",lckBad:"Falsches Passwort",mHint:"Wähle vor dem Koppeln den Gerätetyp unter Erweiterte Einstellungen › Matter-Optionen: Eine spätere Änderung erfordert eine neue Kopplung.",lckP:"Passwort",
+  busOk:"Verbunden",busNo:"Nicht verbunden",rem:{master:"Kabelfernbedienung erkannt: Master",slave:"Kabelfernbedienung erkannt: Slave",none:"Keine Kabelfernbedienung erkannt"},busTip:{slave:"Dafür ist eine Kabelfernbedienung als Master nötig (DIP-Switch 1-2 auf OFF). Wenn du keine hast, wähle Master.",master:"Prüfe die Kabel. Wenn du die Rolle gerade geändert hast, schalte den Strom der Klimaanlage aus und wieder ein."},role:"Rolle des Atom",roles:["Slave: mit Kabelfernbedienung","Master: ohne Kabelfernbedienung"],roleD:{slave:"Empfohlen mit Kabelfernbedienung: Sie bleibt der Master (DIP-Switch 1-2 auf OFF).",master:"Wenn du nur die Infrarot-Fernbedienung hast. Eine Kabelfernbedienung muss als Slave eingestellt sein (DIP-Switch 1-2 auf ON). Noch nicht an einem echten Gerät getestet."},two:"Es gibt zwei Master: Stelle den Atom wieder auf Slave.",roleC:{slave:"Zu Slave wechseln? Dafür ist eine Kabelfernbedienung als Master nötig: Ohne sie kann der Atom die Klimaanlage nicht steuern. Der Atom startet neu.",master:"Zu Master wechseln? Nur ohne Kabelfernbedienung, oder wenn sie als Slave eingestellt ist. Der Atom startet neu.",two:"Deine Kabelfernbedienung ist schon der Master: Zwei Master stören sich und die Klimaanlage reagiert vielleicht nicht. Trotzdem zu Master wechseln? Der Atom startet neu."},
+  main:"Hauptseite",day:"Diagramm von heute",dayD:"Wenn du es ausblendest, bleibt die Taste Verlauf und die Daten werden weiter aufgezeichnet. Gilt nur für dieses Gerät.",cr:"Letzter Firmware-Absturz",crNo:"Keiner aufgezeichnet.",crYes:"Aufgezeichnet",crGo:"Diagnose herunterladen",crNote:"Die Datei hilft, die Ursache zu finden. Sie kann private Daten wie das WLAN-Passwort enthalten: Veröffentliche sie nicht.",crErr:"Nicht verfügbar: versuche es erneut",title:'Einstellungen',region:'Sprache und Uhrzeit',lang:'Sprache',
   wifi:'Gespeicherte Netzwerke und Hotspot',
   pass:'Passwort',passDef:'Du verwendest das öffentlich bekannte Startpasswort: Ändere es.',passCur:'Aktuelles Passwort',passNew:'Neues Passwort',passRep:'Neues Passwort wiederholen',passGo:'Passwort ändern',
   passNote:'Gilt für diese Seiten und für den Hotspot. Andere Geräte müssen sich neu anmelden.',
-  passOk:'Passwort geändert',passWrong:'Das aktuelle Passwort ist nicht richtig',passDiff:'Die beiden neuen Passwörter sind verschieden',passBad:'Verwende 8 bis 63 Zeichen, ohne Umlaute oder Akzente',passErr:'Passwort nicht geändert: versuche es erneut',tz:'Zeitzone',tzNow:'Uhrzeit des Atom: ',tzNone:'Uhrzeit noch nicht verfügbar: Internet nötig.',tzOther:'Andere',features:'Optionale Funktionen',detection:'Automatische Erkennung',diagnostics:'Diagnose',
+  passOk:'Passwort geändert',passWrong:'Das aktuelle Passwort ist nicht richtig',passDiff:'Die beiden neuen Passwörter sind verschieden',passBad:'Verwende 8 bis 63 Zeichen, ohne Umlaute oder Akzente',passErr:'Passwort nicht geändert: versuche es erneut',tz:'Zeitzone',tzNow:'Uhrzeit des Atom: ',tzNone:'Uhrzeit noch nicht verfügbar: Internet nötig.',tzOther:'Andere',
   featNote:'Aktiviere nur Funktionen, die dein Gerät unterstützt. Beim Ein- oder Ausschalten einer Funktion startet der Atom neu (etwa 10 s).',
   auto:'Automatische Erkennung',autoD:'Beobachtet den Bus, ohne etwas zu senden: Nutzt die Kabelfernbedienung eine nicht aktivierte Funktion, wird sie dir vorgeschlagen.',
   reset:'Erkennungen zurücksetzen',diag:'Unbekannte Bits protokollieren',diagD:'Schreibt Bus-Frames auf die Statusseite, wenn sich noch nicht entschlüsselte Bits ändern. Hilft, neue Funktionen zu finden.',
-  status:'Statusseite und Ereignisprotokoll',update:'Firmware aktualisieren',logout:'Abmelden',
+  logout:'Abmelden',
   detected:'erkannt',notdet:'nicht erkannt',restarting:'Neustart läuft…',saved:'Gesichert',resetok:'Erkennungen zurückgesetzt',
   notPaired:'Nicht gekoppelt',
   mWait:'Wartet auf WLAN',mFail:'Matter konnte nicht starten: siehe Statusseite',mSafe:'Matter nach wiederholten Fehlern deaktiviert. Du kannst es erneut versuchen oder eine andere Firmware installieren.',
@@ -1192,15 +1231,17 @@ const TX={
   mCode:'Kopplungscode ändern',mUnpair:'Alle Matter-Kopplungen entfernen',mConfirm:'Alle Matter-Kopplungen entfernen? Das Gerät muss in jeder App neu hinzugefügt werden. WLAN, Zeitplan und Einstellungen bleiben erhalten.',
   dry:'Entfeuchten',dryD:'Fügt in den Apps eine Steckdose hinzu. Startet den Atom neu. In Home erscheint sie nur, wenn du sie vor dem Koppeln aktivierst, und der Name wird dort geändert.',err:'Fehlgeschlagen, versuche es erneut',
   desc:{swing:'Lamellen schwenken dauerhaft',louver:'Bewegt die Lamellen einen Schritt, wie die Taste der Kabelfernbedienung'}},
- fr:{main:"Page principale",day:"Graphique du jour",dayD:"Si vous le masquez, le bouton Historique reste et les données sont toujours enregistrées. Valable pour cet appareil seulement.",cr:"Dernier plantage du firmware",crNo:"Aucun enregistré.",crYes:"Enregistré",crGo:"Télécharger le diagnostic",crNote:"Le fichier aide à trouver la cause. Il peut contenir des données privées, comme le mot de passe Wi-Fi : ne le publiez pas.",crErr:"Indisponible : réessayez",title:"Réglages",region:"Langue et heure",lang:"Langue",
+ fr:{n_gen:"Général",n_wifi:"Wi-Fi",n_matter:"Maison et assistants vocaux",n_pass:"Mot de passe",n_upd:"Mise à jour du firmware",n_stat:"État et journal",n_adv:"Réglages avancés",n_bus:"Connexion au climatiseur",n_feat:"Fonctions optionnelles",n_mopt:"Options Matter",n_diag:"Diagnostic",d_gen:"Langue, heure et page principale",d_pass:"De ces pages et du point d'accès",d_upd:"Version installée : ",d_stat:"Pour vérifier que tout fonctionne",d_adv:"Options délicates, protégées par mot de passe",d_bus:"Rôle Master/Slave",d_feat:"Volets et détection automatique",d_mopt:"Type d'appareil, prises, jumelages",d_diag:"Plantages du firmware et bits inconnus",lckD:"Ces options peuvent interrompre le fonctionnement ou exiger un nouveau jumelage.",lckGo:"Ouvrir",lckN:"C'est le même mot de passe que pour ces pages. Ils restent ouverts 10 minutes sur cet appareil.",lckBad:"Mot de passe incorrect",mHint:"Avant le jumelage, choisissez le type d'appareil dans Réglages avancés › Options Matter : le changer ensuite exige un nouveau jumelage.",lckP:"Mot de passe",
+  busOk:"Connecté",busNo:"Non connecté",rem:{master:"Télécommande filaire détectée : Master",slave:"Télécommande filaire détectée : Slave",none:"Aucune télécommande filaire détectée"},busTip:{slave:"Il faut une télécommande filaire Master (DIP-Switch 1-2 sur OFF). Si vous n'en avez pas, choisissez Master.",master:"Vérifiez les fils. Si vous venez de changer le rôle, coupez puis rétablissez le courant du climatiseur."},role:"Rôle de l'Atom",roles:["Slave : avec commande filaire","Master : sans commande filaire"],roleD:{slave:"Conseillé si vous avez une télécommande filaire : elle reste le Master (DIP-Switch 1-2 sur OFF).",master:"Si vous n'avez que la télécommande infrarouge. Une télécommande filaire doit être réglée comme Slave (DIP-Switch 1-2 sur ON). Pas encore testé sur une unité réelle."},two:"Il y a deux Masters : remettez l'Atom en Slave.",roleC:{slave:"Passer en Slave ? Il faut une télécommande filaire Master : sans elle, l'Atom ne peut pas commander le climatiseur. L'Atom redémarre.",master:"Passer en Master ? Seulement si vous n'avez pas de télécommande filaire, ou si elle est réglée comme Slave. L'Atom redémarre.",two:"Votre télécommande filaire est déjà Master : deux Masters se perturbent et le climatiseur peut ne pas répondre. Passer quand même en Master ? L'Atom redémarre."},
+  main:"Page principale",day:"Graphique du jour",dayD:"Si vous le masquez, le bouton Historique reste et les données sont toujours enregistrées. Valable pour cet appareil seulement.",cr:"Dernier plantage du firmware",crNo:"Aucun enregistré.",crYes:"Enregistré",crGo:"Télécharger le diagnostic",crNote:"Le fichier aide à trouver la cause. Il peut contenir des données privées, comme le mot de passe Wi-Fi : ne le publiez pas.",crErr:"Indisponible : réessayez",title:"Réglages",region:"Langue et heure",lang:"Langue",
   wifi:"Réseaux enregistrés et point d'accès",
   pass:"Mot de passe",passDef:"Vous utilisez le mot de passe initial, qui est public : changez-le.",passCur:"Mot de passe actuel",passNew:"Nouveau mot de passe",passRep:"Répétez le nouveau mot de passe",passGo:"Changer le mot de passe",
   passNote:"Il sert pour ces pages et pour le point d'accès. Les autres appareils devront se reconnecter.",
-  passOk:"Mot de passe changé",passWrong:"Le mot de passe actuel est incorrect",passDiff:"Les deux nouveaux mots de passe sont différents",passBad:"Utilisez de 8 à 63 caractères, sans lettres accentuées",passErr:"Mot de passe non changé : réessayez",tz:"Fuseau horaire",tzNow:"Heure de l'Atom : ",tzNone:"Heure pas encore disponible : internet est nécessaire.",tzOther:"Autre",features:"Fonctions optionnelles",detection:"Détection automatique",diagnostics:"Diagnostic",
+  passOk:"Mot de passe changé",passWrong:"Le mot de passe actuel est incorrect",passDiff:"Les deux nouveaux mots de passe sont différents",passBad:"Utilisez de 8 à 63 caractères, sans lettres accentuées",passErr:"Mot de passe non changé : réessayez",tz:"Fuseau horaire",tzNow:"Heure de l'Atom : ",tzNone:"Heure pas encore disponible : internet est nécessaire.",tzOther:"Autre",
   featNote:"Activez seulement les fonctions prises en charge par votre unité. Activer ou désactiver une fonction redémarre l'Atom (environ 10 s).",
   auto:"Détection automatique",autoD:"Observe le bus sans rien envoyer : si la télécommande filaire utilise une fonction inactive, il vous est proposé de l'activer.",
   reset:"Effacer les détections",diag:"Enregistrer les bits inconnus",diagD:"Écrit dans la page d'état les trames du bus quand des bits pas encore décodés changent. Utile pour découvrir de nouvelles fonctions.",
-  status:"Page d'état et journal",update:"Mise à jour du firmware",logout:"Se déconnecter",
+  logout:"Se déconnecter",
   detected:"détectée",notdet:"non détectée",restarting:"Redémarrage…",saved:"Enregistré",resetok:"Détections effacées",
   notPaired:"Non jumelé",
   mWait:"En attente du Wi-Fi",mFail:"Matter n'a pas démarré : consultez la page d'état",mSafe:"Matter désactivé après des erreurs répétées. Vous pouvez réessayer ou installer un autre firmware.",
@@ -1217,7 +1258,7 @@ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
 $('back').ariaLabel={it:'Indietro',en:'Back',es:'Atrás',de:'Zurück',fr:'Retour'}[LANG];
 function say(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent==t)$('msg').textContent=''},3000)}
 async function post(u,p){const r=await fetch(u,{method:'POST',body:new URLSearchParams(p)});
- if(r.status==401){location='/login?r=/settings';return{}}return r.json()}
+ if(r.status==401){location='/login?r=/settings';return{}}if(r.status==403){location.reload();return{}}return r.json()}
 const ZONES=[['Lisbon, London, Dublin','WET0WEST,M3.5.0/1,M10.5.0'],['Rome, Paris, Berlin, Madrid','CET-1CEST,M3.5.0,M10.5.0/3'],
  ['Athens, Helsinki, Kyiv','EET-2EEST,M3.5.0/3,M10.5.0/4'],['Istanbul, Riyadh','<+03>-3'],['Dubai','<+04>-4'],['India','IST-5:30'],
  ['Bangkok, Jakarta','<+07>-7'],['Singapore, Hong Kong, Perth','<+08>-8'],['Tokyo, Seoul','JST-9'],['Brisbane','AEST-10'],
@@ -1229,8 +1270,18 @@ ZONES.forEach(z=>$('tz').add(new Option(z[0],z[1])));
 $('lang').value=LANG;
 $('lang').onchange=()=>{location='/lang?l='+$('lang').value+'&r=/settings'};
 $('tz').onchange=async()=>{await post('/api/settings',{tz:$('tz').value});say(TX.saved);load()};
-let st=null;
+let st=null,pm=null;
+// ---- menu and views ----
+const ADV=['adv','bus','feat','mopt','diag'];
+['gen','stat','adv','bus','feat','mopt','diag'].forEach(k=>$('d_'+k).textContent=TX['d_'+k]);
+$('d_wifi').textContent=TX.wifi;$('ap').placeholder=$('ap').ariaLabel=TX.lckP;
+function show(){const h=location.hash.slice(1),a=ADV.includes(h),v=a&&!(st&&st.adv)?st?'lock':'-':TX['n_'+h]?h:'';
+ document.querySelectorAll('[data-p]').forEach(e=>e.classList.toggle('hide',e.dataset.p!=v));
+ document.querySelector('h1').textContent=!a&&!v?TX.title:TX['n_'+(v=='lock'?'adv':h)];
+ $('back').href=!a&&!v?'/':a&&h!='adv'&&v!='lock'?'#adv':'#'}
+addEventListener('hashchange',()=>{show();scrollTo(0,0)});show();
 function render(){
+ show();$('d_pass').textContent=st.defpass?TX.passDef:TX.d_pass;$('d_pass').classList.toggle('warn',st.defpass);
  if(![...$('tz').options].some(o=>o.value==st.tz))$('tz').add(new Option(TX.tzOther+' ('+st.tz+')',st.tz));
  $('tz').value=st.tz;
  const ck=st.clock;$('tzNow').textContent=ck.ok?TX.tzNow+String(Math.floor(ck.min/60)).padStart(2,'0')+':'+String(ck.min%60).padStart(2,'0'):TX.tzNone;
@@ -1238,6 +1289,12 @@ function render(){
  $('today').classList.toggle('on',st.today);$('autodet').classList.toggle('on',st.autodet);$('diag').classList.toggle('on',st.diag);
  const cr=st.crash;$('crB').classList.toggle('hide',!cr);
  $('crD').textContent=cr?TX.crYes+(cr.time?' '+new Date(cr.time*1000).toLocaleString(LANG,{dateStyle:'medium',timeStyle:'short'}):'')+' · '+Math.ceil(cr.size/1024)+' KB':TX.crNo;
+ const bs=st.bus,two=bs.role=='master'&&bs.remote=='master';
+ $('bdot').className='dot '+(st.bound&&!two?'ok':'no');$('bstat').textContent=st.bound?TX.busOk:TX.busNo;
+ $('bsub').textContent=TX.rem[bs.remote||'none']+'. '+(two?TX.two:st.bound?'':TX.busTip[bs.role]);
+ [...$('bRole').options].forEach((o,i)=>o.textContent=TX.roles[i]);
+ if(document.activeElement!=$('bRole'))$('bRole').value=bs.role;
+ $('bRoleD').textContent=TX.roleD[bs.role];
  const box=$('feats');box.innerHTML='';
  for(const k in st.feat){const f=st.feat[k];
   const row=document.createElement('div');row.className='row';
@@ -1253,6 +1310,9 @@ function render(){
 }
 async function load(){const r=await fetch('/api/state',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
  st=await r.json();render()}
+$('bRole').onchange=()=>{const r=$('bRole').value;$('bRole').blur();
+ if(!confirm(TX.roleC[r=='master'&&st.bus.remote=='master'?'two':r])){$('bRole').value=st.bus.role;return}
+ $('msg').textContent=TX.restarting;$('bRole').disabled=true;post('/api/settings',{role:r});setTimeout(()=>location.reload(),12000)};
 $('today').onclick=async()=>{st.today=!st.today;render();await post('/api/settings',{today:st.today?1:0});say(TX.saved)};
 $('autodet').onclick=async()=>{st.autodet=!st.autodet;render();await post('/api/settings',{autodet:st.autodet?1:0});say(TX.saved)};
 $('diag').onclick=async()=>{st.diag=!st.diag;render();await post('/api/settings',{diag:st.diag?1:0});say(TX.saved)};
@@ -1269,12 +1329,11 @@ async function loadPair(){
  const r=await fetch('/api/pairing',{cache:'no-store'});if(r.status==401){location='/login?r=/settings';return}
  const p=await r.json();
  loadMatter(p)}
-let pm=null;
 function loadMatter(p){
  const on=p.state=='on';pm=p;
  $('hdot').className='dot '+(p.paired?'ok':'no');
  $('hstat').textContent=on?(p.paired?TX.mPaired:TX.notPaired):{wait:TX.mWait,fail:TX.mFail,safe:TX.mSafe}[p.state];
- $('hsub').textContent=p.systems.join(' · ');
+ $('hsub').textContent=p.systems.join(' · ');$('d_matter').textContent=[$('hstat').textContent,...p.systems].join(' · ');
  const open=on&&p.window>0;
  $('pairBox').classList.toggle('hide',!open);$('qr').classList.toggle('hide',!open);
  if(open&&$('qr').dataset.p!=p.payload){$('qr').dataset.p=p.payload;$('qr').src='/api/qr.svg?'+Date.now()}
@@ -1283,6 +1342,7 @@ function loadMatter(p){
  $('mOpen').classList.toggle('hide',p.state=='wait'||(on&&!p.paired));
  $('mOpen').textContent=!on?TX.mRetry:open?TX.mClose:TX.mOpen;
  $('mCode').classList.toggle('hide',!open);
+ $('mHint').classList.toggle('hide',p.paired);
  $('unpair').classList.toggle('hide',!on||!p.paired);
  if(document.activeElement!=$('mType'))$('mType').value=p.type;
  $('mTypeD').textContent=TX.mTypeD[p.type];
@@ -1291,7 +1351,7 @@ function loadMatter(p){
 }
 async function mPost(a,restart){
  const r=await fetch('/api/pairing',{method:'POST',body:new URLSearchParams(a)});
- if(!r.ok){say(TX.err);return}
+ if(r.status==403){location.reload();return}if(!r.ok){say(TX.err);return}
  if(restart){$('msg').textContent=TX.restarting;setTimeout(()=>location.reload(),15000)}else{say(TX.saved);loadPair()}}
 $('mOpen').onclick=()=>pm.state!='on'?mPost({retry:1},1):mPost({open:pm.window>0?0:1});
 $('mCode').onclick=()=>mPost({newcode:1});
@@ -1301,6 +1361,12 @@ $('mType').onchange=()=>{const t=$('mType').value;$('mType').blur();
 $('mDry').onclick=()=>mPost({dry:pm.dry?0:1},1);
 $('mEco').onclick=()=>mPost({eco:pm.eco?0:1},1);
 $('unpair').onclick=()=>{if(pm&&confirm(TX.mConfirm))mPost({unpair:1},1)};
+$('af').onsubmit=async e=>{e.preventDefault();$('amsg').textContent='';$('ago').disabled=true;
+ try{const r=await fetch('/api/advanced',{method:'POST',body:new URLSearchParams({p:$('ap').value})});
+  if(r.status==401){location='/login?r=/settings';return}
+  if(r.ok){$('af').reset();$('ap').blur();await load();scrollTo(0,0)}else $('amsg').textContent=r.status==403?TX.lckBad:TX.err}
+ catch(x){$('amsg').textContent=TX.err}
+ $('ago').disabled=false};
 $('pf').onsubmit=async e=>{e.preventDefault();
  const m=(t,ok)=>{$('pmsg').textContent=t;$('pmsg').className='note '+(ok?'ok':'err')},n=$('p1').value;
  if(!/^[ -~]{8,63}$/.test(n)){m(TX.passBad);return}

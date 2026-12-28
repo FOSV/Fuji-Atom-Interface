@@ -1,8 +1,11 @@
 """Simulates the Fuji indoor unit on the serial port of the emulator.
 
-Status frames to the secondary controller (the Atom), 0.3 s after its answer. A write from
-the Atom changes the state after DELAY seconds, as on the real unit. The state
-can be read and changed on the control port: one JSON line for each request.
+It also plays the wired remote: "remote" in the state is "master" (default), "slave" or "" (none).
+With a Master remote the Atom must be the Slave, and gets a frame 0.3 s after its answer. Without
+one the unit calls the Master: the first answer must be a login. How the unit talks to a Master is
+taken from lib/FujiHeatPump, it was never compared with a real unit. A write from the Atom changes
+the state after DELAY seconds, as on the real unit. The state can be read and changed on the
+control port: one JSON line for each request.
 """
 import json
 import socket
@@ -11,14 +14,17 @@ import threading
 import time
 
 DELAY = 2.0
-state = dict(on=0, mode=3, temp=24, fan=0, eco=0, swing=0, room=26, error=0)
+state = dict(on=0, mode=3, temp=24, fan=0, eco=0, swing=0, room=26, error=0,
+             remote="master")
 writes = []
+answers = {}     # frames received from the Atom, by source and type
+logged = False   # the unit has received the login of a Master
 
 
-def frame():
+def frame(source, dest):
     s = state
-    f = [1, 33, 0, s["on"] | s["mode"] << 1 | s["fan"] << 4 | s["error"] << 7,
-         s["temp"] | s["eco"] << 7, s["swing"] << 2, s["room"] << 1, 0]
+    f = [source, dest, 0, s["on"] | s["mode"] << 1 | s["fan"] << 4 | s["error"] << 7,
+         s["temp"] | s["eco"] << 7, s["swing"] << 2, s["room"] << 1 | (dest == 32 and logged), 0]
     return bytes(b ^ 0xFF for b in f)
 
 
@@ -27,6 +33,7 @@ def apply(new):
 
 
 def bus(port):
+    global logged
     srv = socket.create_server(("127.0.0.1", port))
     while True:
         c, _ = srv.accept()
@@ -34,7 +41,11 @@ def bus(port):
         try:
             while True:
                 c.settimeout(None)
-                c.sendall(frame())
+                remote = state["remote"]
+                if remote == "master":
+                    c.sendall(frame(32, 33))
+                else:
+                    c.sendall(frame(1, 32))
                 c.settimeout(0.7)                    # time to answer; the emulator can be slow
                 buf = b""
                 try:
@@ -44,9 +55,17 @@ def bus(port):
                             raise ConnectionError
                         buf += d
                 except socket.timeout:
+                    logged = False
                     continue
                 c.sendall(buf)                       # one wire: the Atom hears itself
                 f = [b ^ 0xFF for b in buf]
+                kind = "%d:%d" % (f[0], f[2] >> 4 & 3)
+                answers[kind] = answers.get(kind, 0) + 1
+                if f[2] >> 4 & 3 == 2:
+                    logged = True
+                if remote == "slave":
+                    time.sleep(0.3)
+                    c.sendall(frame(33, 1))
                 if f[2] & 8:
                     new = dict(on=f[3] & 1, mode=f[3] >> 1 & 7, fan=f[3] >> 4 & 7, temp=f[4] & 127,
                                eco=f[4] >> 7, swing=f[5] >> 2 & 1)
@@ -63,7 +82,7 @@ def control(port):
         c, _ = srv.accept()
         line = c.makefile().readline()
         state.update(json.loads(line or "{}"))
-        c.sendall(json.dumps(dict(state=state, writes=writes)).encode() + b"\n")
+        c.sendall(json.dumps(dict(state=state, writes=writes, answers=answers)).encode() + b"\n")
         c.close()
 
 

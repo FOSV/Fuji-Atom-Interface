@@ -6,7 +6,8 @@
 //  set at runtime, so the prebuilt binaries work for most installations.
 // =====================================================================
 
-// Role on the 3-wire bus.
+// Role on the 3-wire bus of a new device. It can be changed at any time from the web page:
+// Settings > Advanced settings > Connection to the air conditioner.
 // true  = Atom is SLAVE  (wired remote stays MASTER, DIP-Switch 1-No.2 = OFF)  -> recommended
 // false = Atom is MASTER (wired remote is SLAVE with DIP-Switch 1-No.2 = ON, or no remote at all)
 #define FUJI_SECONDARY      true
