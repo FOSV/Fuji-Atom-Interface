@@ -36,6 +36,7 @@ and the wired remote keeps working.
 * **History** (new in v3.1): charts of room temperature and running hours by day, week, month and year, with CSV download
 * **Home Assistant integration** on the local API, without cloud or MQTT (experimental)
 * **Master or Slave** on the bus, chosen from the web app (new in v3.2; the Master role was never tried on a real unit)
+* **Notices of the unit** (new in v3.3): defrost or other technical pause, filter to be cleaned, error code
 * **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot when it starts; up to 5 saved networks
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed
 * **Crash report** (new in v3.1), to download from the web app if the firmware crashes
@@ -53,6 +54,8 @@ and the wired remote keeps working.
 | **Home Assistant** | ⚠️ Tested only with a simulated Atom and an emulated one |
 | Google Home, SmartThings | ⚠️ Not tested |
 | Atom as **Master** (no wired remote, or remote set as Slave) | ⚠️ Tested only with a simulated unit |
+| Room temperature in half degrees | ✅ Tested on a real unit |
+| Technical pause, filter and error notices | ⚠️ Tested only with a simulated unit |
 | Louver controls | ⚠️ Not tested: no unit with louvers available |
 | Crash report | ⚠️ Tested only with crashes forced in an emulator |
 

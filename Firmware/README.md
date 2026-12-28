@@ -31,6 +31,8 @@ and has a web app that works from any browser, without cloud or bridges.
 | Matter library of Home Assistant | Only with an emulated Atom |
 | Google Home, SmartThings | Not tested |
 | Atom as Master on the bus | Only with a simulated unit |
+| Room temperature in half degrees | ✅ |
+| Technical pause, filter and error notices | Only with a simulated unit |
 | Louver controls | Not tested: no unit with louvers available |
 | AtomS3 Lite | Not tested on a real one, only an emulator |
 
@@ -407,8 +409,8 @@ air conditioner state (bus connection, mode, setpoint, room temperature, fan, Ec
 last events with date and time.
 
 The half degree, the technical pause (defrost, oil recovery), the filter notice and the error code are read since v3.3.0. Their
-position in the frames comes from [esphome-fujitsu-halcyon](https://github.com/Omniflux/esphome-fujitsu-halcyon) and is
-still **to be confirmed on a real unit**: see [`include/bus_info.h`](include/bus_info.h). Look up the error code in the service
+position in the frames comes from [esphome-fujitsu-halcyon](https://github.com/Omniflux/esphome-fujitsu-halcyon). The half
+degree is confirmed on a real unit, the others are **still to be confirmed**: see [`include/bus_info.h`](include/bus_info.h). Look up the error code in the service
 manual of your unit, because the same code can have a different meaning on another series.
 
 ### HTTP API
