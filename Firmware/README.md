@@ -236,9 +236,9 @@ created at boot. If an app does not show the new controls, remove the accessory 
 
 ### Help decode more features
 
-Several bits of the bus frames are still unknown. Turn on *Settings → Advanced settings → Diagnostics → Log unknown bits*
-(or `@F diag 1`), then use the wired remote (for example the horizontal louver button). Every time an
-unknown bit changes, the full frame is written to the event log on `http://<atom-ip>:8080/status` and to the
+Several bits of the bus frames are still unknown, or known only from other projects. Turn on *Settings → Advanced settings → Diagnostics → Log unknown bits*
+(or `@F diag 1`), then use the wired remote (for example the horizontal louver button). Every time one
+of these bits changes, or a frame of another type (error codes, functions, zones) arrives, the full frame is written to the event log on `http://<atom-ip>:8080/status` and to the
 serial monitor. Sharing that log in an issue helps adding new features.
 
 ---
@@ -346,7 +346,8 @@ year. Slide a finger on the chart to read the temperature, mode, set temperature
 
 Good to know:
 
-- The wired remote measures the room temperature and sends it in whole degrees: the decimals are averages. In the day view the line is
+- The wired remote measures the room temperature and sends it in steps of half a degree. The history
+  keeps whole degrees: its decimals are averages. In the day view the line is
   the average of the hour around each minute; the cursor and the CSV give the value received.
 - When a half hour or an hour has more than one mode or fan speed, only the one used longest is kept.
 - Running hours are the time the unit was on, not the energy it used.
@@ -402,8 +403,13 @@ The icon changed in v2.3.0: if you installed the web app before, remove it and a
 ### Status page
 
 `http://<atom-ip>:8080/status` shows firmware version, uptime, reason of the last restart, free memory, Matter state, the
-air conditioner state (bus connection, mode, setpoint, room temperature, fan, Economy, error code) and a log of the
+air conditioner state (bus connection, mode, setpoint, room temperature, fan, Economy, error code, technical pause, filter) and a log of the
 last events with date and time.
+
+The half degree, the technical pause (defrost, oil recovery), the filter notice and the error code are read since v3.3.0. Their
+position in the frames comes from [esphome-fujitsu-halcyon](https://github.com/Omniflux/esphome-fujitsu-halcyon) and is
+still **to be confirmed on a real unit**: see [`include/bus_info.h`](include/bus_info.h). Look up the error code in the service
+manual of your unit, because the same code can have a different meaning on another series.
 
 ### HTTP API
 
@@ -419,11 +425,14 @@ curl -c cookie.txt -d "p=yourpassword" http://<atom-ip>:8080/login
 
 # read the state
 curl -b cookie.txt http://<atom-ip>:8080/api/state
-# {"bound":true,"on":true,"mode":"cool","temp":24,"room":27,"fan":"low","eco":false,"error":0}
+# {"bound":true,"on":true,"mode":"cool","temp":24,"room":27,"fan":"low","eco":false,"error":0,"errcode":"","standby":false,"filter":false}
 
 # send commands (any combination)
 curl -b cookie.txt -d "mode=cool&temp=25&fan=quiet" http://<atom-ip>:8080/api/set
 ```
+
+In the answer `error` is 0 or 1, `errcode` is the code shown by the wired remote (empty if there is none, or if it was not
+received), `standby` the technical pause and `filter` the filter to be cleaned.
 
 | Parameter | Values |
 |---|---|
@@ -605,7 +614,7 @@ Firmware/
 │   ├── main.cpp        bus task, optional features, timers, web server
 │   ├── matter_store.cpp  where Matter keeps the pairings
 │   └── matter_trim.cpp   parts of the Matter library left out
-├── test/host/          tests of the schedule, of the history, of the WiFi and of the bus library that run on a computer
+├── test/host/          tests of the schedule, of the history, of the WiFi, of the bus library and of the other bus readings that run on a computer
 ├── test/qemu/          the firmware in the emulator
 ├── tools/
 │   ├── gen_pages.py    compresses the web pages at every build

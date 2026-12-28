@@ -28,6 +28,18 @@ static bool exchange(FujiHeatPump &hp, Unit u, Unit &w) {
   return r[2] & 8;
 }
 
+// Number of bytes that the Atom answers to a frame of this type
+static size_t answers(FujiHeatPump &hp, byte type) {
+  byte f[8] = {0, 0x80 | 33, (byte)(type << 4), 0x07, 24, 0, 26 << 1, 0};
+  bus.rx.clear(); bus.tx.clear();
+  for (byte b : f) bus.rx.push_back(b ^ 0xFF);
+  fakeMillis += 300;
+  hp.waitForFrame();
+  fakeMillis += 60;
+  hp.sendPendingFrame();
+  return bus.tx.size();
+}
+
 int main() {
   Unit w, off = {0, 3, 24}, on = {1, 3, 24};
   {
@@ -37,6 +49,14 @@ int main() {
     FujiHeatPump &hp = *new (mem) FujiHeatPump;
     hp.connect(&bus, true, 1, 2);
     ok(!exchange(hp, off, w), "no write after power on without a command");
+  }
+  {
+    FujiHeatPump hp;
+    hp.connect(&bus, true, 1, 2);
+    ok(answers(hp, 0) == 8 && answers(hp, 2) == 8, "state and login frames are answered");
+    bool quiet = true;
+    for (byte t = 3; t < 16; t++) quiet = quiet && !answers(hp, t);
+    ok(quiet && !answers(hp, 1), "the other types are not");
   }
   FujiHeatPump hp;
   hp.connect(&bus, true, 1, 2);

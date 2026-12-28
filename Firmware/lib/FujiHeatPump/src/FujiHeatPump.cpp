@@ -7,7 +7,7 @@ FujiFrame FujiHeatPump::decodeFrame() {
 
     ff.messageSource       =  readBuf[0];
     ff.messageDest         =  readBuf[1] & 0b01111111;
-    ff.messageType         = (readBuf[2] & 0b00110000) >> 4;
+    ff.messageType         = readBuf[2] >> 4;          // [Fuji-Atom] four bits, they were two
 
     ff.acError             = (readBuf[kErrorIndex] & kErrorMask) >> kErrorOffset;
     ff.temperature         = (readBuf[kTemperatureIndex] & kTemperatureMask) >> kTemperatureOffset;
@@ -37,7 +37,7 @@ void FujiHeatPump::encodeFrame(FujiFrame ff){
     writeBuf[1] &= 0b10000000;
     writeBuf[1] |= ff.messageDest & 0b01111111;
 
-    writeBuf[2] &= 0b11001111;
+    writeBuf[2] &= 0b00001111;
     writeBuf[2] |= ff.messageType << 4;
 
     if(ff.writeBit){
@@ -299,6 +299,8 @@ bool FujiHeatPump::waitForFrame() {
                 printFrame(readBuf, ff);
                 // handle errors here
                 return false;
+            } else {
+                return false;   // [Fuji-Atom] other types (functions, zones...): no answer
             }
             
             encodeFrame(ff);

@@ -15,17 +15,29 @@ import time
 
 DELAY = 2.0
 state = dict(on=0, mode=3, temp=24, fan=0, eco=0, swing=0, room=26, error=0,
-             remote="master")
+             half=0, standby=0, filter=0, errcode=0, remote="master")
 writes = []
 answers = {}     # frames received from the Atom, by source and type
+turn = 0
 logged = False   # the unit has received the login of a Master
 
 
 def frame(source, dest):
     s = state
-    f = [source, dest, 0, s["on"] | s["mode"] << 1 | s["fan"] << 4 | s["error"] << 7,
-         s["temp"] | s["eco"] << 7, s["swing"] << 2, s["room"] << 1 | (dest == 32 and logged), 0]
+    unit = source == 0
+    f = [source, dest | 128, s["standby"] << 3 if unit else 0, s["on"] | s["mode"] << 1 | s["fan"] << 4 | s["error"] << 7,
+         s["temp"] | s["eco"] << 7, s["swing"] << 2, s["room"] << 1 | (logged if unit else s["half"]),
+         s["filter"] << 6 if unit else 0]
     return bytes(b ^ 0xFF for b in f)
+
+
+def unit_frame():
+    """State of the unit, or now and then its error code."""
+    global turn
+    turn += 1
+    if state["errcode"] and turn % 4 == 0:
+        return bytes(b ^ 0xFF for b in [0, 32 | 128, 1 << 4, 1, state["errcode"], 0, 0, 0])
+    return frame(0, 32)
 
 
 def apply(new):
@@ -43,9 +55,11 @@ def bus(port):
                 c.settimeout(None)
                 remote = state["remote"]
                 if remote == "master":
+                    c.sendall(unit_frame())          # heard by the Atom, not for it
+                    time.sleep(0.4)
                     c.sendall(frame(32, 33))
                 else:
-                    c.sendall(frame(1, 32))
+                    c.sendall(frame(0, 32))
                 c.settimeout(0.7)                    # time to answer; the emulator can be slow
                 buf = b""
                 try:
