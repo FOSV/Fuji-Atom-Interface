@@ -5,7 +5,7 @@ The Atom pairs directly with Apple Home, Alexa and the other Matter systems, als
 and has a web app that works from any browser, without cloud or bridges.
 
 <p align="center">
-  <img src="docs/images/web-screens-v3.2.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
+  <img src="docs/images/web-screens-v3.4.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
 
 **Features**
@@ -223,12 +223,12 @@ There are two ways to turn them on, and you can use both:
 - **Auto-detection** (on by default): the firmware **only listens** to the bus and never sends anything
   to test the unit. When it sees the wired remote or the unit use a feature that is not enabled
   (for example you press the swing button on the remote), the feature is marked as *detected* and the
-  web page shows a banner. **Enable** opens *Optional features*, where you turn it on, **Not now** dismisses it; nothing is
+  bell of the web page shows a notice. **Enable** opens *Optional features*, where you turn it on, **Not now** dismisses it; nothing is
   enabled without your confirmation.
   Up to v3.3.0 a restart in the middle of a bus message could cause a false detection: *Advanced settings → Reset detections* clears it.
 
 <p align="center">
-  <img src="docs/images/web-feature-detected.png" width="300" alt="New feature detected banner">
+  <img src="docs/images/web-notifications.png" width="300" alt="Notifications, with a new feature detected">
 </p>
 
 Enabling or disabling a feature restarts the Atom (about 10 seconds), because the Matter parts are
@@ -278,14 +278,17 @@ Wrong passwords are slowed down by one second per attempt.
 - Dial with the target temperature and − / +. It is disabled when the unit is off and in Dry and Fan only
 - **Mode** tile: all five modes (Auto, Cool, Heat, Dry, Fan only), with none of the limits of the apps.
   The colour of the page follows the mode
-- **Fan** tile: Auto, Quiet, Low, Medium, High
+- **Fan** tile: Auto (the A between two arrows of the wired remote), Quiet, Low, Medium, High
 - **Economy** tile: tap to turn it on or off
 - **Schedule** tile: shows the next event and opens the weekly schedule
 - **Today** tile: chart of the room temperature and of the running time of today. Tap it to open the [history](#history).
   The chart can be hidden in Settings: a *History* button stays in its place, as in the dark picture above
 - Louver tiles (swing, move one step), only when the optional features are enabled
-- Banner offering to enable a feature found by auto-detection
-- Warnings when the bus is not connected or the unit reports an error
+- **Warning lights** below the dial, as on the dashboard of a car: unit error (red), technical pause and filter to be cleaned
+  (orange). They are grey when there is nothing to report. Tap them to open the notifications.
+  When the bus is not connected or the Atom does not answer, a message takes their place
+- **Bell**: number of notices, red for a fault. It opens the list with the details: the notices above, with the error code, and
+  the features found by auto-detection, with the buttons to enable or dismiss them. A notice goes away when its cause ends
 - Refreshes every 2 seconds, so changes from the apps or the wired remote are shown too
 - Follows the light/dark theme of the device
 - The **gear** at the top right opens Settings. On every other page the **arrow** at the top left goes back

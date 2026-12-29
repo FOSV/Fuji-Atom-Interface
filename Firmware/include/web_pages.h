@@ -111,7 +111,12 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 #pwr.on{background:var(--ac);color:var(--on)}
 .inf{display:flex;gap:10px;margin-top:12px;padding:11px 13px;border-radius:15px;background:var(--fill);font-size:14px;line-height:1.35}
 .inf b{display:block}.inf .ic{width:22px;height:22px;color:var(--ac)}.inf.w .ic{color:var(--org)}
-#status{font-size:14px;font-weight:600;margin-top:10px}#status:empty{display:none}
+/* notices below the dial, in a space that is always there: they never move or resize it */
+.dw{position:relative;padding-bottom:12px}#status,#warn{position:absolute;left:50%;transform:translateX(-50%)}
+#status{bottom:2px;width:100%;text-align:center;font-size:14px;font-weight:600}
+#warn{bottom:-8px;display:flex;gap:8px;padding:8px;border:0;background:none}
+/* warning lights: always there, lit only with their notice */
+#warn .ic{width:22px;height:22px;color:var(--tx2);opacity:.35}#warn .l{color:var(--org);opacity:1}#warn .l:first-child,#ntE .ic{color:var(--red)}
 .dial{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;justify-items:center;margin-top:8px}
 .step{width:64px;height:64px;border-radius:21px;border:0;padding:0;background:var(--fill);display:grid;place-items:center}
 .step:active,.tile:active,.rb:active{filter:brightness(.95)}
@@ -136,10 +141,12 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 .bars i{width:4px;border-radius:2px;background:var(--line)}
 .bars i:nth-child(1){height:7px}.bars i:nth-child(2){height:12px}.bars i:nth-child(3){height:17px}.bars i:nth-child(4){height:22px}
 .bars i.f{background:var(--ac)}
-.bars.auto i{background:var(--ac);opacity:.35}
+/* fan in Auto: A between two arrows, as on the wired remote, in place of the bars */
+.bars{position:relative}.bars svg{display:none}.bars.auto i{visibility:hidden}.bars.auto svg{display:block;position:absolute;left:-2px;top:-3px;width:28px;height:28px;overflow:visible;color:var(--ac)}
 @media(max-width:359px){.tile .bars{display:none}.tile b{font-size:15px}.tile{padding:12px 10px}.dial{grid-template-columns:52px minmax(0,1fr) 52px}.step{width:52px;height:52px;border-radius:17px}}
 .dis{opacity:.45;pointer-events:none}
-.banner p{margin:0 0 12px;font-size:15px}
+#bell{border:0;padding:0;position:relative}#bellN{position:absolute;top:-4px;right:-4px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--ac);color:var(--on);font-size:12px;line-height:20px}#bellN.u{background:var(--red)}
+#ntL{margin-bottom:16px}#ntL p{margin:0 0 10px}#ntL .btn2{background:var(--card)}#ntL .pri{background:var(--ac)}
 .btns{display:flex;gap:8px}.btns button{flex:1}
 .opt{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:10px 14px;margin-top:6px;border:0;border-radius:16px;background:none;text-align:left;font-size:17px}
 .opt .ic{color:var(--ac)}.opt span{flex:1}
@@ -158,12 +165,7 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 :root{--c0:#f2a600;--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#6a4ce2}
 @media(prefers-color-scheme:dark){:root{--c0:#d28e05;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#9887ef}}
 </style></head><body data-m="auto">)HTML" WEB_SYMBOLS R"HTML(
-<header class="head"><h1>%NAME%</h1><a class="hb" id="gear" href="/settings"><svg class="ic"><use href="#i-gear"/></svg></a></header>
-
-<div class="card banner hide" id="cNew">
-  <p id="newTxt"></p>
-  <div class="btns"><button class="btn2 pri" id="newYes"></button><button class="btn2" id="newNo"></button></div>
-</div>
+<header class="head"><h1>%NAME%</h1><button class="hb" id="bell"><svg class="ic" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 21h4"/></svg><b id="bellN" class="hide"></b></button><a class="hb" id="gear" href="/settings"><svg class="ic"><use href="#i-gear"/></svg></a></header>
 
 <main class="card">
   <div class="top">
@@ -172,9 +174,7 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
     <button class="rb" id="bTimer" disabled><svg class="ic"><use href="#i-timer"/></svg></button>
     <button class="rb dis" id="pwr" disabled><svg class="ic"><use href="#i-power"/></svg></button>
   </div>
-  <div id="status" role="status"></div>
-  <div class="inf hide" id="stby" role="status"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/></svg><span><b data-t="stbyT"></b><span data-t="stbyD"></span></span></div>
-  <div class="inf w hide" id="filt" role="status"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16l-6.3 7.3V19l-3.4-2v-4.7z"/></svg><span><b data-t="filtT"></b><span data-t="filtD"></span></span></div>
+  <div class="dw">
   <div class="dial dis" id="cTemp">
     <button class="step" id="tm"><svg class="ic"><use href="#i-minus"/></svg></button>
     <div class="arc">
@@ -185,6 +185,9 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
       <div class="in"><span id="tv" class="na">--</span><span class="sub" data-t="setto"></span></div>
     </div>
     <button class="step" id="tp"><svg class="ic"><use href="#i-plus"/></svg></button>
+  </div>
+  <div id="status" role="status"></div>
+  <button id="warn" class="hide"></button>
   </div>
   <button class="pill hide" id="pOff"><svg class="ic"><use href="#i-timer"/></svg><span></span></button>
   <button class="pill hide" id="pOn"><svg class="ic"><use href="#i-timer"/></svg><span></span></button>
@@ -206,6 +209,18 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 
 <dialog id="dPick"><h2 id="pickT"></h2><div id="pickL"></div></dialog>
 
+<dialog id="dNt">
+  <h2 data-t="nt"></h2>
+  <div id="ntL">
+  <div class="inf hide" id="ntE"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3zM12 10v4.5M12 17v.1"/></svg><b></b></div>
+  <div class="inf w hide" id="stby"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/></svg><span><b data-t="stbyT"></b><span data-t="stbyD"></span></span></div>
+  <div class="inf w hide" id="filt"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></svg><span><b data-t="filtT"></b><span data-t="filtD"></span></span></div>
+  <div class="inf hide" id="cNew"><svg class="ic"><use href="#i-plus"/></svg><div class="full"><p id="newTxt"></p><div class="btns"><button class="btn2 pri" id="newYes"></button><button class="btn2" id="newNo"></button></div></div></div>
+  <div class="sub" id="ntNo" data-t="ntNo"></div>
+  </div>
+  <button class="btn2 full" id="nClose" data-t="close"></button>
+</dialog>
+
 <dialog id="dTimer">
   <h2 data-t="timer"></h2>
   <div class="tm" id="xOff"></div>
@@ -217,7 +232,7 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 <script>
 const LANG='%LANG%',TMIN=%TMIN%,TMAX=%TMAX%;
 const TX={
- it:{stbyT:"Pausa tecnica in corso",stbyD:"Di solito è lo sbrinamento. L'unità riprende da sola.",filtT:"Filtro da pulire",filtD:"Dopo la pulizia azzera l'avviso dal comando a filo.",today1:"Andamento di oggi",hist:"Storico",onFor:"acceso",off:'Spento',setto:'Impostata',mode:'Modalità',fan:'Ventola',eco:'Economy',yesS:'Attivo',noS:'Non attivo',
+ it:{nt:"Notifiche",ntNo:"Nessuna notifica",stbyT:"Pausa tecnica in corso",stbyD:"Di solito è lo sbrinamento. L'unità riprende da sola.",filtT:"Filtro da pulire",filtD:"Dopo la pulizia azzera l'avviso dal comando a filo.",today1:"Andamento di oggi",hist:"Storico",onFor:"acceso",off:'Spento',setto:'Impostata',mode:'Modalità',fan:'Ventola',eco:'Economy',yesS:'Attivo',noS:'Non attivo',
   settings:'Impostazioni',louvers:'Alette',swing:'Oscillazione alette',step:'Sposta di un passo',week:'Programma',
   weekOff:'Non attivo',weekNone:'Nessun orario',weekClock:'In attesa dell\'ora',today:'oggi',tomorrow:'domani',
   wOn:'Accende',wOff:'Spegne',
@@ -229,7 +244,7 @@ const TX={
   err:'Errore unità',wd:['lun','mar','mer','gio','ven','sab','dom'],
   modes:{auto:'Auto',cool:'Freddo',heat:'Caldo',dry:'Deumidifica',fan:'Solo ventola'},
   fans:{auto:'Auto',quiet:'Silenziosa',low:'Bassa',med:'Media',high:'Alta'}},
- en:{stbyT:"Technical pause",stbyD:"Usually it is defrosting. The unit resumes by itself.",filtT:"Filter to be cleaned",filtD:"After cleaning, reset the notice from the wired remote.",today1:"Today",hist:"History",onFor:"on for",off:'Off',setto:'Set to',mode:'Mode',fan:'Fan',eco:'Economy',yesS:'On',noS:'Off',
+ en:{nt:"Notifications",ntNo:"No notifications",stbyT:"Technical pause",stbyD:"Usually it is defrosting. The unit resumes by itself.",filtT:"Filter to be cleaned",filtD:"After cleaning, reset the notice from the wired remote.",today1:"Today",hist:"History",onFor:"on for",off:'Off',setto:'Set to',mode:'Mode',fan:'Fan',eco:'Economy',yesS:'On',noS:'Off',
   settings:'Settings',louvers:'Louvers',swing:'Louver swing',step:'Move one step',week:'Schedule',
   weekOff:'Off',weekNone:'No events',weekClock:'Waiting for the time',today:'today',tomorrow:'tomorrow',
   wOn:'On',wOff:'Off',
@@ -241,7 +256,7 @@ const TX={
   err:'Unit error',wd:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   modes:{auto:'Auto',cool:'Cool',heat:'Heat',dry:'Dry',fan:'Fan only'},
   fans:{auto:'Auto',quiet:'Quiet',low:'Low',med:'Medium',high:'High'}},
- es:{stbyT:"Pausa técnica en curso",stbyD:"Suele ser el desescarche. La unidad continúa sola.",filtT:"Filtro por limpiar",filtD:"Después de limpiarlo, borra el aviso desde el mando con cable.",today1:"Evolución de hoy",hist:"Historial",onFor:"encendido",off:'Apagado',setto:'Ajustada',mode:'Modo',fan:'Ventilador',eco:'Economy',yesS:'Activo',noS:'No activo',
+ es:{nt:"Notificaciones",ntNo:"Sin notificaciones",stbyT:"Pausa técnica en curso",stbyD:"Suele ser el desescarche. La unidad continúa sola.",filtT:"Filtro por limpiar",filtD:"Después de limpiarlo, borra el aviso desde el mando con cable.",today1:"Evolución de hoy",hist:"Historial",onFor:"encendido",off:'Apagado',setto:'Ajustada',mode:'Modo',fan:'Ventilador',eco:'Economy',yesS:'Activo',noS:'No activo',
   settings:'Ajustes',louvers:'Lamas',swing:'Oscilación de lamas',step:'Mover un paso',week:'Programa',
   weekOff:'No activo',weekNone:'Sin horarios',weekClock:'Esperando la hora',today:'hoy',tomorrow:'mañana',
   wOn:'Enciende',wOff:'Apaga',
@@ -253,7 +268,7 @@ const TX={
   err:'Error de la unidad',wd:['lun','mar','mié','jue','vie','sáb','dom'],
   modes:{auto:'Auto',cool:'Frío',heat:'Calor',dry:'Deshumidificar',fan:'Solo ventilador'},
   fans:{auto:'Auto',quiet:'Silencioso',low:'Baja',med:'Media',high:'Alta'}},
- de:{stbyT:"Technische Pause",stbyD:"Meist ist es die Abtauung. Das Gerät läuft von selbst weiter.",filtT:"Filter reinigen",filtD:"Danach die Meldung an der Kabelfernbedienung zurücksetzen.",today1:"Verlauf heute",hist:"Verlauf",onFor:"ein",off:'Aus',setto:'Eingestellt',mode:'Modus',fan:'Lüfter',eco:'Economy',yesS:'Ein',noS:'Aus',
+ de:{nt:"Mitteilungen",ntNo:"Keine Mitteilungen",stbyT:"Technische Pause",stbyD:"Meist ist es die Abtauung. Das Gerät läuft von selbst weiter.",filtT:"Filter reinigen",filtD:"Danach die Meldung an der Kabelfernbedienung zurücksetzen.",today1:"Verlauf heute",hist:"Verlauf",onFor:"ein",off:'Aus',setto:'Eingestellt',mode:'Modus',fan:'Lüfter',eco:'Economy',yesS:'Ein',noS:'Aus',
   settings:'Einstellungen',louvers:'Lamellen',swing:'Lamellen schwenken',step:'Einen Schritt bewegen',week:'Zeitplan',
   weekOff:'Aus',weekNone:'Keine Zeiten',weekClock:'Wartet auf die Uhrzeit',today:'heute',tomorrow:'morgen',
   wOn:'Ein',wOff:'Aus',
@@ -265,7 +280,7 @@ const TX={
   err:'Gerätefehler',wd:['Mo','Di','Mi','Do','Fr','Sa','So'],
   modes:{auto:'Auto',cool:'Kühlen',heat:'Heizen',dry:'Entfeuchten',fan:'Nur Lüfter'},
   fans:{auto:'Auto',quiet:'Leise',low:'Niedrig',med:'Mittel',high:'Hoch'}},
- fr:{stbyT:"Pause technique en cours",stbyD:"En général, c'est le dégivrage. L'unité reprend toute seule.",filtT:"Filtre à nettoyer",filtD:"Après le nettoyage, effacez l'alerte depuis la télécommande filaire.",today1:"Évolution du jour",hist:"Historique",onFor:"allumé",off:"Éteint",setto:"Réglée à",mode:"Mode",fan:"Ventilateur",eco:"Economy",yesS:"Actif",noS:"Inactif",
+ fr:{nt:"Notifications",ntNo:"Aucune notification",stbyT:"Pause technique en cours",stbyD:"En général, c'est le dégivrage. L'unité reprend toute seule.",filtT:"Filtre à nettoyer",filtD:"Après le nettoyage, effacez l'alerte depuis la télécommande filaire.",today1:"Évolution du jour",hist:"Historique",onFor:"allumé",off:"Éteint",setto:"Réglée à",mode:"Mode",fan:"Ventilateur",eco:"Economy",yesS:"Actif",noS:"Inactif",
   settings:"Réglages",louvers:"Volets",swing:"Oscillation des volets",step:"Déplacer d'un cran",week:"Programme",
   weekOff:"Inactif",weekNone:"Aucun horaire",weekClock:"En attente de l'heure",today:"aujourd'hui",tomorrow:"demain",
   wOn:"Allume",wOff:"Éteint",
@@ -282,7 +297,7 @@ document.documentElement.lang=LANG;
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=TX[e.dataset.t]);
 $('newYes').textContent=TX.yes;$('newNo').textContent=TX.no;
-$('gear').ariaLabel=TX.settings;$('bTimer').ariaLabel=TX.timer;$('pwr').ariaLabel=TX.power;$('tm').ariaLabel=TX.less;$('tp').ariaLabel=TX.more;
+$('gear').ariaLabel=TX.settings;$('bell').ariaLabel=TX.nt;$('bTimer').ariaLabel=TX.timer;$('pwr').ariaLabel=TX.power;$('tm').ariaLabel=TX.less;$('tp').ariaLabel=TX.more;
 
 const MODES=['auto','cool','heat','dry','fan'],FANS=['auto','quiet','low','med','high'];
 const p2=n=>String(n).padStart(2,'0'),hm=m=>p2(Math.floor(m/60))+':'+p2(m%60);
@@ -292,7 +307,7 @@ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if
 
 let st=null,pend={},down=false;
 function val(k){const p=pend[k];return(p&&Date.now()<p.t)?p.v:(st?st[k]:null)}
-function bars(box,f){box.className='bars'+(f=='auto'?' auto':'');const n=FANS.indexOf(f);[...box.children].forEach((b,i)=>b.className=f!='auto'&&i<n?'f':'')}
+function bars(box,f){box.className='bars'+(f=='auto'?' auto':'');const n=FANS.indexOf(f);if(!box.children[4])box.insertAdjacentHTML('beforeend','<svg class="ic" viewBox="0 0 24 24"><path d="M16.1 3.3a9.6 9.6 0 0 1-3.3 18.3M7.9 20.7a9.6 9.6 0 0 1 3.3-18.3M15.5 23.3l-2.7-1.7 1.8-2.6M8.5.7l2.7 1.7L9.4 5M8.8 15.8 12 7.8l3.2 8M9.9 13.2h4.2"/></svg>');[...box.children].slice(0,4).forEach((b,i)=>b.className=f!='auto'&&i<n?'f':'')}
 // clock time (on this device) of an event in "s" seconds
 function atTime(s){const d=new Date(Date.now()+s*1000);d.setSeconds(d.getSeconds()+30);return p2(d.getHours())+':'+p2(d.getMinutes())}
 function weekText(w){
@@ -306,7 +321,7 @@ function weekText(w){
 function render(){
  if(!st)return;
  const on=val('on'),mode=val('mode'),fan=val('fan'),temp=val('temp'),eco=val('eco'),s=$('status');
- s.textContent=down?TX.neterr:!st.bound?TX.nobus:st.error?TX.err+(st.errcode?' '+st.errcode:''):'';
+ const u=s.textContent=down?TX.neterr:!st.bound?TX.nobus:'',er=!u&&st.error?TX.err+(st.errcode?' '+st.errcode:''):'';
  s.className='err';
  document.body.dataset.m=mode;
  $('mIc').setAttribute('href','#i-'+mode);$('mIc2').setAttribute('href','#i-'+mode);
@@ -340,6 +355,13 @@ function render(){
  const nf=Object.keys(F).find(k=>F[k].det&&!F[k].on&&!F[k].dis);
  $('cNew').classList.toggle('hide',!nf);
  if(nf&&$('cNew').dataset.f!=nf){$('newTxt').textContent=TX.newf+F[nf].name+TX.newq;$('cNew').dataset.f=nf}
+ // bell: number of notices, red for a fault (unit error, bus, connection)
+ $('ntE').lastChild.textContent=u||er;$('ntE').classList.toggle('hide',!(u||er));
+ const nn=document.querySelectorAll('#ntL>.inf:not(.hide)').length,B=$('bellN');
+ B.textContent=nn;B.className=nn?u||er?'u':'':'hide';$('ntNo').classList.toggle('hide',!!nn);$('bell').ariaLabel=TX.nt+(nn?': '+nn:'');
+ // icons of the notices below the dial: a tap opens the list
+ const wl=[er,!u&&st.standby&&TX.stbyT,!u&&st.filter&&TX.filtT],W=$('warn');wl.forEach((x,i)=>W.children[i].classList.toggle('l',!!x));
+ W.title=W.ariaLabel=wl.filter(x=>x).join(', ')||TX.ntNo;W.classList.toggle('hide',!!u);
 }
 async function load(){
  const was=st&&st.today;
@@ -399,6 +421,8 @@ function drawTimers(){[['off','xOff',TX.tOff,TX.offAt],['on','xOn',TX.tOn,TX.onA
 const openTimer=()=>{if(st){drawTimers();$('dTimer').showModal()}};
 $('bTimer').onclick=$('pOff').onclick=$('pOn').onclick=openTimer;
 $('tClose').onclick=()=>$('dTimer').close();
+['ntE','stby','filt'].forEach(i=>$('warn').append($(i).firstElementChild.cloneNode(true)));
+$('bell').onclick=$('warn').onclick=()=>$('dNt').showModal();$('nClose').onclick=()=>$('dNt').close();
 
 $('newYes').onclick=()=>{location='/settings#feat'};
 $('newNo').onclick=async()=>{const f=$('cNew').dataset.f;$('cNew').classList.add('hide');await post('/api/feature',{f,dismiss:1});load()};
