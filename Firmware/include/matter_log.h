@@ -56,9 +56,3 @@ static void webLogRows(String &out) {
   }
   xSemaphoreGive(webLogMtx);
 }
-
-#define STATUS_HEAD \
-  "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" \
-  "<title>Fuji-Atom</title><style>:root{color-scheme:light dark}body{font:15px -apple-system,system-ui,sans-serif;max-width:640px;margin:16px auto;padding:0 12px}" \
-  "td{padding:5px 8px;border-bottom:1px solid #8884;vertical-align:top}table{width:100%;border-collapse:collapse}h2{font-size:17px}</style></head>" \
-  "<body><p><a href=\"/settings\">&lsaquo; Fuji-Atom</a></p><table>"

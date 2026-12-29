@@ -286,7 +286,7 @@ static void fanCommand(int speed) {
       s.mode = static_cast<uint8_t>(FujiMode::FAN);
       s.fan = f;
     });
-    WEBLOG("Matter: %s ON", TR("Solo ventola", "Fan only"));
+    WEBLOG("Matter: %s ON", "Fan only");
   }
 }
 
@@ -296,7 +296,7 @@ static void fanOff() {
   AcState st;
   if (readWanted(st) && st.on && st.mode == static_cast<uint8_t>(FujiMode::FAN)) {
     queueCmd(kOnOffUpdateMask, [](AcState &s) { s.on = false; });
-    WEBLOG("Matter: %s OFF", TR("Solo ventola", "Fan only"));
+    WEBLOG("Matter: %s OFF", "Fan only");
   } else {
     syncNow = true;
   }
@@ -564,9 +564,9 @@ static bool createEndpoints() {
 static void onMatterEvent(const ChipDeviceEvent *e, intptr_t) {
   using namespace chip::DeviceLayer;
   switch (e->Type) {
-    case DeviceEventType::kCommissioningComplete:    WEBLOG("Matter: %s", TR("abbinamento completato", "pairing completed")); break;
-    case DeviceEventType::kFailSafeTimerExpired:     WEBLOG("Matter: %s", TR("abbinamento non riuscito, tempo scaduto", "pairing failed, timed out")); break;
-    case DeviceEventType::kFabricRemoved:            WEBLOG("Matter: %s", TR("un sistema \u00e8 stato rimosso", "a system was removed")); break;
+    case DeviceEventType::kCommissioningComplete:    WEBLOG("Matter: %s", "pairing completed"); break;
+    case DeviceEventType::kFailSafeTimerExpired:     WEBLOG("Matter: %s", "pairing failed, timed out"); break;
+    case DeviceEventType::kFabricRemoved:            WEBLOG("Matter: %s", "a system was removed"); break;
     default: break;
   }
 }
@@ -577,7 +577,7 @@ static void startMatter() {
   if (e == ESP_OK) e = createEndpoints() ? esp_matter::start(onMatterEvent) : ESP_FAIL;
   if (e != ESP_OK) {
     matterFail = true;
-    WEBLOG("Matter: %s (%s)", TR("avvio non riuscito", "could not start"), esp_err_to_name(e));
+    WEBLOG("Matter: %s (%s)", "could not start", esp_err_to_name(e));
     return;
   }
   {
@@ -586,7 +586,7 @@ static void startMatter() {
   }
   WiFi.setSleep(false);                     // again, in case Matter turned the power saving on
   matterOn = true;
-  WEBLOG("Matter: %s (%lu KB > %lu KB)", TR("avviato, memoria libera", "started, free memory"),
+  WEBLOG("Matter: %s (%lu KB > %lu KB)", "started, free memory",
          (unsigned long)before / 1024, (unsigned long)ESP.getFreeHeap() / 1024);
 }
 
@@ -647,11 +647,11 @@ static const char *vendorName(uint16_t v) {
 }
 
 static String linkStatus() {
-  if (matterSafe) return TR("NON avviato dopo errori ripetuti", "NOT started after repeated errors");
-  if (matterFail) return TR("avvio non riuscito", "could not start");
-  if (!matterOn)  return TR("in attesa del WiFi", "waiting for WiFi");
-  if (!fabrics)   return TR("NON abbinato", "NOT paired");
-  return String(TR("abbinato", "paired")) + " (" + fabrics + ")";
+  if (matterSafe) return "NOT started after repeated errors";
+  if (matterFail) return "could not start";
+  if (!matterOn)  return "waiting for WiFi";
+  if (!fabrics)   return "NOT paired";
+  return String("paired") + " (" + fabrics + ")";
 }
 
 static String linkPairingJson() {
@@ -694,7 +694,7 @@ static bool restartAfterPost = false, eraseAfterPost = false;
 static const char *linkPairingPost() {
   if (web.hasArg("newcode")) {
     newPairCode();
-    WEBLOG("%s", TR("Codice di abbinamento cambiato", "Pairing code changed"));
+    WEBLOG("%s", "Pairing code changed");
     if (matterOn && windowOpen && !openWindow()) return "E_WINDOW";
   }
   if (web.hasArg("open")) {
@@ -722,7 +722,7 @@ static const char *linkPairingPost() {
   if (web.hasArg("retry")) restartAfterPost = true;
   if (web.hasArg("unpair")) {
     if (!matterOn) return "E_WINDOW";
-    WEBLOG("%s", TR("Abbinamenti Matter rimossi dalla pagina web", "Matter pairings removed from the web page"));
+    WEBLOG("%s", "Matter pairings removed from the web page");
     eraseAfterPost = true;
   }
   return nullptr;
@@ -924,10 +924,10 @@ static void linkLoop() {
 
   bool up = wifiUp();
   if (up && !wasUp) {
-    WEBLOG("WiFi: %s, %s, %d dBm", TR("collegato", "connected"), WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    WEBLOG("WiFi: %s, %s, %d dBm", "connected", WiFi.localIP().toString().c_str(), WiFi.RSSI());
     onNetUp(0);
   } else if (!up && wasUp) {
-    WEBLOG("WiFi: %s", TR("scollegato", "disconnected"));
+    WEBLOG("WiFi: %s", "disconnected");
   }
   wasUp = up;
 

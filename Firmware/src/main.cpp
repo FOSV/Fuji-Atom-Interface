@@ -31,7 +31,8 @@
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.3.0"
+#define FW_VERSION "3.3.1"
+#include "status_page.h"   // uses FW_VERSION
 
 // ------------------------------------------------------------------
 // Language of the web pages and of the names, stored in NVS.
@@ -70,7 +71,6 @@ static void saveLang(int l) {
   langSet = true;
 }
 
-#define TR(it, en) (lang == L_IT ? (it) : (en))
 
 // Names shown by the web pages and by the Home app
 typedef const char *const Names[L_COUNT];
@@ -412,10 +412,10 @@ static char tzStr[50] = TIMEZONE;      // POSIX time zone
 
 static const char *modeName(uint8_t m) {
   switch (static_cast<FujiMode>(m)) {
-    case FujiMode::FAN:  return TR("Solo ventola", "Fan only");
-    case FujiMode::DRY:  return TR("Deumidificazione", "Dry");
-    case FujiMode::COOL: return TR("Freddo", "Cool");
-    case FujiMode::HEAT: return TR("Caldo", "Heat");
+    case FujiMode::FAN:  return "Fan only";
+    case FujiMode::DRY:  return "Dry";
+    case FujiMode::COOL: return "Cool";
+    case FujiMode::HEAT: return "Heat";
     case FujiMode::AUTO: return "Auto";
     default:             return "?";
   }
@@ -424,10 +424,10 @@ static const char *modeName(uint8_t m) {
 static const char *fanName(uint8_t f) {
   switch (static_cast<FujiFanMode>(f)) {
     case FujiFanMode::FAN_AUTO:   return "Auto";
-    case FujiFanMode::FAN_HIGH:   return TR("Alta", "High");
-    case FujiFanMode::FAN_MEDIUM: return TR("Media", "Medium");
-    case FujiFanMode::FAN_LOW:    return TR("Bassa", "Low");
-    case FujiFanMode::FAN_QUIET:  return TR("Silenziosa", "Quiet");
+    case FujiFanMode::FAN_HIGH:   return "High";
+    case FujiFanMode::FAN_MEDIUM: return "Medium";
+    case FujiFanMode::FAN_LOW:    return "Low";
+    case FujiFanMode::FAN_QUIET:  return "Quiet";
     default:                      return "?";
   }
 }
@@ -594,7 +594,7 @@ static void autoVerify() {
     autoSend();
   } else if (el > 36000) {
     autoMask = 0;
-    WEBLOG("%s", TR("Comando automatico NON confermato dall'unit\u00e0", "Automatic command NOT confirmed by the unit"));
+    WEBLOG("%s", "Automatic command NOT confirmed by the unit");
   }
 }
 
@@ -603,7 +603,7 @@ static bool tempMode(uint8_t m) {
 }
 
 static void runSchedItem(const SchedItem &e) {
-  const char *P = TR("Programma", "Schedule");
+  const char *P = "Schedule";
   if (e.act == SA_OFF) {
     autoCmd(kOnOffUpdateMask, [](AcState &s) { s.on = false; });
     WEBLOG("%s %02d:%02d: OFF", P, e.min / 60, e.min % 60);
@@ -633,8 +633,8 @@ static void runSchedItem(const SchedItem &e) {
     uint8_t mode = (waiting && (autoMask & kModeUpdateMask)) ? autoWant.mode : st.mode;
     if (!on || !tempMode(mode)) {
       WEBLOG("%s %02d:%02d: %s", P, e.min / 60, e.min % 60,
-             on ? TR("temperatura non cambiata (modalit\u00e0 senza setpoint)", "temperature not changed (mode without setpoint)")
-                : TR("temperatura non cambiata (unit\u00e0 spenta)", "temperature not changed (unit off)"));
+             on ? "temperature not changed (mode without setpoint)"
+                : "temperature not changed (unit off)");
       return;
     }
     autoCmd(kTempUpdateMask, [&](AcState &s) { s.temp = e.temp; });
@@ -643,7 +643,7 @@ static void runSchedItem(const SchedItem &e) {
 }
 
 static void oneShotTick(OneShot &t, bool bound) {
-  const char *name = t.turnOn ? TR("Timer accensione", "On timer") : TR("Timer spegnimento", "Off timer");
+  const char *name = t.turnOn ? "On timer" : "Off timer";
   if (clockValid()) {
     time_t now = time(nullptr);
     if (t.restore) {                              // restart while the timer was running
@@ -651,7 +651,7 @@ static void oneShotTick(OneShot &t, bool bound) {
       t.restore = 0;
       if (left < -SCHED_GRACE || left > 86400) {
         saveOneShot(t, 0);
-        WEBLOG("%s: %s", name, TR("scaduto mentre l'Atom era spento, annullato", "expired while the Atom was off, cancelled"));
+        WEBLOG("%s: %s", name, "expired while the Atom was off, cancelled");
       } else {
         t.at = upSec() + left;
         if (!t.at) t.at = 1;
@@ -665,7 +665,7 @@ static void oneShotTick(OneShot &t, bool bound) {
   if (!t.at || upSec() < t.at) return;
   if (!bound) {
     if (upSec() - t.at < SCHED_GRACE) return;     // wait for the bus
-    WEBLOG("%s: %s", name, TR("annullato, bus non collegato", "cancelled, bus not connected"));
+    WEBLOG("%s: %s", name, "cancelled, bus not connected");
   } else {
     bool on = t.turnOn;
     autoCmd(kOnOffUpdateMask, [&](AcState &s) { s.on = on; });
@@ -845,7 +845,7 @@ static void restartWithReason(const char *why) {
   pr.begin("fujiatom", false);
   pr.putString("rreason", why);
   pr.end();
-  WEBLOG("%s: %s", TR("Riavvio automatico", "Automatic restart"), why);
+  WEBLOG("%s: %s", "Automatic restart", why);
   LOG0("*** Automatic restart: %s\n", why);
   delay(300);
   ESP.restart();
@@ -853,14 +853,14 @@ static void restartWithReason(const char *why) {
 
 static const char *resetReasonText(esp_reset_reason_t r) {
   switch (r) {
-    case ESP_RST_POWERON:  return TR("accensione", "power on");
-    case ESP_RST_SW:       return TR("riavvio software", "software restart");
-    case ESP_RST_PANIC:    return TR("errore del firmware", "firmware crash");
+    case ESP_RST_POWERON:  return "power on";
+    case ESP_RST_SW:       return "software restart";
+    case ESP_RST_PANIC:    return "firmware crash";
     case ESP_RST_INT_WDT:
     case ESP_RST_TASK_WDT:
-    case ESP_RST_WDT:      return TR("watchdog (firmware bloccato)", "watchdog (firmware hung)");
-    case ESP_RST_BROWNOUT: return TR("calo di tensione", "brownout");
-    default:               return TR("altro", "other");
+    case ESP_RST_WDT:      return "watchdog (firmware hung)";
+    case ESP_RST_BROWNOUT: return "brownout";
+    default:               return "other";
   }
 }
 
@@ -910,8 +910,8 @@ static void healthCheck() {
     // no free socket for new connections for 6 checks in a row (1 minute)
     if (socketsOpen >= CONFIG_LWIP_MAX_SOCKETS - 1) {
       if (++socketsFullCount == 1)
-        WEBLOG("%s (%d/%d)", TR("Socket quasi esauriti", "Sockets almost exhausted"), socketsOpen, CONFIG_LWIP_MAX_SOCKETS);
-      if (socketsFullCount >= 6) restartWithReason(TR("socket esauriti", "sockets exhausted"));
+        WEBLOG("%s (%d/%d)", "Sockets almost exhausted", socketsOpen, CONFIG_LWIP_MAX_SOCKETS);
+      if (socketsFullCount >= 6) restartWithReason("sockets exhausted");
     } else {
       socketsFullCount = 0;
     }
@@ -919,7 +919,7 @@ static void healthCheck() {
 
   if (now - lastMem > 5000) {
     lastMem = now;
-    if (ESP.getFreeHeap() < LINK_MIN_HEAP) restartWithReason(TR("memoria esaurita", "out of memory"));
+    if (ESP.getFreeHeap() < LINK_MIN_HEAP) restartWithReason("out of memory");
   }
 
 }
@@ -965,36 +965,35 @@ static void webStatus(String &r) {
   auto row = [&](const char *k, const String &v) {
     r += "<tr><td>"; r += k; r += "</td><td>"; r += v; r += "</td></tr>\n";
   };
-  r += "<tr><td colspan=2><b>Fuji-Atom " FW_VERSION "</b></td></tr>\n";
-  row(TR("Acceso da:", "Uptime:"), uptimeText());
-  row(TR("Ultimo riavvio:", "Last restart:"), lastRestart + " (#" + String(bootCount) + ")");
-  row(TR("Memoria libera:", "Free memory:"), String(ESP.getFreeHeap() / 1024) + " KB (min " + String(ESP.getMinFreeHeap() / 1024) + " KB)");
-  row(LINK_NAME ":", linkStatus());
-  row(TR("Socket aperti:", "Open sockets:"), String(socketsOpen) + " / " + String(CONFIG_LWIP_MAX_SOCKETS) + " (max " + String(socketsMax) + ")");
+  row("Uptime", uptimeText());
+  row("Last restart", lastRestart + " (#" + String(bootCount) + ")");
+  row("Free memory", String(ESP.getFreeHeap() / 1024) + " KB (min " + String(ESP.getMinFreeHeap() / 1024) + " KB)");
+  row(LINK_NAME, linkStatus());
+  row("Open sockets", String(socketsOpen) + " / " + String(CONFIG_LWIP_MAX_SOCKETS) + " (max " + String(socketsMax) + ")");
   time_t now = time(nullptr);
   char tb[24] = "--";
   if (clockValid()) { struct tm t; localtime_r(&now, &t); strftime(tb, sizeof(tb), "%Y-%m-%d %H:%M", &t); }
-  row(TR("Ora locale:", "Local time:"), tb);
-  row(TR("Timer:", "Timers:"), String("ON ") + (tmOn.at ? String(oneShotLeft(tmOn) / 60) + " min" : String("--")) +
+  row("Local time", tb);
+  row("Timers", String("ON ") + (tmOn.at ? String(oneShotLeft(tmOn) / 60) + " min" : String("--")) +
       ", OFF " + (tmOff.at ? String(oneShotLeft(tmOff) / 60) + " min" : String("--")));
-  row(TR("Programma settimanale:", "Weekly schedule:"), String(schedOn ? "ON" : "OFF") + " (" + sched.n + ")");
-  r += "<tr><td colspan=2><b>"; r += TR("Condizionatore", "Air conditioner"); r += "</b></td></tr>\n";
-  row(TR("Bus Fuji:", "Fuji bus:"),
-      (st.bound ? String(TR("collegato", "connected")) : String("<b>") + TR("NON collegato", "NOT connected") + "</b>") +
+  row("Weekly schedule", String(schedOn ? "ON" : "OFF") + " (" + sched.n + ")");
+  r += STATUS_AC;
+  row("Fuji bus",
+      (st.bound ? String("connected") : String("<b>NOT connected</b>")) +
       " (" + (busSlave ? "slave" : "master") + ")");
-  row(TR("Comando a filo:", "Wired remote:"), *remoteRole() ? remoteRole() : TR("non rilevato", "not detected"));
+  row("Wired remote", *remoteRole() ? remoteRole() : "not detected");
   if (!st.bound) return;
-  row(TR("Stato:", "State:"), st.on ? TR("Acceso", "On") : TR("Spento", "Off"));
-  row(TR("Modalit&agrave;:", "Mode:"), modeName(st.mode));
-  row("Setpoint:", String(st.temp) + " &deg;C");
-  row(TR("Temperatura ambiente:", "Room temperature:"), roomText(st) + " &deg;C");
-  row(TR("Ventola:", "Fan:"), fanName(st.fan));
-  row("Economy:", st.economy ? TR("S&igrave;", "Yes") : "No");
-  if (featOn(F_SWING)) row("Swing:", st.swing ? "ON" : "OFF");
-  row(TR("Errore unit&agrave;:", "Unit error:"),
-      !st.error ? String(TR("Nessuno", "None")) : "<b>" + (st.errCode ? errorText(st) : String(TR("codice non ricevuto", "code not received"))) + "</b>");
-  row(TR("Pausa tecnica:", "Technical pause:"), st.pause ? TR("S&igrave;", "Yes") : "No");
-  row(TR("Filtro da pulire:", "Filter to be cleaned:"), st.filter ? TR("S&igrave;", "Yes") : "No");
+  row("State", st.on ? "On" : "Off");
+  row("Mode", modeName(st.mode));
+  row("Setpoint", String(st.temp) + " &deg;C");
+  row("Room temperature", roomText(st) + " &deg;C");
+  row("Fan", fanName(st.fan));
+  row("Economy", st.economy ? "Yes" : "No");
+  if (featOn(F_SWING)) row("Swing", st.swing ? "ON" : "OFF");
+  row("Unit error",
+      !st.error ? String("None") : "<b>" + (st.errCode ? errorText(st) : String("code not received")) + "</b>");
+  row("Technical pause", st.pause ? "Yes" : "No");
+  row("Filter to be cleaned", st.filter ? "Yes" : "No");
 }
 
 // Write state changes read from the bus to the web log
@@ -1006,20 +1005,23 @@ static void logChanges() {
   last = millis();
   AcState st;
   if (!readShared(st)) return;
+  if (first && !st.bound && millis() < 5000) return;      // just started: wait for the first frame
   if (first || st.bound != prev.bound)
-    WEBLOG("%s", st.bound ? TR("Bus Fuji collegato", "Fuji bus connected") : TR("Bus Fuji NON collegato", "Fuji bus NOT connected"));
-  if (st.bound && !first) {
-    if (st.on != prev.on)           WEBLOG("%s", st.on ? TR("Unit\u00e0 accesa", "Unit on") : TR("Unit\u00e0 spenta", "Unit off"));
-    if (st.mode != prev.mode)       WEBLOG("%s: %s", TR("Modalit\u00e0", "Mode"), modeName(st.mode));
+    WEBLOG("%s", st.bound ? "Fuji bus connected" : "Fuji bus NOT connected");
+  static bool known = false;                              // the first state read is not a change
+  if (st.bound && known) {
+    if (st.on != prev.on)           WEBLOG("%s", st.on ? "Unit on" : "Unit off");
+    if (st.mode != prev.mode)       WEBLOG("%s: %s", "Mode", modeName(st.mode));
     if (st.temp != prev.temp)       WEBLOG("Setpoint: %d \u00b0C", st.temp);
-    if (st.fan != prev.fan)         WEBLOG("%s: %s", TR("Ventola", "Fan"), fanName(st.fan));
+    if (st.fan != prev.fan)         WEBLOG("%s: %s", "Fan", fanName(st.fan));
     if (st.economy != prev.economy) WEBLOG("Economy: %s", st.economy ? "ON" : "OFF");
     if (st.swing != prev.swing && featOn(F_SWING)) WEBLOG("Swing: %s", st.swing ? "ON" : "OFF");
-    if (st.pause != prev.pause)     WEBLOG("%s: %s", TR("Pausa tecnica", "Technical pause"), st.pause ? "ON" : "OFF");
-    if (st.filter != prev.filter)   WEBLOG("%s: %s", TR("Filtro da pulire", "Filter to be cleaned"), st.filter ? "ON" : "OFF");
-    if (st.error && (!prev.error || st.errCode != prev.errCode)) WEBLOG("%s %s", TR("ERRORE unit\u00e0", "UNIT ERROR"), errorText(st).c_str());
-    if (!st.error && prev.error)    WEBLOG("%s", TR("Errore unit\u00e0 finito", "Unit error over"));
+    if (st.pause != prev.pause)     WEBLOG("%s: %s", "Technical pause", st.pause ? "ON" : "OFF");
+    if (st.filter != prev.filter)   WEBLOG("%s: %s", "Filter to be cleaned", st.filter ? "ON" : "OFF");
+    if (st.error && (!prev.error || st.errCode != prev.errCode)) WEBLOG("%s %s", "UNIT ERROR", errorText(st).c_str());
+    if (!st.error && prev.error)    WEBLOG("%s", "Unit error over");
   }
+  known |= st.bound;
   prev = st;
   first = false;
 }
@@ -1107,7 +1109,7 @@ static bool passAllowed(const String &p) {
 static bool webPassFitsHotspot() { return passAllowed(webPass); }
 
 static void onHotspot(bool open) {
-  WEBLOG("%s: %s", open ? TR("Hotspot aperto", "Hotspot open") : TR("Hotspot chiuso", "Hotspot closed"), apName);
+  WEBLOG("%s: %s", open ? "Hotspot open" : "Hotspot closed", apName);
 }
 
 // Button action 3 and serial command A: restart with the hotspot open
@@ -1126,7 +1128,7 @@ static void onWifiJoined(const WifiNet &w) {
   if (wifiPut(wifi.known, w.ssid, w.pwd) < 0) return;
   saveWifiList();
   syncOldWifi(w);
-  WEBLOG("%s", TR("Rete WiFi salvata", "WiFi network saved"));
+  WEBLOG("%s", "WiFi network saved");
 }
 
 static void startWifi() {
@@ -1277,7 +1279,7 @@ static void handleAdvanced() {
   if (!authApi()) return;
   if (web.arg("p") != webPass) {
     delay(1000);   // slow down guessing
-    WEBLOG("%s", TR("Password web errata", "Wrong web password"));
+    WEBLOG("%s", "Wrong web password");
     web.send(403, "text/plain", "E_CURRENT");
     return;
   }
@@ -1309,12 +1311,12 @@ static void handleLoginPost() {
     web.sendHeader("Set-Cookie", "fa_s=" + webToken + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax");
     web.sendHeader("Location", r);
     web.send(302);
-    WEBLOG("%s", TR("Accesso web", "Web login"));
+    WEBLOG("%s", "Web login");
   } else {
     delay(1000);   // slow down guessing
     web.sendHeader("Location", "/login?e=1&r=" + r);
     web.send(302);
-    WEBLOG("%s", TR("Password web errata", "Wrong web password"));
+    WEBLOG("%s", "Wrong web password");
   }
 }
 
@@ -1513,15 +1515,17 @@ static void handleSet() {
 // GET /status   Status page and event log
 static void handleStatusPage() {
   if (!auth()) return;
-  String r = STATUS_HEAD;
+  String r;                                      // the fixed first part stays in flash
+  r.reserve(8192);
   webStatus(r);
-  r += "</table><h2>";
-  r += TR("Registro eventi", "Event log");
-  r += "</h2><table>";
+  r += STATUS_LOG;
   webLogRows(r);
-  r += "</table></body></html>";
+  r += STATUS_END;
   web.sendHeader("Cache-Control", "no-store");
-  web.send(200, "text/html; charset=utf-8", r);
+  web.setContentLength(sizeof(STATUS_HEAD) - 1 + r.length());
+  web.send(200, "text/html; charset=utf-8", "");
+  web.sendContent(STATUS_HEAD, sizeof(STATUS_HEAD) - 1);
+  web.sendContent(r);
 }
 
 // GET /api/schedule
@@ -1547,7 +1551,7 @@ static void handleSchedulePost() {
   if (web.hasArg("on")) schedOn = web.arg("on") == "1";
   if (clockValid()) schedLast = time(nullptr);     // an edit never runs events in the past
   saveSchedule();
-  WEBLOG("%s: %s (%d)", TR("Programma settimanale", "Weekly schedule"), schedOn ? "ON" : "OFF", sched.n);
+  WEBLOG("%s: %s (%d)", "Weekly schedule", schedOn ? "ON" : "OFF", sched.n);
   handleScheduleGet();
 }
 
@@ -1560,13 +1564,13 @@ static void handleTimer() {
     if (!web.hasArg(arg)) continue;
     int m = constrain((int)web.arg(arg).toInt(), 0, 1440);
     setOneShot(*t, m);
-    WEBLOG("%s: %d min", t->turnOn ? TR("Timer accensione", "On timer") : TR("Timer spegnimento", "Off timer"), m);
+    WEBLOG("%s: %d min", t->turnOn ? "On timer" : "Off timer", m);
   }
   web.send(200, "application/json", "{\"ok\":true}");
 }
 
 static void restartSoon() {
-  WEBLOG("%s", TR("Riavvio per applicare le impostazioni", "Restarting to apply settings"));
+  WEBLOG("%s", "Restarting to apply settings");
   delay(500);
   ESP.restart();
 }
@@ -1589,7 +1593,7 @@ static void handleFeature() {
   f.enabled = on;
   if (on) f.dismissed = false;
   saveFeatures();
-  WEBLOG("%s: %s %s", TR("Funzione", "Feature"), TR(f.name[L_IT], f.name[L_EN]), on ? "ON" : "OFF");
+  WEBLOG("%s: %s %s", "Feature", f.name[L_EN], on ? "ON" : "OFF");
   web.send(200, "application/json", changed ? "{\"ok\":true,\"restart\":true}" : "{\"ok\":true,\"restart\":false}");
   if (changed) restartSoon();
 }
@@ -1635,7 +1639,7 @@ static void handleSettings() {
     bool saved = pr.putBool("slave", r == "slave") == 1;
     pr.end();
     if (!saved) { web.send(500, "text/plain", "E_SAVE"); return; }
-    WEBLOG("%s: %s", TR("Ruolo sul bus", "Role on the bus"), r.c_str());
+    WEBLOG("%s: %s", "Role on the bus", r.c_str());
     web.send(200, "application/json", "{\"ok\":true}");
     restartSoon();
     return;
@@ -1650,7 +1654,7 @@ static void handleSettings() {
     pr.begin("fujiatom", false);
     pr.putString("tz", z);
     pr.end();
-    WEBLOG("%s: %s", TR("Fuso orario", "Time zone"), tzStr);
+    WEBLOG("%s: %s", "Time zone", tzStr);
   }
   if (web.hasArg("autodet")) autoDetect = web.arg("autodet") == "1";
   if (web.hasArg("diag"))    diagLog    = web.arg("diag") == "1";
@@ -1732,7 +1736,7 @@ static void handleWifiPost() {
     if (wifi.remove(s.c_str())) {
       saveWifiList();
       if (s == hsWifi.ssid) syncOldWifi(wifi.known.n ? wifi.known.item[0] : WifiNet{});
-      WEBLOG("%s", TR("Rete WiFi rimossa", "WiFi network removed"));
+      WEBLOG("%s", "WiFi network removed");
     }
   }
   if (web.hasArg("ssid")) {
@@ -1746,7 +1750,7 @@ static void handleWifiPost() {
       wifiPut(wifi.known, w.ssid, w.pwd);
       saveWifiList();
       if (s == hsWifi.ssid) syncOldWifi(w);
-      WEBLOG("%s", TR("Rete WiFi salvata, password non verificata", "WiFi network saved, password not verified"));
+      WEBLOG("%s", "WiFi network saved, password not verified");
     } else {
       wifi.join(w);
     }
@@ -1759,7 +1763,7 @@ static void handlePassword() {
   if (!authApi()) return;
   if (web.arg("cur") != webPass) {
     delay(1000);   // slow down guessing
-    WEBLOG("%s", TR("Password web errata", "Wrong web password"));
+    WEBLOG("%s", "Wrong web password");
     web.send(403, "text/plain", "E_CURRENT");
     return;
   }
@@ -1774,7 +1778,7 @@ static void handlePassword() {
   webPass = p;
   webToken = loadToken();
   wifi.setPassword(p.c_str());
-  WEBLOG("%s", TR("Password web cambiata", "Web password changed"));
+  WEBLOG("%s", "Web password changed");
   web.sendHeader("Set-Cookie", "fa_s=" + webToken + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax");
   web.send(200, "application/json", "{\"ok\":true}");
 }
@@ -1794,7 +1798,7 @@ static void handleUpdateUpload() {
       if (!updAuthOk) { updError = "E_AUTH"; return; }
       if (up.filename.indexOf("factory") >= 0) { updError = "E_FACTORY"; return; }
       if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) { updError = "E_SPACE"; return; }
-      WEBLOG("%s: %s", TR("Aggiornamento avviato", "Update started"), up.filename.c_str());
+      WEBLOG("%s: %s", "Update started", up.filename.c_str());
       break;
     case UPLOAD_FILE_WRITE:
       if (updError.length()) return;
@@ -1822,11 +1826,11 @@ static void handleUpdateUpload() {
 static void handleUpdateDone() {
   if (!updAuthOk) { web.send(401, "text/plain", "E_AUTH"); return; }
   if (updError.length()) {
-    WEBLOG("%s: %s", TR("Aggiornamento fallito", "Update failed"), updError.c_str());
+    WEBLOG("%s: %s", "Update failed", updError.c_str());
     web.send(400, "text/plain; charset=utf-8", updError);
     return;
   }
-  WEBLOG("%s", TR("Aggiornamento completato, riavvio", "Update complete, restarting"));
+  WEBLOG("%s", "Update complete, restarting");
   web.send(200, "text/plain; charset=utf-8", "OK");
   delay(500);
   ESP.restart();
@@ -1873,7 +1877,7 @@ static void startWeb() {
   web.on("/api/qr.svg",   HTTP_GET,  handleQr);
   web.begin();
   webStarted = true;
-  WEBLOG("%s %d", TR("Pagine web attive sulla porta", "Web pages active on port"), WEB_PORT);
+  WEBLOG("%s %d", "Web pages active on port", WEB_PORT);
 }
 
 // Called at every WiFi connection
@@ -1926,7 +1930,7 @@ static void processDetection() {
       if (!f.detected && !f.enabled) {
         f.detected = true;
         dirty = true;
-        WEBLOG("%s: %s", TR("Rilevata funzione", "Feature detected"), TR(f.name[L_IT], f.name[L_EN]));
+        WEBLOG("%s: %s", "Feature detected", f.name[L_EN]);
         LOG0("*** Feature detected on the bus: %s (enable it from the web page or with @F %s 1)\n", f.name[L_EN], f.key);
       }
     }
