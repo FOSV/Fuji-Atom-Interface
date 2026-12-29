@@ -13,7 +13,7 @@ and the wired remote keeps working.
 **[📖 Firmware guide](Firmware/README.md)**
 
 <p align="center">
-  <img src="Firmware/docs/images/web-screens-v3.2.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
+  <img src="Firmware/docs/images/web-screens-v3.4.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
 <p align="center"><sub>The web app, served by the Atom. The chart of today can be hidden for a more compact view, as in the second picture. Light or dark follows your device. The pictures show simulated data.</sub></p>
 
@@ -36,7 +36,8 @@ and the wired remote keeps working.
 * **History** (new in v3.1): charts of room temperature and running hours by day, week, month and year, with CSV download
 * **Home Assistant integration** on the local API, without cloud or MQTT (experimental)
 * **Master or Slave** on the bus, chosen from the web app (new in v3.2; the Master role was never tried on a real unit)
-* **Notices of the unit** (new in v3.3): defrost or other technical pause, filter to be cleaned, error code
+* **Notices of the unit** (new in v3.3): defrost or other technical pause, filter to be cleaned, error code. Since v3.4 they are
+  warning lights below the thermostat, with the details in a notification center
 * **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot when it starts; up to 5 saved networks
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed
 * **Crash report** (new in v3.1), to download from the web app if the firmware crashes
