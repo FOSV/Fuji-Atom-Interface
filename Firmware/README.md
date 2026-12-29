@@ -368,7 +368,7 @@ Good to know:
 
 - **General**
   - Language of the web pages: English, Italian, Spanish, German or French. Until you choose one, the web pages follow the
-    language of the browser. The event log and the status page are in Italian or English only
+    language of the browser. The status page and the event log are always in English
   - Time zone used by the weekly schedule and the event log
   - Show or hide the chart of today. Each phone or computer has its own choice, kept for one year in a cookie.
     Safari and the app on the Home Screen of the iPhone count as two devices
@@ -406,7 +406,8 @@ The icon changed in v2.3.0: if you installed the web app before, remove it and a
 
 `http://<atom-ip>:8080/status` shows firmware version, uptime, reason of the last restart, free memory, Matter state, the
 air conditioner state (bus connection, mode, setpoint, room temperature, fan, Economy, error code, technical pause, filter) and a log of the
-last events with date and time.
+last events with date and time. **Copy log** copies all the lines, for example to paste them in an issue. The page does not
+refresh by itself: use the button at the top right. Since v3.3.1 it looks like the other pages and is always in English.
 
 The half degree, the technical pause (defrost, oil recovery), the filter notice and the error code are read since v3.3.0. Their
 position in the frames comes from [esphome-fujitsu-halcyon](https://github.com/Omniflux/esphome-fujitsu-halcyon). The half
