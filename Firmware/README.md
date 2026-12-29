@@ -391,6 +391,7 @@ changed by mistake. They stay open for 10 minutes on that device.
 - **Diagnostics**: log of unknown bits, and the last **firmware crash** with a button to download its report.
   The report is a copy of part of the memory: it may contain private data such as the WiFi password, so do not publish it.
   To read it you need the `firmware.elf` of the same version, attached to the release. Tested only with crashes forced in an emulator
+- **Restart the Atom**, after a confirmation. The air conditioner stays as it is
 
 ### Install it as an app on iPhone
 
@@ -469,7 +470,8 @@ Settings endpoints (same cookie): `POST /api/feature` with `f=swing|louver&on=0|
 or `f=...&dismiss=1`, and `POST /api/settings` with `autodet=0|1`, `diag=0|1`, `reset=1`, `today=0|1` (a cookie, only for who asks),
 `tz=<POSIX time zone>`, `role=slave|master` (role on the bus, restarts the Atom).
 `POST /api/advanced` with `p=<web password>` returns a second cookie, valid for 10 minutes. Without it these answer 403:
-`role`, `on` of `/api/feature`, `type`, `dry`, `eco` and `unpair` of `/api/pairing`, `/api/crash`.
+`role`, `on` of `/api/feature`, `type`, `dry`, `eco` and `unpair` of `/api/pairing`, `/api/crash`, `/api/restart`.
+`POST /api/restart` restarts the Atom.
 `/api/state` also returns `adv` (advanced settings open), `bus` (`role` of the Atom, `remote`: role of the wired remote heard, or empty), `swing`, `autodet`, `diag` and the `feat` object with each feature's state,
 `fw` (firmware version) and `id` (MAC address of the board, 12 hexadecimal digits).
 

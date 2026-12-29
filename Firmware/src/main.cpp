@@ -845,8 +845,8 @@ static void restartWithReason(const char *why) {
   pr.begin("fujiatom", false);
   pr.putString("rreason", why);
   pr.end();
-  WEBLOG("%s: %s", "Automatic restart", why);
-  LOG0("*** Automatic restart: %s\n", why);
+  WEBLOG("%s: %s", "Restart", why);
+  LOG0("*** Restart: %s\n", why);
   delay(300);
   ESP.restart();
 }
@@ -1575,6 +1575,14 @@ static void restartSoon() {
   ESP.restart();
 }
 
+// POST /api/restart
+static void handleRestart() {
+  if (!authApi() || !advancedApi()) return;
+  web.send(200, "application/json", "{\"ok\":true}");
+  delay(500);
+  restartWithReason("requested from the web page");
+}
+
 // POST /api/feature  f=<key> & on=0|1   or   f=<key> & dismiss=1
 static void handleFeature() {
   if (!authApi()) return;
@@ -1872,6 +1880,7 @@ static void startWeb() {
   web.on("/api/advanced", HTTP_POST, handleAdvanced);
   web.on("/api/feature",  HTTP_POST, handleFeature);
   web.on("/api/settings", HTTP_POST, handleSettings);
+  web.on("/api/restart",  HTTP_POST, handleRestart);
   web.on("/api/pairing",  HTTP_GET,  handlePairingGet);
   web.on("/api/pairing",  HTTP_POST, handlePairingPost);
   web.on("/api/qr.svg",   HTTP_GET,  handleQr);
