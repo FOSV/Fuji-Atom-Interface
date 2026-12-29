@@ -73,6 +73,9 @@ typedef struct FujiFrames  {
 // time (ms) a new write also repeats the fields sent before and not reported yet.
 const unsigned long kSentFieldsTimeout = 6000;
 
+// [Fuji-Atom] silence (ms) that marks the end of a frame: inside one, a byte arrives every 22 ms.
+const unsigned long kFrameGap = 40;
+
 class FujiHeatPump
 {
   private:
@@ -85,6 +88,9 @@ class FujiHeatPump
     bool            seenSecondaryController = false;  
     bool            controllerLoggedIn = false; 
     unsigned long   lastFrameReceived = 0;
+    bool            frameSeen = false;     // [Fuji-Atom] a frame for this controller was received: 0 above is not a time
+    bool            synced = false;        // [Fuji-Atom] the next byte is the first one of a frame
+    unsigned long   lastByteAt = 0;
     
     byte            updateFields = 0;      // [Fuji-Atom] was not initialized: random writes after power on
     byte            sentFields = 0;        // [Fuji-Atom] fields sent and not yet reported by the unit
@@ -95,6 +101,7 @@ class FujiHeatPump
     FujiFrame       updateState;
     FujiFrame       currentState;
 
+    bool atFrameStart();
     FujiFrame decodeFrame();
     void encodeFrame(FujiFrame ff);
     void printFrame(byte buf[8], FujiFrame ff);

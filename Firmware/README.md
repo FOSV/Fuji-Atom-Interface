@@ -225,6 +225,7 @@ There are two ways to turn them on, and you can use both:
   (for example you press the swing button on the remote), the feature is marked as *detected* and the
   web page shows a banner. **Enable** opens *Optional features*, where you turn it on, **Not now** dismisses it; nothing is
   enabled without your confirmation.
+  Up to v3.3.0 a restart in the middle of a bus message could cause a false detection: *Advanced settings → Reset detections* clears it.
 
 <p align="center">
   <img src="docs/images/web-feature-detected.png" width="300" alt="New feature detected banner">

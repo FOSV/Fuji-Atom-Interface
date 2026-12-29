@@ -11,6 +11,14 @@ static HardwareSerial bus;
 static int checks = 0, failed = 0;
 static void ok(bool c, const char *what) { checks++; if (!c) { failed++; printf("FAIL %s\n", what); } }
 
+// Connected, after the silence that comes before a frame
+static void start(FujiHeatPump &hp) {
+  bus.rx.clear();
+  hp.connect(&bus, true, 1, 2);
+  fakeMillis += 50;
+  hp.waitForFrame();
+}
+
 struct Unit { byte on, mode, temp; };
 
 // The unit sends its state; returns true if the answer of the Atom is a write, decoded in w
@@ -40,26 +48,84 @@ static size_t answers(FujiHeatPump &hp, byte type) {
   return bus.tx.size();
 }
 
+// Frames of a real RDG30LMLE duct unit with a wired remote at 16.5 degrees, heard from byte "start" on.
+// Before the first whole byte there is the damaged one, read from its middle.
+static const byte REAL[2][8] = {{0x00, 0xA0, 0x00, 0x08, 0x17, 0xA0, 0x03, 0x20}, {0x20, 0xA1, 0x00, 0x08, 0x17, 0x80, 0x21, 0x00}};
+static int wrongFrames, goodFrames, louver;
+static void heard(const byte raw[8], const FujiFrame &ff) {
+  if (!memcmp(raw, REAL[0], 8) || !memcmp(raw, REAL[1], 8)) goodFrames++; else wrongFrames++;
+  if (ff.swingStep) louver++;
+}
+static void listen(int start, int gap) {
+  FujiHeatPump hp;
+  bus = HardwareSerial();
+  hp.onFrame = heard;
+  hp.connect(&bus, true, 1, 2);
+  wrongFrames = goodFrames = louver = 0;
+  unsigned long t = fakeMillis;
+  for (int i = 0; i < 48; i++) {               // 22 ms for each byte
+    if (i % 16 == 8) t += gap;
+    if (i % 16 == 0) t += 400;
+    t += 22;
+    if (i == start) bus.line.push_back({t, 0x82 ^ 0xFF});
+    if (i > start) bus.line.push_back({t, (byte)(REAL[i / 8 % 2][i % 8] ^ 0xFF)});
+  }
+  size_t sent = 0;
+  bool answered = true;
+  for (; fakeMillis < t + 500; fakeMillis++) {
+    int before = goodFrames;
+    if (!hp.waitForFrame()) continue;
+    fakeMillis += 60;
+    hp.sendPendingFrame();
+    if (bus.tx.size() != sent && goodFrames == before) answered = false;
+    sent = bus.tx.size();
+  }
+  ok(answered, "no answer to something that is not a frame");
+  ok(!wrongFrames && !louver, "reading that starts in the middle of a frame");
+  ok(goodFrames >= 3 && sent >= 16, "the next frames are read and answered");
+}
+
 int main() {
+  {
+    FujiHeatPump hp;
+    fakeMillis = 300;
+    hp.connect(&bus, true, 1, 2);
+    ok(!hp.isBound(), "not connected before the first frame");
+    fakeMillis = 5000;
+  }
+  {
+    FujiHeatPump hp;                           // Master: the unit calls 32, the first answer is a login
+    bus = HardwareSerial();
+    hp.connect(&bus, false, 1, 2);
+    fakeMillis += 50;
+    hp.waitForFrame();
+    for (byte b : {0x00, 0xA0, 0x00, 0x08, 0x17, 0x00, 0x02, 0x00}) bus.rx.push_back(b ^ 0xFF);
+    hp.waitForFrame();
+    fakeMillis += 60;
+    hp.sendPendingFrame();
+    ok(bus.tx.size() == 8 && (bus.tx[0] ^ 0xFF) == 32 && (bus.tx[2] ^ 0xFF) >> 4 == 2 && hp.isBound(), "a Master logs in");
+  }
+  for (int gap : {60, 100, 180})
+    for (int start = 0; start < 16; start++) listen(start, gap);
   Unit w, off = {0, 3, 24}, on = {1, 3, 24};
   {
     // memory full of ones before the object is created
     alignas(FujiHeatPump) static byte mem[sizeof(FujiHeatPump)];
     memset(mem, 0xFF, sizeof(mem));
     FujiHeatPump &hp = *new (mem) FujiHeatPump;
-    hp.connect(&bus, true, 1, 2);
+    start(hp);
     ok(!exchange(hp, off, w), "no write after power on without a command");
   }
   {
     FujiHeatPump hp;
-    hp.connect(&bus, true, 1, 2);
+    start(hp);
     ok(answers(hp, 0) == 8 && answers(hp, 2) == 8, "state and login frames are answered");
     bool quiet = true;
     for (byte t = 3; t < 16; t++) quiet = quiet && !answers(hp, t);
     ok(quiet && !answers(hp, 1), "the other types are not");
   }
   FujiHeatPump hp;
-  hp.connect(&bus, true, 1, 2);
+  start(hp);
   hp.setOnOff(true);
   ok(exchange(hp, off, w) && w.on == 1 && w.temp == 24, "on");
   ok(!exchange(hp, off, w), "a write is sent once");

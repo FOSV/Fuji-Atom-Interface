@@ -1005,9 +1005,11 @@ static void logChanges() {
   last = millis();
   AcState st;
   if (!readShared(st)) return;
+  if (first && !st.bound && millis() < 5000) return;      // just started: wait for the first frame
   if (first || st.bound != prev.bound)
     WEBLOG("%s", st.bound ? "Fuji bus connected" : "Fuji bus NOT connected");
-  if (st.bound && !first) {
+  static bool known = false;                              // the first state read is not a change
+  if (st.bound && known) {
     if (st.on != prev.on)           WEBLOG("%s", st.on ? "Unit on" : "Unit off");
     if (st.mode != prev.mode)       WEBLOG("%s: %s", "Mode", modeName(st.mode));
     if (st.temp != prev.temp)       WEBLOG("Setpoint: %d \u00b0C", st.temp);
@@ -1019,6 +1021,7 @@ static void logChanges() {
     if (st.error && (!prev.error || st.errCode != prev.errCode)) WEBLOG("%s %s", "UNIT ERROR", errorText(st).c_str());
     if (!st.error && prev.error)    WEBLOG("%s", "Unit error over");
   }
+  known |= st.bound;
   prev = st;
   first = false;
 }

@@ -98,6 +98,9 @@ void FujiHeatPump::connect(HardwareSerial *serial, bool secondary, int rxPin=-1,
     }
     
     lastFrameReceived = 0;
+    frameSeen = false;
+    synced = false;
+    lastByteAt = millis();
 }
 
 void FujiHeatPump::printFrame(byte buf[8], FujiFrame ff) {
@@ -137,8 +140,27 @@ void FujiHeatPump::checkSentFields(const FujiFrame &ff) {
     sentFields &= ~(reported & ~resentFields & ~updateFields);
 }
 
+// [Fuji-Atom] The Atom can start while a frame is being sent: read from its middle, it has the values
+// in the wrong places and can even look like a call to this controller. Wait for a silence first.
+bool FujiHeatPump::atFrameStart() {
+    if(synced) return true;
+    if(_serial->available()) {
+        byte b;
+        while(_serial->available()) _serial->readBytes(&b, 1);
+        lastByteAt = millis();
+    } else if(millis() - lastByteAt >= kFrameGap) {
+        synced = true;
+    }
+    return false;
+}
+
+// [Fuji-Atom] units have addresses from 0, controllers from 32
+static bool isAddress(byte a) { return a < 16 || (a >= 32 && a < 48); }
+
 bool FujiHeatPump::waitForFrame() {
     FujiFrame ff;
+
+    if(!atFrameStart()) return false;
     
     if(_serial->available()) {
 
@@ -156,6 +178,12 @@ bool FujiHeatPump::waitForFrame() {
     
         ff = decodeFrame();
 
+        if(!isAddress(ff.messageSource) || !isAddress(ff.messageDest)) {   // [Fuji-Atom] not a frame
+            synced = false;
+            lastByteAt = millis();
+            return false;
+        }
+
         if(onFrame) onFrame(readBuf, ff);   // [Fuji-Atom] frame hook
 
         if(debugPrint) {
@@ -165,6 +193,7 @@ bool FujiHeatPump::waitForFrame() {
         
         if(ff.messageDest == controllerAddress) {
             lastFrameReceived = millis();
+            frameSeen = true;
             
             if(ff.messageType == static_cast<byte>(FujiMessageType::STATUS)){
 
@@ -329,7 +358,7 @@ bool FujiHeatPump::waitForFrame() {
 }
 
 bool FujiHeatPump::isBound() {
-    if(millis() - lastFrameReceived < 1000) {
+    if(frameSeen && millis() - lastFrameReceived < 1000) {
         return true;
     }
     return false;
