@@ -40,6 +40,8 @@ and the wired remote keeps working.
   warning lights below the thermostat, with the details in a notification center
 * **Setup from the phone**: without a known WiFi network the Atom opens its own hotspot when it starts; up to 5 saved networks
 * **Updates from the browser**: no PlatformIO or Arduino IDE needed
+* **Remote check and restart** (new in v3.4), handy when the Atom is above a false ceiling: restart it from the web app, and read its state
+  and event log on the status page, with **Copy log** to paste them in an issue
 * **Crash report** (new in v3.1), to download from the web app if the firmware crashes
 * **Optional louver controls** (swing, louver step), off by default, for units that support them (experimental)
 * **Five languages**: English, Italian, Spanish, German and French
