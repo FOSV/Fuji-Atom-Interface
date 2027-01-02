@@ -31,7 +31,7 @@
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.4.1"
+#define FW_VERSION "3.4.2"
 #include "status_page.h"   // uses FW_VERSION
 
 // ------------------------------------------------------------------
@@ -812,6 +812,7 @@ static void historyTick() {
   if (!readShared(st) || !st.bound || !st.roomTemp) return;
   HistState s;
   s.temp  = st.roomTemp;
+  s.half  = st.half;
   s.on    = st.on;
   s.mode  = indexOf(MODE_KEYS, st.mode);
   s.fan   = indexOf(FAN_KEYS, st.fan);

@@ -30,6 +30,11 @@ const byte kUpdateMagicIndex = 5;
 const byte kUpdateMagicMask = 0b11110000;
 const byte kUpdateMagicOffset = 4;
 
+// [Fuji-Atom] two bits of the four above, which a write must send as they were read: a write with
+// zero turns them off. Bit 7: the sensor of the wired remote is in use. Bit 4: horizontal swing.
+const byte kRemoteSensorMagic    = 0b1000;
+const byte kHorizontalSwingMagic = 0b0001;
+
 const byte kSwingIndex = 5;
 const byte kSwingMask = 0b00000100;
 const byte kSwingOffset = 2;

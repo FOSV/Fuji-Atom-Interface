@@ -48,9 +48,16 @@ static uint32_t rnd(uint32_t n) { seed = seed * 1103515245 + 12345; return (seed
 struct Unit {
   HistState s;
   int noise;                         // probability (per thousand) of a temperature change in a minute
+  bool halves = true;
   Unit(int n) : noise(n) { s.temp = 20; }
   const HistState &step(uint32_t m) {
-    if ((int)rnd(1000) < noise) s.temp += s.temp > 26 ? -1 : s.temp < 16 ? 1 : rnd(2) ? 1 : -1;
+    if (halves && (int)rnd(1000) < noise * 2) {     // half a degree, now and then more
+      int t2 = s.temp * 2 + s.half, d = rnd(20) ? 1 : 2 + rnd(6);
+      t2 += t2 > 52 ? -d : t2 < 32 ? d : rnd(2) ? d : -d;
+      s.temp = t2 / 2;
+      s.half = t2 & 1;
+    }
+    if (!halves && (int)rnd(1000) < noise) s.temp += s.temp > 26 ? -1 : s.temp < 16 ? 1 : rnd(2) ? 1 : -1;
     if (!rnd(400)) s.on = !s.on;
     if (!rnd(900)) s.mode = rnd(5);
     if (!rnd(700)) s.fan = rnd(5);
@@ -65,10 +72,12 @@ struct Unit {
 struct Sum { int n = 0, sum = 0, lo = 99, hi = 0, on = 0; };
 static void addTo(std::map<uint32_t, Sum> &m, uint32_t slot, const HistState &s) {
   Sum &x = m[slot];
-  x.n++; x.sum += s.temp; x.on += s.on;
-  if (s.temp < x.lo) x.lo = s.temp;
-  if (s.temp > x.hi) x.hi = s.temp;
+  int t2 = s.temp * 2 + s.half;
+  x.n++; x.sum += t2; x.on += s.on;
+  if (t2 < x.lo) x.lo = t2;
+  if (t2 > x.hi) x.hi = t2;
 }
+static int whole = 0, halfSeen = 0;      // half hours with minimum and maximum rounded to whole degrees, or with a half
 static int compare(const History &h, const std::map<uint32_t, Sum> &want, uint32_t from) {
   std::map<uint32_t, HistValue> got;
   h.halves(from, [&](uint32_t t, const HistValue &v) { CHECK(!got.count(t)); got[t] = v; });
@@ -78,8 +87,14 @@ static int compare(const History &h, const std::map<uint32_t, Sum> &want, uint32
     auto g = got.find(w.first);
     if (g == got.end()) { bad++; continue; }
     const Sum &x = w.second;
-    int a = (x.sum * 4 + x.n / 2) / x.n;
-    if (g->second.avg4 != a || g->second.on != x.on || g->second.lo != x.lo || g->second.hi != x.hi) bad++;
+    int a = (x.sum * 2 + x.n / 2) / x.n, lo = x.lo, hi = x.hi;
+    if (a / 2 - lo > 3 || hi - (a + 1) / 2 > 3) {      // far from the average: whole degrees, 3 at most
+      whole++;
+      lo = lo / 2 * 2; hi = (hi + 1) / 2 * 2;
+      if (a / 4 * 2 - lo > 6) lo = a / 4 * 2 - 6;
+      if (hi - (a + 3) / 4 * 2 > 6) hi = (a + 3) / 4 * 2 + 6;
+    } else if ((lo | hi) & 1) halfSeen++;
+    if (g->second.avg4 != a || g->second.on != x.on || g->second.lo2 != lo || g->second.hi2 != hi) bad++;
   }
   CHECK(got.size() <= want.size() + 2);
   return bad;
@@ -114,8 +129,46 @@ int main(int argc, char **argv) {
     CHECK(oldest <= m - 14 * DAY);
     printf("%s: %d half hours different, erases", restarts ? "restarts" : "no restarts", bad);
     for (int e : erases) printf(" %d", e);
+    printf(", %d in whole degrees, %d with a half", whole, halfSeen);
     printf("\n");
     delete h;
+  }
+
+  // ---- half degrees that stay, in the minutes, in the values in progress and after a restart ----
+  for (int t2 = 0; t2 < 127; t2++) for (int step = -4; step <= 4; step++) {
+    if (t2 + step < 0 || t2 + step > 126) continue;
+    clean();
+    HistState a, b;
+    a.temp = t2 / 2; a.half = t2 & 1;
+    b.temp = (t2 + step) / 2; b.half = (t2 + step) & 1;
+    History h, g;
+    uint32_t m = T0 / 60 * 60;
+    h.begin(FL, m, 0);
+    for (int i = 0; i < 35; i++) h.add(m + i, i < 30 ? a : b);
+    g.begin(FL, m + 35, 0);
+    g.add(m + 35, b);
+    int n = 0;
+    g.halves(0, [&](uint32_t, const HistValue &v) {
+      int want = n++ ? t2 + step : t2;
+      CHECK(v.avg4 == want * 2 && v.lo2 == want && v.hi2 == want);
+    });
+    CHECK(n == 2);
+    uint8_t t[HIST_TAIL];
+    g.tail(1, t);
+  }
+
+  // ---- without half degrees the flash is the same that the firmware before v3.4.2 wrote ----
+  {
+    clean();
+    seed = 7;
+    Unit u(12);
+    u.halves = false;
+    History h;
+    h.begin(FL, T0, 0);
+    for (uint32_t m = T0; m < T0 + 100u * DAY; m++) { const HistState &s = u.step(m); if (m % 9000 > 40) h.add(m, s); }
+    uint32_t f = 2166136261u;
+    for (uint8_t b : mem) f = (f ^ b) * 16777619u;
+    CHECK(f == 0x8561A777u);
   }
 
   // ---- no power for a while: that time is empty, before and after are right ----
@@ -217,7 +270,7 @@ int main(int argc, char **argv) {
       if (m % 50000 < 700) continue;                    // no power
       if (!rnd(3000)) { delete h; h = new History; h->begin(FL, m, 0); }
       h->add(m, s);
-      if (m > end - 90 * DAY) fprintf(e, "%u,%d,%d,%d,%d,%d,%d,%d\n", m, s.temp, s.on, s.settings() >> 8 ? (s.settings() >> 8) + 15 : 0, s.on ? s.mode : 0, s.on ? s.fan : 0, s.on && s.eco, s.on && s.swing);
+      if (m > end - 90 * DAY) fprintf(e, "%u,%g,%d,%d,%d,%d,%d,%d\n", m, s.temp + s.half / 2., s.on, s.settings() >> 8 ? (s.settings() >> 8) + 15 : 0, s.on ? s.mode : 0, s.on ? s.fan : 0, s.on && s.eco, s.on && s.swing);
     }
     fwrite(mem, 1, sizeof(mem), o);
     uint8_t t[HIST_TAIL];

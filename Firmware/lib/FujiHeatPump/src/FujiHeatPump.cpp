@@ -199,6 +199,12 @@ bool FujiHeatPump::waitForFrame() {
 
                 checkSentFields(ff);
 
+                // [Fuji-Atom] bits to keep in a write. The bit of the sensor comes with the temperature (byte 6):
+                // only the frames of a wired remote have it. An Atom that is the Master answers the unit and has
+                // no sensor, so it must not say that its one is in use.
+                byte keptMagic = ff.updateMagic & kHorizontalSwingMagic;
+                if(ff.messageSource >= static_cast<byte>(FujiAddress::PRIMARY)) keptMagic |= ff.updateMagic & kRemoteSensorMagic;
+
                 // [Fuji-Atom] a write is a copy of this frame with the changes: if the frame has no
                 // valid mode (damaged reading), wait for the next one, up to three times
                 bool validMode = ff.acMode >= static_cast<byte>(FujiMode::FAN) && ff.acMode <= static_cast<byte>(FujiMode::AUTO);
@@ -264,6 +270,7 @@ bool FujiHeatPump::waitForFrame() {
                 // if we have any updates, set the flags
                 if(updateFields) {
                     ff.writeBit = 1;
+                    ff.updateMagic |= keptMagic;
                     // [Fuji-Atom] a write carries every field: without the previous changes, not
                     // reported yet, it would undo them (for example "on" followed by a new temperature)
                     resentFields |= updateFields & sentFields;

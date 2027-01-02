@@ -15,7 +15,7 @@ import time
 
 DELAY = 2.0
 state = dict(on=0, mode=3, temp=24, fan=0, eco=0, swing=0, room=26, error=0,
-             half=0, standby=0, filter=0, errcode=0, remote="master")
+             half=0, sensor=1, hswing=0, standby=0, filter=0, errcode=0, remote="master")
 writes = []
 answers = {}     # frames received from the Atom, by source and type
 turn = 0
@@ -26,7 +26,7 @@ def frame(source, dest):
     s = state
     unit = source == 0
     f = [source, dest | 128, s["standby"] << 3 if unit else 0, s["on"] | s["mode"] << 1 | s["fan"] << 4 | s["error"] << 7,
-         s["temp"] | s["eco"] << 7, s["swing"] << 2, s["room"] << 1 | (logged if unit else s["half"]),
+         s["temp"] | s["eco"] << 7, s["sensor"] << 7 | s["hswing"] << 4 | s["swing"] << 2, s["room"] << 1 | (logged if unit else s["half"]),
          s["filter"] << 6 if unit else 0]
     return bytes(b ^ 0xFF for b in f)
 
@@ -82,7 +82,7 @@ def bus(port):
                     c.sendall(frame(33, 1))
                 if f[2] & 8:
                     new = dict(on=f[3] & 1, mode=f[3] >> 1 & 7, fan=f[3] >> 4 & 7, temp=f[4] & 127,
-                               eco=f[4] >> 7, swing=f[5] >> 2 & 1)
+                               eco=f[4] >> 7, swing=f[5] >> 2 & 1, hswing=f[5] >> 4 & 1, sensor=f[5] >> 7)
                     writes.append(dict(new, step=f[5] >> 1 & 1))
                     threading.Timer(DELAY, apply, [new]).start()
                 time.sleep(0.3)
