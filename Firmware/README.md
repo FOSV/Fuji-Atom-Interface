@@ -5,7 +5,7 @@ The Atom pairs directly with Apple Home, Alexa and the other Matter systems, als
 and has a web app that works from any browser, without cloud or bridges.
 
 <p align="center">
-  <img src="docs/images/web-screens-v3.4.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
+  <img src="docs/images/web-screens-v3.4.4.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
 
 **Features**
@@ -215,7 +215,8 @@ louver controls are **optional features**, off by default:
 
 The bus only offers *swing on/off* and *one step*: there is no absolute louver position and the
 current position is not reported, so it cannot be shown. Only one swing bit is known, so units with
-separate vertical and horizontal swing may only react on one axis.
+separate vertical and horizontal swing may only react on one axis. Since v3.4.4 a command from the Atom leaves the
+horizontal swing as it is, before it could turn it off (not tested on a unit that has it).
 
 There are two ways to turn them on, and you can use both:
 
@@ -281,7 +282,8 @@ Wrong passwords are slowed down by one second per attempt.
 - **Fan** tile: Auto (the A between two arrows of the wired remote), Quiet, Low, Medium, High
 - **Economy** tile: tap to turn it on or off
 - **Schedule** tile: shows the next event and opens the weekly schedule
-- **Today** tile: chart of the room temperature and of the running time of today. Tap it to open the [history](#history).
+- **Today** tile: chart of the room temperature and of the running time of today. The text above it gives the lowest and the
+  highest half-hour average, in half degrees, and how long the unit has been on today. Tap it to open the [history](#history).
   The chart can be hidden in Settings: a *History* button stays in its place, as in the dark picture above
 - Louver tiles (swing, move one step), only when the optional features are enabled
 - **Warning lights** below the dial, as on the dashboard of a car: unit error (red), technical pause and filter to be cleaned

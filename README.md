@@ -13,7 +13,7 @@ and the wired remote keeps working.
 **[📖 Firmware guide](Firmware/README.md)**
 
 <p align="center">
-  <img src="Firmware/docs/images/web-screens-v3.4.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
+  <img src="Firmware/docs/images/web-screens-v3.4.4.png" alt="Web app in light and dark mode: controls with the chart of today, compact controls, timer, weekly schedule, editing a time, history of a day, history of a year, settings" width="900">
 </p>
 <p align="center"><sub>The web app, served by the Atom. The chart of today can be hidden for a more compact view, as in the second picture. Light or dark follows your device. The pictures show simulated data.</sub></p>
 
@@ -33,7 +33,8 @@ and the wired remote keeps working.
   It appears as a thermostat with a separate fan, best for Apple Home, or as a single air conditioner, best for Alexa
 * **Web app** for any browser, which can be added to the phone's home screen: all the modes, fan, Economy, settings and event log
 * **Timers and weekly schedule**, run by the Atom itself: turn on, turn off or change temperature on chosen days
-* **History** (new in v3.1): charts of room temperature and running hours by day, week, month and year, with CSV download
+* **History** (new in v3.1): charts of room temperature and running hours by day, week, month and year, with CSV download.
+  Temperatures are kept in half degrees since v3.4.4
 * **Home Assistant integration** on the local API, without cloud or MQTT (experimental)
 * **Master or Slave** on the bus, chosen from the web app (new in v3.2; the Master role was never tried on a real unit)
 * **Notices of the unit** (new in v3.3): defrost or other technical pause, filter to be cleaned, error code. Since v3.4 they are
