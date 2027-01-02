@@ -45,21 +45,24 @@ class RoomTemperature(FujiAtomEntity, SensorEntity):
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
 
     @property
-    def native_value(self) -> int:
-        """Return the temperature."""
+    def native_value(self) -> float:
+        """Return the temperature, in half degrees since firmware 3.3.0."""
         return self.coordinator.data["room"]
 
 
 class ErrorCode(FujiAtomEntity, SensorEntity):
-    """Error code read from the bus, 0 = no error."""
+    """Error code, as on the display of the wired remote."""
 
     _needs_bus = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
-    def native_value(self) -> int:
-        """Return the code."""
-        return self.coordinator.data["error"]
+    def native_value(self) -> str | None:
+        """Return the code, None while there is an error but its code is unknown."""
+        data = self.coordinator.data
+        if not data["error"]:
+            return "none"
+        return data.get("errcode") or None
 
 
 class NextEvent(FujiAtomEntity, SensorEntity):

@@ -5,20 +5,39 @@ Custom integration that controls the air conditioner through the local API of th
 and the web pages keep working at the same time.
 
 > **Status:** tested in Home Assistant 2026.10 with a *simulated* Atom that reproduces the firmware API, and with the
-> Matter firmware 3.0.0-beta1 running in an emulator with a simulated indoor unit.
+> firmware 3.4.0 running in an emulator with a simulated indoor unit.
 > **Not tested yet with a real Atom or air conditioner.**
 
-Use it with firmware **3.0.0** or later. It also works with 2.3.0, the last HomeKit version: updating from that one
-keeps the same device and entities in Home Assistant.
+Requires Home Assistant **2026.10** or later. Use it with firmware **3.3.0** or later to have all the entities; it also
+works with the older ones from 2.3.0 on. Updating the firmware keeps the same device and entities in Home Assistant.
 
 ## Install
+
+### With HACS
+
+[HACS](https://hacs.xyz) is the community store of Home Assistant: it installs the integration and tells you when there
+is a new version. It must already be [installed](https://hacs.xyz/docs/use/).
+
+1. Open **HACS**, then the **⋮** menu at the top right → **Custom repositories**.
+2. Repository: `https://github.com/FOSV/Fuji-Atom-Interface`. Type: **Integration**. Press **Add**.
+3. Search **Fuji-Atom** in HACS, open it and press **Download**.
+4. Restart Home Assistant, then [add the Atom](#add-the-atom).
+
+The versions listed by HACS are the releases of this repository, so they have the number of the **firmware**
+(for example `v3.4.0`). The integration has its own number, shown in **Settings → Devices & services → Fuji-Atom**.
+Updating it in HACS does not update the Atom: the firmware is updated from the Atom's web pages.
+
+### By hand
 
 1. Copy the `custom_components/fuji_atom` folder into the `custom_components` folder of your Home Assistant
    configuration (create it if it does not exist).
 2. Restart Home Assistant.
-3. Open **Settings → Devices & services**. The Atom should appear among the discovered devices; otherwise choose
+
+### Add the Atom
+
+1. Open **Settings → Devices & services**. The Atom should appear among the discovered devices; otherwise choose
    **Add integration → Fuji-Atom** and type its IP address.
-4. Type the password of the Atom's web pages.
+2. Type the password of the Atom's web pages.
 
 The *Matter* integration of Home Assistant is not needed: it exposes fewer functions than this one.
 
@@ -36,8 +55,11 @@ take the HomeKit pairing, which accepts one controller only.
 | On timer, off timer | Minutes left, 0 = not set. They run on the Atom |
 | Weekly schedule | Switch for the whole schedule |
 | Next scheduled event | Date and time, with action, mode and temperature as attributes |
-| Room temperature | With history and statistics |
-| Unit connection, unit error, error code | Diagnostics |
+| Room temperature | With history and statistics, in half degrees |
+| Technical pause | The unit has stopped by itself for a while, usually to defrost. From firmware 3.3.0 |
+| Filter | *To be cleaned* until the notice is reset from the wired remote. From firmware 3.3.0 |
+| Unit error, error code | The code is the one on the display of the wired remote. From firmware 3.3.0, earlier only whether there is an error |
+| Unit connection | Whether the Atom is talking to the unit |
 | Feature auto-detection, diagnostic log | Disabled by default |
 
 These stay on the Atom's web pages, linked from the device page: optional features, Matter pairing, language,
@@ -45,6 +67,25 @@ time zone and firmware update.
 
 The state is read every 10 seconds, so a change made on the wired remote can take that long to appear.
 A command is shown at once; if the unit does not apply it, the real value comes back at the next reading.
+
+## Notices on the phone
+
+An automation that tells you when the filter has to be cleaned. Choose the entity and your phone from the editor:
+their names depend on your installation.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.fuji_atom_filter
+    from: "off"
+    to: "on"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      message: The air conditioner filter has to be cleaned.
+```
+
+Use `binary_sensor.fuji_atom_unit_error` in the same way for the errors.
 
 ## Weekly schedule from automations
 

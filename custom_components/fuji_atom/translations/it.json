@@ -87,6 +87,20 @@
       },
       "problem": {
         "name": "Errore dell'unità"
+      },
+      "standby": {
+        "name": "Pausa tecnica",
+        "state": {
+          "on": "In corso",
+          "off": "No"
+        }
+      },
+      "filter": {
+        "name": "Filtro",
+        "state": {
+          "on": "Da pulire",
+          "off": "Pulito"
+        }
       }
     },
     "sensor": {
@@ -94,7 +108,10 @@
         "name": "Temperatura ambiente"
       },
       "error_code": {
-        "name": "Codice errore"
+        "name": "Codice errore",
+        "state": {
+          "none": "Nessuno"
+        }
       },
       "next_event": {
         "name": "Prossimo evento programmato"

@@ -203,9 +203,9 @@ so it does not need the cloud, MQTT or the Matter integration. It works alongsid
 
 * climate entity with all the modes, fan speeds and Economy as a preset
 * on and off timers, and the weekly schedule stored on the Atom, also from automations
-* room temperature, connection and error sensors
+* room temperature, technical pause, filter to be cleaned, error code and connection sensors
 
-To install it, copy the `custom_components/fuji_atom` folder into your Home Assistant configuration and restart: see the [guide](custom_components/fuji_atom/README.md#install).
+Install it with HACS, adding this repository as a custom repository, or by hand: see the [guide](custom_components/fuji_atom/README.md#install).
 
 ## Bill of Materials
 
