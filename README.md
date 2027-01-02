@@ -53,7 +53,7 @@ and the wired remote keeps working.
 | Atom Lite with the [first prototype](Previous_versions/README.md#the-first-prototype) of the board, on a ducted unit with the wired remote as master | ✅ Tested on a real unit |
 | [V2_Rev1.5](Previous_versions/README.md) board | ✅ Tested by other users, firmware version not known |
 | Apple Home, Alexa, web app, history | ✅ Tested on a real unit |
-| **V2_Rev2.0 board** | ⚠️ Passed the design rule check, not assembled and tested yet |
+| **V2_Rev2.0 board** | ⚠️ Tested on the bench, not on an indoor unit yet |
 | **AtomS3 Lite** | ⚠️ Firmware available, never run on a real one |
 | **Home Assistant** | ⚠️ Tested only with a simulated Atom and an emulated one |
 | Google Home, SmartThings | ⚠️ Not tested |
@@ -96,7 +96,7 @@ V2_Rev2.0 is the latest version, the recommended one and the only one that will 
 * **Power LED**
 * **LCSC part number of every component** and **pick and place file** for SMT assembly
 
-> ⚠️ ***V2_Rev2.0 has passed Altium's design rule check, but it has not been assembled and tested on an indoor unit yet.
+> ⚠️ ***V2_Rev2.0 has been tested on the bench, but not on an indoor unit yet.
 > The included firmware is tested with the [first prototype](Previous_versions/README.md#the-first-prototype); [V2_Rev1.5](Previous_versions/README.md) was tested by other users.***
 
 **What is in the archive:** Altium schematic and PCB sources, schematic in PDF, Gerber and drill files, design rule check report, BOM with the LCSC part numbers, pick and place file.
