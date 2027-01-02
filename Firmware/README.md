@@ -581,6 +581,8 @@ pio device monitor                     # serial monitor
 The web pages are in `include/web_pages.h`. The build compresses them with `tools/gen_pages.py`.
 The browser keeps the pages and asks the Atom only for the data. After a firmware update or a language change they reload by themselves.
 
+The build also leaves out about 300 KB of C++ exception tables of the precompiled libraries (`tools/trim_unwind.py`). Do not use `try`/`catch` in the C++ code: an exception would restart the Atom instead of reaching the `catch`.
+
 The binaries are in `.pio/build/<env>/`: `firmware.bin` and `firmware.factory.bin`.
 
 The project uses the [pioarduino](https://github.com/pioarduino/platform-espressif32) platform,
@@ -627,6 +629,7 @@ Firmware/
 ├── test/qemu/          the firmware in the emulator
 ├── tools/
 │   ├── gen_pages.py    compresses the web pages at every build
+│   ├── trim_unwind.py  leaves out the C++ exception tables that are not used
 │   └── icon_draw.py    draws the icon and regenerates web_icons.h
 └── docs/images/        screenshots
 ```

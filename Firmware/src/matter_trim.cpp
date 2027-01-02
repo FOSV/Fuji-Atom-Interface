@@ -2,8 +2,7 @@
 // Parts of the Matter library left out
 //
 // The precompiled library always links the servers of clusters that this firmware
-// does not have (locks, colored lights, dimmers, clock), about 30 KB: with them it
-// does not fit in the 1.9 MB available. Here their functions are defined as one that does
+// does not have (locks, colored lights, dimmers, clock), about 30 KB. Here their functions are defined as one that does
 // nothing, so the linker does not take the originals. Nothing calls them: Matter
 // refuses a command for a cluster that does not exist before getting here.
 //
