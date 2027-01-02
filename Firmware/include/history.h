@@ -8,13 +8,17 @@
 //  0-3  hours, 4-5 half hours: bits, first the highest of each byte. For each value:
 //       change of the average x4, zigzag (a block starts from 20 degrees): n ones, a zero, n bits; 9 ones and a zero =
 //       no data for the next (14 bits) values; 10 ones = end
-//       0 = minimum and maximum are the average rounded down and up; 1 = other degrees below (2 bits) and above (2 bits)
+//       0 = minimum and maximum are the average rounded down and up; 1 = other degrees below (2 bits) and above (2 bits).
+//       Here the unit is one degree, half a degree, one degree... : it changes at each "no data for the next 0 values"
 //       minutes on: 0 = as before; 10 = from off to always on, or from on to off; 11 = number (6 bits)
 //       only if on: 0 = settings as before; 1 = set - 15 (4 bits, 0 = none), mode (3), fan (3), economy (1), swing (1, not recorded since 3.1.2),
 //       the ones used longest
 //  6-7  minutes, only the changes: one byte 0ttddddd, d minutes after the previous one: t 0 nothing changed (at least
-//       every 10 minutes), 1 temperature +1, 2 temperature -1; or 4 bytes, first bits 10, with d (5 bits), temperature (6),
-//       on (1) and the settings (12), then 6 zeros; or C0 and the time (4 bytes): restart, unknown until then. FF = end.
+//       every 10 minutes), 1 temperature +1, 2 temperature -1, 3 half a degree added or taken away; or 4 bytes, first bits 10,
+//       with d (5 bits), temperature (6), on (1), the settings (12), half a degree more (1), then 5 zeros; or C0 and the time (4 bytes): restart, unknown until then. FF = end.
+//
+// The half degrees were added in v3.4.2. Older blocks have none of them and are still valid, and older firmware reads
+// the new ones too: in the minutes it ignores the halves, in hours and half hours only minimum and maximum can be wrong.
 //
 // Flash can turn ones into zeros without erasing, so values are appended in place: a block is erased only when the
 // ring gets back to it. The minutes are written at every change; hours and half hours in progress are not written,
@@ -33,6 +37,7 @@
 
 struct HistState {                   // one minute
   uint8_t temp = 0;                  // room temperature, 0-63
+  bool    half = false;              // half a degree more
   bool    on = false;
   uint8_t set = 0;                   // 16-30, 0 = none
   uint8_t mode = 0, fan = 0;         // 0-4, in the order of MODE_KEYS and FAN_KEYS
@@ -40,11 +45,12 @@ struct HistState {                   // one minute
   uint16_t settings() const {
     return on ? (set >= 16 && set <= 30 ? set - 15 : 0) << 8 | (mode & 7) << 5 | (fan & 7) << 2 | eco << 1 | swing : 0;
   }
-  bool operator==(const HistState &o) const { return temp == o.temp && on == o.on && settings() == o.settings(); }
+  bool operator==(const HistState &o) const { return temp == o.temp && half == o.half && on == o.on && settings() == o.settings(); }
 };
 
 struct HistValue {                   // one hour or half hour
-  uint8_t  avg4 = 0, lo = 0, hi = 0, on = 0;
+  uint8_t  avg4 = 0, on = 0;         // average x4, minutes on
+  uint8_t  lo2 = 0, hi2 = 0;         // minimum and maximum x2
   uint16_t settings = 0;             // as above, 0 if off
 };
 
@@ -83,7 +89,10 @@ class History {
       acc[k] = Acc();
       if (ring[k].cur < 0) continue;
       scan(k, ring[k].first + ring[k].cur, c, [](uint32_t, const HistValue &) {});
-      if (c.next > now / ring[k].len + 1) c.pos = HIST_BLOCK * 8;    // damaged: go on in another block
+      if (c.next > now / ring[k].len + 1) {      // damaged (power cut while writing): go on in another block
+        c.pos = HIST_BLOCK * 8;
+        c.next = now / ring[k].len;
+      }
     }
     replay(now);
   }
@@ -121,6 +130,11 @@ class History {
     Coder c;
     Bits b;
     encode(c, acc[k].value(), ring[k].len, b);
+    if (b.n > 64) {                  // no room (below 5 or above 35 degrees): without the halves
+      c = Coder();
+      b = Bits();
+      encode(c, acc[k].value(), ring[k].len, b, false);
+    }
     memcpy(out + 8, b.data, sizeof(b.data) < 8 ? sizeof(b.data) : 8);
   }
 
@@ -140,6 +154,7 @@ class History {
   struct Coder {                     // previous value of the block
     uint8_t  avg4 = 80, on = 0;
     uint16_t settings = 0xFFFF;      // none yet
+    bool     half = false;           // unit of minimum and maximum: half a degree
     uint32_t next = 0;               // time of the next value
     uint32_t pos = HIST_BLOCK * 8;   // in bits; full = a new block is needed
   };
@@ -156,12 +171,13 @@ class History {
   };
   struct Acc {                       // value in progress
     uint32_t slot = 0;
-    uint16_t sum = 0;
-    uint8_t  n = 0, lo = 0, hi = 0, on = 0, mode[5] = {0}, fan[5] = {0}, set[16] = {0}, eco = 0, swing = 0;
+    uint16_t sum = 0;                // of the temperatures x2
+    uint8_t  n = 0, lo2 = 0, hi2 = 0, on = 0, mode[5] = {0}, fan[5] = {0}, set[16] = {0}, eco = 0, swing = 0;
     void add(const HistState &s) {
-      if (!n || s.temp < lo) lo = s.temp;
-      if (!n || s.temp > hi) hi = s.temp;
-      sum += s.temp;
+      uint8_t t2 = s.temp * 2 + s.half;
+      if (!n || t2 < lo2) lo2 = t2;
+      if (!n || t2 > hi2) hi2 = t2;
+      sum += t2;
       n++;
       if (!s.on) return;
       on++;
@@ -178,8 +194,8 @@ class History {
     }
     HistValue value() const {
       HistValue v;
-      v.avg4 = (sum * 4u + n / 2) / n;
-      v.lo = lo; v.hi = hi; v.on = on;
+      v.avg4 = (sum * 2u + n / 2) / n;
+      v.lo2 = lo2; v.hi2 = hi2; v.on = on;
       if (on) v.settings = top(set, 16) << 8 | top(mode, 5) << 5 | top(fan, 5) << 2 | (eco * 2 >= on) << 1 | (swing * 2 >= on);
       return v;
     }
@@ -207,13 +223,17 @@ class History {
 
   // ---- hours and half hours ----
 
-  static void encode(Coder &c, const HistValue &v, uint32_t full, Bits &b) {
+  static void encode(Coder &c, const HistValue &v, uint32_t full, Bits &b, bool halves = true) {
+    // minimum and maximum in half degrees if they need it, unless they are too far from the average
+    bool fit = halves && v.avg4 / 2 - v.lo2 < 4 && v.hi2 - (v.avg4 + 1) / 2 < 4, half = fit && (c.half || (v.lo2 | v.hi2) & 1);
+    if (half != c.half) { b.put(0x3FE, 10); b.put(0, 14); c.half = half; }
     int d = v.avg4 - c.avg4, z = d < 0 ? -2 * d - 1 : 2 * d, n = 0;
     while ((z + 1) >> (n + 1)) n++;
     for (int i = 0; i < n; i++) b.put(1, 1);
     b.put(0, 1);
     b.put(z + 1 - (1 << n), n);
-    int lo = v.avg4 / 4 - v.lo, hi = v.hi - (v.avg4 + 3) / 4;
+    int lo = half ? v.avg4 / 2 - v.lo2 : v.avg4 / 4 - v.lo2 / 2;
+    int hi = half ? v.hi2 - (v.avg4 + 1) / 2 : (v.hi2 + 1) / 2 - (v.avg4 + 3) / 4;
     lo = lo < 0 ? 0 : lo > 3 ? 3 : lo;
     hi = hi < 0 ? 0 : hi > 3 ? 3 : hi;
     if (lo || hi) { b.put(1, 1); b.put(lo, 2); b.put(hi, 2); } else b.put(0, 1);
@@ -256,14 +276,20 @@ class History {
       int n = 0;
       while (n < 10 && bits(1)) n++;
       if (n > 9) { c.pos = start; return; }
-      if (n == 9) { c.next += bits(14); continue; }
+      if (n == 9) {
+        uint32_t skip = bits(14);
+        c.next += skip;
+        if (!skip) c.half = !c.half;
+        continue;
+      }
       int z = (1 << n) - 1 + bits(n);
       c.avg4 += z & 1 ? -(z + 1) / 2 : z / 2;
       HistValue v;
       v.avg4 = c.avg4;
-      v.lo = c.avg4 / 4;
-      v.hi = (c.avg4 + 3) / 4;
-      if (bits(1)) { v.lo -= bits(2); v.hi += bits(2); }
+      int u = c.half ? 1 : 2;        // half degrees in a unit
+      v.lo2 = c.avg4 / (2 * u) * u;
+      v.hi2 = (c.avg4 + 2 * u - 1) / (2 * u) * u;
+      if (bits(1)) { v.lo2 -= bits(2) * u; v.hi2 += bits(2) * u; }
       if (bits(1)) c.on = bits(1) ? bits(6) : c.on ? 0 : ring[k].len;
       v.on = c.on;
       if (c.on) {
@@ -331,12 +357,13 @@ class History {
     Ring &r = ring[2];
     bool same = s.on == logged.on && s.settings() == logged.settings();
     int d = s.temp - logged.temp;
-    if (!gap && same && !d && now - logMin < HIST_HOLD) return;
+    bool flip = s.half != logged.half;
+    if (!gap && same && !d && !flip && now - logMin < HIST_HOLD) return;
     bool small = !gap && same && d >= -1 && d <= 1 && now - logMin < 32;
     uint8_t b[9];
     int n = 0;
     uint32_t dt = now - logMin;
-    if (r.cur < 0 || logPos + (small ? 1 : 9) > HIST_BLOCK) {
+    if (r.cur < 0 || logPos + (small ? 1 + (d && flip) : 9) > HIST_BLOCK) {
       logPos = HIST_BLOCK;
       if (!newBlock(r, now)) return;
       logPos = 8;
@@ -349,9 +376,10 @@ class History {
       dt = 0;
     }
     if (small) {
-      b[n++] = (d > 0 ? 1 : d < 0 ? 2 : 0) << 5 | dt;
+      if (d || !flip) { b[n++] = (d > 0 ? 1 : d < 0 ? 2 : 0) << 5 | dt; dt = 0; }
+      if (flip) b[n++] = 3 << 5 | dt;
     } else {
-      uint32_t v = 2u << 30 | dt << 25 | (uint32_t)(s.temp & 63) << 19 | (uint32_t)s.on << 18 | (uint32_t)s.settings() << 6;
+      uint32_t v = 2u << 30 | dt << 25 | (uint32_t)(s.temp & 63) << 19 | (uint32_t)s.on << 18 | (uint32_t)s.settings() << 6 | (uint32_t)s.half << 5;
       for (int i = 0; i < 4; i++) b[n++] = v >> (24 - 8 * i);
     }
     fl.write((r.first + r.cur) * HIST_BLOCK + logPos, b, n);
@@ -403,6 +431,7 @@ class History {
         m = to;
         if (full) {
           s.temp = v >> 19 & 63;
+          s.half = v >> 5 & 1;
           s.on = v >> 18 & 1;
           uint16_t q = v >> 6 & 0xFFF;
           s.set = q >> 8 ? (q >> 8) + 15 : 0;
@@ -415,6 +444,7 @@ class History {
         } else {
           int t = p[0] >> 5;
           s.temp += t == 1 ? 1 : t == 2 ? -1 : 0;
+          if (t == 3) s.half = !s.half;
           pos++;
         }
       }

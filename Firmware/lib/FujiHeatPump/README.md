@@ -11,5 +11,7 @@ Copy of [unreality/FujiHeatPump](https://github.com/unreality/FujiHeatPump)
 - a write waits for a frame with a valid mode (up to three frames)
 - the message type is read from four bits, they were two. Types above 2 get no answer, before they were
   taken for another type
+- a write sends the sensor bit of the wired remote and the horizontal swing (byte 5, bits 7 and 4) as read from
+  the bus, they were always zero. As Master the sensor bit stays zero: the Atom has no sensor
 
 Changes are marked with `[Fuji-Atom]`.
