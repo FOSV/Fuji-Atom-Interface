@@ -1078,12 +1078,12 @@ select{width:100%;min-height:46px;padding:8px 10px;border-radius:14px;border:1px
 </div>
 
 <div class="card hide" data-p="">
-  <a class="link" href="/update"><span><span class="t" data-t="n_upd"></span><div class="d"><span data-t="d_upd"></span>%VER%</div></span></a>
-  <a class="link" href="/status"><span><span class="t" data-t="n_stat"></span><div class="d" id="d_stat"></div></span></a>
+  <a class="link" href="#adv"><span><span class="t" data-t="n_adv"></span><div class="d" id="d_adv"></div></span></a>
 </div>
 
 <div class="card hide" data-p="">
-  <a class="link" href="#adv"><span><span class="t" data-t="n_adv"></span><div class="d" id="d_adv"></div></span></a>
+  <a class="link" href="/update"><span><span class="t" data-t="n_upd"></span><div class="d"><span data-t="d_upd"></span>%VER%</div></span></a>
+  <a class="link" href="/status"><span><span class="t" data-t="n_stat"></span><div class="d" id="d_stat"></div></span></a>
 </div>
 
 <div class="card hide" data-p="">

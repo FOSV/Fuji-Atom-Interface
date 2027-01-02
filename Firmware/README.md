@@ -353,7 +353,7 @@ year. Slide a finger on the chart to read the temperature, mode, set temperature
 Good to know:
 
 - The wired remote measures the room temperature and sends it in steps of half a degree. The history
-  keeps them since v3.4.3; older data stays, in whole degrees. Other decimals are averages. In the day view the line is
+  keeps them since v3.4.4; older data stays, in whole degrees. Other decimals are averages. In the day view the line is
   the average of the hour around each minute; the cursor and the CSV give the value received.
 - When a half hour or an hour has more than one mode or fan speed, only the one used longest is kept.
 - Running hours are the time the unit was on, not the energy it used.
@@ -380,7 +380,7 @@ Good to know:
 - **Home and voice assistants**: pairing status and paired systems, QR code and pairing code, *Add another system*
 - **Password** of the web pages and of the hotspot: it asks for the current one and signs out the other devices.
   If the hotspot is open, it takes the new password the next time it opens
-- **Firmware update**, **Status and event log**, **Advanced settings**, **Log out**
+- **Advanced settings**, **Firmware update**, **Status and event log**, **Log out**
 
 ### Advanced settings
 
