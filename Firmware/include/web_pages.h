@@ -232,7 +232,7 @@ static const char CONTROL_PAGE[] = WEB_HEAD WEB_CSS R"HTML(
 <script>
 const LANG='%LANG%',TMIN=%TMIN%,TMAX=%TMAX%;
 const TX={
- it:{nt:"Notifiche",ntNo:"Nessuna notifica",stbyT:"Pausa tecnica in corso",stbyD:"Di solito è lo sbrinamento. L'unità riprende da sola.",filtT:"Filtro da pulire",filtD:"Dopo la pulizia azzera l'avviso dal comando a filo.",today1:"Andamento di oggi",hist:"Storico",onFor:"acceso",off:'Spento',setto:'Impostata',mode:'Modalità',fan:'Ventola',eco:'Economy',yesS:'Attivo',noS:'Non attivo',
+ it:{nt:"Notifiche",ntNo:"Nessuna notifica",stbyT:"Pausa tecnica in corso",stbyD:"Di solito è lo sbrinamento. L'unità riprende da sola.",filtT:"Filtro da pulire",filtD:"Dopo la pulizia azzera l'avviso dal comando a filo.",today1:"Andamento di oggi",hist:"Storico",onFor:"Acceso per",off:'Spento',setto:'Impostata',mode:'Modalità',fan:'Ventola',eco:'Economy',yesS:'Attivo',noS:'Non attivo',
   settings:'Impostazioni',louvers:'Alette',swing:'Oscillazione alette',step:'Sposta di un passo',week:'Programma',
   weekOff:'Non attivo',weekNone:'Nessun orario',weekClock:'In attesa dell\'ora',today:'oggi',tomorrow:'domani',
   wOn:'Accende',wOff:'Spegne',
@@ -244,7 +244,7 @@ const TX={
   err:'Errore unità',wd:['lun','mar','mer','gio','ven','sab','dom'],
   modes:{auto:'Auto',cool:'Freddo',heat:'Caldo',dry:'Deumidifica',fan:'Solo ventola'},
   fans:{auto:'Auto',quiet:'Silenziosa',low:'Bassa',med:'Media',high:'Alta'}},
- en:{nt:"Notifications",ntNo:"No notifications",stbyT:"Technical pause",stbyD:"Usually it is defrosting. The unit resumes by itself.",filtT:"Filter to be cleaned",filtD:"After cleaning, reset the notice from the wired remote.",today1:"Today",hist:"History",onFor:"on for",off:'Off',setto:'Set to',mode:'Mode',fan:'Fan',eco:'Economy',yesS:'On',noS:'Off',
+ en:{nt:"Notifications",ntNo:"No notifications",stbyT:"Technical pause",stbyD:"Usually it is defrosting. The unit resumes by itself.",filtT:"Filter to be cleaned",filtD:"After cleaning, reset the notice from the wired remote.",today1:"Today",hist:"History",onFor:"On for",off:'Off',setto:'Set to',mode:'Mode',fan:'Fan',eco:'Economy',yesS:'On',noS:'Off',
   settings:'Settings',louvers:'Louvers',swing:'Louver swing',step:'Move one step',week:'Schedule',
   weekOff:'Off',weekNone:'No events',weekClock:'Waiting for the time',today:'today',tomorrow:'tomorrow',
   wOn:'On',wOff:'Off',
@@ -256,7 +256,7 @@ const TX={
   err:'Unit error',wd:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
   modes:{auto:'Auto',cool:'Cool',heat:'Heat',dry:'Dry',fan:'Fan only'},
   fans:{auto:'Auto',quiet:'Quiet',low:'Low',med:'Medium',high:'High'}},
- es:{nt:"Notificaciones",ntNo:"Sin notificaciones",stbyT:"Pausa técnica en curso",stbyD:"Suele ser el desescarche. La unidad continúa sola.",filtT:"Filtro por limpiar",filtD:"Después de limpiarlo, borra el aviso desde el mando con cable.",today1:"Evolución de hoy",hist:"Historial",onFor:"encendido",off:'Apagado',setto:'Ajustada',mode:'Modo',fan:'Ventilador',eco:'Economy',yesS:'Activo',noS:'No activo',
+ es:{nt:"Notificaciones",ntNo:"Sin notificaciones",stbyT:"Pausa técnica en curso",stbyD:"Suele ser el desescarche. La unidad continúa sola.",filtT:"Filtro por limpiar",filtD:"Después de limpiarlo, borra el aviso desde el mando con cable.",today1:"Evolución de hoy",hist:"Historial",onFor:"Encendido",off:'Apagado',setto:'Ajustada',mode:'Modo',fan:'Ventilador',eco:'Economy',yesS:'Activo',noS:'No activo',
   settings:'Ajustes',louvers:'Lamas',swing:'Oscilación de lamas',step:'Mover un paso',week:'Programa',
   weekOff:'No activo',weekNone:'Sin horarios',weekClock:'Esperando la hora',today:'hoy',tomorrow:'mañana',
   wOn:'Enciende',wOff:'Apaga',
@@ -268,7 +268,7 @@ const TX={
   err:'Error de la unidad',wd:['lun','mar','mié','jue','vie','sáb','dom'],
   modes:{auto:'Auto',cool:'Frío',heat:'Calor',dry:'Deshumidificar',fan:'Solo ventilador'},
   fans:{auto:'Auto',quiet:'Silencioso',low:'Baja',med:'Media',high:'Alta'}},
- de:{nt:"Mitteilungen",ntNo:"Keine Mitteilungen",stbyT:"Technische Pause",stbyD:"Meist ist es die Abtauung. Das Gerät läuft von selbst weiter.",filtT:"Filter reinigen",filtD:"Danach die Meldung an der Kabelfernbedienung zurücksetzen.",today1:"Verlauf heute",hist:"Verlauf",onFor:"ein",off:'Aus',setto:'Eingestellt',mode:'Modus',fan:'Lüfter',eco:'Economy',yesS:'Ein',noS:'Aus',
+ de:{nt:"Mitteilungen",ntNo:"Keine Mitteilungen",stbyT:"Technische Pause",stbyD:"Meist ist es die Abtauung. Das Gerät läuft von selbst weiter.",filtT:"Filter reinigen",filtD:"Danach die Meldung an der Kabelfernbedienung zurücksetzen.",today1:"Verlauf heute",hist:"Verlauf",onFor:"Eingeschaltet:",off:'Aus',setto:'Eingestellt',mode:'Modus',fan:'Lüfter',eco:'Economy',yesS:'Ein',noS:'Aus',
   settings:'Einstellungen',louvers:'Lamellen',swing:'Lamellen schwenken',step:'Einen Schritt bewegen',week:'Zeitplan',
   weekOff:'Aus',weekNone:'Keine Zeiten',weekClock:'Wartet auf die Uhrzeit',today:'heute',tomorrow:'morgen',
   wOn:'Ein',wOff:'Aus',
@@ -280,7 +280,7 @@ const TX={
   err:'Gerätefehler',wd:['Mo','Di','Mi','Do','Fr','Sa','So'],
   modes:{auto:'Auto',cool:'Kühlen',heat:'Heizen',dry:'Entfeuchten',fan:'Nur Lüfter'},
   fans:{auto:'Auto',quiet:'Leise',low:'Niedrig',med:'Mittel',high:'Hoch'}},
- fr:{nt:"Notifications",ntNo:"Aucune notification",stbyT:"Pause technique en cours",stbyD:"En général, c'est le dégivrage. L'unité reprend toute seule.",filtT:"Filtre à nettoyer",filtD:"Après le nettoyage, effacez l'alerte depuis la télécommande filaire.",today1:"Évolution du jour",hist:"Historique",onFor:"allumé",off:"Éteint",setto:"Réglée à",mode:"Mode",fan:"Ventilateur",eco:"Economy",yesS:"Actif",noS:"Inactif",
+ fr:{nt:"Notifications",ntNo:"Aucune notification",stbyT:"Pause technique en cours",stbyD:"En général, c'est le dégivrage. L'unité reprend toute seule.",filtT:"Filtre à nettoyer",filtD:"Après le nettoyage, effacez l'alerte depuis la télécommande filaire.",today1:"Évolution du jour",hist:"Historique",onFor:"Allumé pendant",off:"Éteint",setto:"Réglée à",mode:"Mode",fan:"Ventilateur",eco:"Economy",yesS:"Actif",noS:"Inactif",
   settings:"Réglages",louvers:"Volets",swing:"Oscillation des volets",step:"Déplacer d'un cran",week:"Programme",
   weekOff:"Inactif",weekNone:"Aucun horaire",weekClock:"En attente de l'heure",today:"aujourd'hui",tomorrow:"demain",
   wOn:"Allume",wOff:"Éteint",
@@ -435,8 +435,8 @@ function drawDay(){
  if(dayB&&st.today)for(let i=0;i<48;i++){const a=dayB[2*i],b=dayB[2*i+1];if(a<255){l.push({i,a:a/4,m:b>>5,n:b&31});on+=b&31}}
  $('day').classList.toggle('min',!l.length);   // no data, or hidden in Settings
  if(!l.length){$('dayV').textContent=TX.hist;return}
- const v=l.map(p=>p.a),mn=Math.min(...v),mx=Math.max(...v),r=x=>Math.round(x)+'°',h=Math.floor(on/60);
- $('dayV').textContent=(r(mn)==r(mx)?r(mn):Math.round(mn)+'–'+r(mx))+(on?' · '+TX.onFor+' '+(h?h+' h ':'')+(on%60||!h?on%60+' min':''):'');
+ const v=l.map(p=>p.a),mn=Math.min(...v),mx=Math.max(...v),R=x=>(Math.round(x*2)/2).toLocaleString(LANG),r=x=>R(x)+'°',h=Math.floor(on/60);
+ $('dayV').innerHTML=(r(mn)==r(mx)?r(mn):R(mn)+'–'+r(mx))+(on?' · <span style="display:inline-block">'+TX.onFor+' '+(h?h+' h ':'')+(on%60||!h?on%60+' min':'')+'</span>':'');
  const w=c.clientWidth,X=i=>+(28+i/48*(w-30)).toFixed(1);let lo=Math.floor(mn-.3),hi=Math.ceil(mx+.3),s=1;while((hi-lo)/s>3)s++;hi=lo+Math.ceil((hi-lo)/s)*s;
  const Y=t=>+(6+(hi-t)/(hi-lo)*94).toFixed(1);let g='';
  for(let t=lo;t<=hi;t+=s)g+='<path class="g" d="M28 '+Y(t)+'H'+w+'"/><text x="0" y="'+(Y(t)+4)+'">'+t+'°</text>';

@@ -353,7 +353,7 @@ year. Slide a finger on the chart to read the temperature, mode, set temperature
 Good to know:
 
 - The wired remote measures the room temperature and sends it in steps of half a degree. The history
-  keeps them since v3.4.2; older data stays, in whole degrees. Other decimals are averages. In the day view the line is
+  keeps them since v3.4.3; older data stays, in whole degrees. Other decimals are averages. In the day view the line is
   the average of the hour around each minute; the cursor and the CSV give the value received.
 - When a half hour or an hour has more than one mode or fan speed, only the one used longest is kept.
 - Running hours are the time the unit was on, not the energy it used.
