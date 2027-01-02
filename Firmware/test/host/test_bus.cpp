@@ -36,6 +36,22 @@ static bool exchange(FujiHeatPump &hp, Unit u, Unit &w) {
   return r[2] & 8;
 }
 
+// Byte 5 of the answer of the Atom to a frame with this byte 5; hp gets a new temperature before it if "write"
+static int byte5(bool slave, byte source, byte b5, bool write, byte room = 0x2D) {
+  FujiHeatPump hp;
+  bus = HardwareSerial();
+  hp.connect(&bus, slave, 1, 2);
+  fakeMillis += 50;
+  hp.waitForFrame();
+  if (write) hp.setTemp(21);
+  for (byte b : {source, (byte)(0x80 | (slave ? 33 : 32)), (byte)0, (byte)0x08, (byte)0x17, b5, room, (byte)0}) bus.rx.push_back(b ^ 0xFF);
+  hp.waitForFrame();
+  fakeMillis += 60;
+  hp.sendPendingFrame();
+  if (bus.tx.size() != 8 || !((bus.tx[2] ^ 0xFF) & 8) == write) return -1;
+  return bus.tx[5] ^ 0xFF;
+}
+
 // Number of bytes that the Atom answers to a frame of this type
 static size_t answers(FujiHeatPump &hp, byte type) {
   byte f[8] = {0, 0x80 | 33, (byte)(type << 4), 0x07, 24, 0, 26 << 1, 0};
@@ -107,6 +123,13 @@ int main() {
   }
   for (int gap : {60, 100, 180})
     for (int start = 0; start < 16; start++) listen(start, gap);
+  ok(byte5(true, 32, 0x80, true) == 0x80, "a write keeps the sensor of the wired remote in use");
+  ok(byte5(true, 32, 0x80, true, 0x2C) == 0xA0, "also when the room temperature has no half degree");
+  ok(byte5(true, 32, 0x00, true) == 0x00, "a write does not turn it on");
+  ok(byte5(true, 32, 0x90, true) == 0x90, "a write keeps the horizontal swing");
+  ok(byte5(true, 32, 0x9E, true) == 0x96, "the horizontal step is not repeated");
+  ok(byte5(true, 32, 0x90, false) == 0x00, "the other answers have none of them");
+  ok(byte5(false, 0, 0xB0, true) == 0x10, "a Master keeps the swing and has no sensor");
   Unit w, off = {0, 3, 24}, on = {1, 3, 24};
   {
     // memory full of ones before the object is created
