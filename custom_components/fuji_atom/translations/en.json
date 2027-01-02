@@ -87,6 +87,20 @@
       },
       "problem": {
         "name": "Unit error"
+      },
+      "standby": {
+        "name": "Technical pause",
+        "state": {
+          "on": "In progress",
+          "off": "No"
+        }
+      },
+      "filter": {
+        "name": "Filter",
+        "state": {
+          "on": "To be cleaned",
+          "off": "Clean"
+        }
       }
     },
     "sensor": {
@@ -94,7 +108,10 @@
         "name": "Room temperature"
       },
       "error_code": {
-        "name": "Error code"
+        "name": "Error code",
+        "state": {
+          "none": "None"
+        }
       },
       "next_event": {
         "name": "Next scheduled event"

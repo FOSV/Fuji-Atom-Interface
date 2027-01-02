@@ -167,10 +167,34 @@ async def test_bus_not_connected(hass, atom, entry):
 
 async def test_unit_error(hass, atom, entry):
     found = ids(hass, entry)
-    atom.ac["error"] = 17
+    assert hass.states.get(found["error_code"]).state == "none"
+    atom.ac["error"] = 1  # firmware before 3.3.0: no code
     await entry.runtime_data.async_refresh()
     assert hass.states.get(found["problem"]).state == "on"
-    assert hass.states.get(found["error_code"]).state == "17"
+    assert hass.states.get(found["error_code"]).state == "unknown"
+
+
+async def test_notices_appear_after_firmware_update(hass, atom, entry):
+    assert not {"standby", "filter"} & set(ids(hass, entry))
+    atom.identity = {"fw": "3.4.0", "id": "a1b2c3d4e5f6"}
+    atom.notices = {"errcode": "", "standby": False, "filter": False}
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    found = ids(hass, entry)
+    assert hass.states.get(found["standby"]).state == "off"
+    assert hass.states.get(found["filter"]).state == "off"
+
+    atom.ac |= {"error": 1, "room": 21.5}
+    atom.notices = {"errcode": "3A", "standby": True, "filter": True}
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(found["standby"]).state == "on"
+    assert hass.states.get(found["filter"]).state == "on"
+    assert hass.states.get(found["error_code"]).state == "3A"
+    assert hass.states.get(found["room_temperature"]).state == "21.5"
+
+    atom.ac["bound"] = False
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(found["filter"]).state == "unavailable"
 
 
 async def test_louver_features(hass, atom, entry):

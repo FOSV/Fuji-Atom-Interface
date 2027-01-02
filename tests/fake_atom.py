@@ -44,6 +44,7 @@ class FakeAtom:
         }
         self.next_event = None
         self.identity: dict[str, str] = {}  # {"fw": ..., "id": ...} from firmware 3.0
+        self.notices: dict = {}  # {"errcode", "standby", "filter"} from firmware 3.3
         self.settings = {"autodet": True, "diag": False}
         self.requests: list[tuple[str, dict[str, str]]] = []
 
@@ -99,6 +100,7 @@ class FakeAtom:
         return web.json_response(
             self.ac
             | self.identity
+            | self.notices
             | self._common()
             | {"tz": "CET-1CEST,M3.5.0,M10.5.0/3"}
             | self.settings
@@ -175,6 +177,8 @@ class FakeAtom:
 
 if __name__ == "__main__":
     atom = FakeAtom(delay=4)
+    atom.identity = {"fw": "3.4.0", "id": "a1b2c3d4e5f6"}
+    atom.notices = {"errcode": "", "standby": False, "filter": False}
     atom.next_event = {
         "in": 36000,
         "wd": 0,
