@@ -31,7 +31,7 @@
 #include "patient_web_server.h"
 #include "wifi_manager.h"
 
-#define FW_VERSION "3.4.4"
+#define FW_VERSION "3.4.5"
 #include "status_page.h"   // uses FW_VERSION
 
 // ------------------------------------------------------------------

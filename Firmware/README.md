@@ -289,8 +289,8 @@ Wrong passwords are slowed down by one second per attempt.
 - **Warning lights** below the dial, as on the dashboard of a car: unit error (red), technical pause and filter to be cleaned
   (orange). They are grey when there is nothing to report. Tap them to open the notifications.
   When the bus is not connected or the Atom does not answer, a message takes their place
-- **Bell**: number of notices, red for a fault. It opens the list with the details: the notices above, with the error code, and
-  the features found by auto-detection, with the buttons to enable or dismiss them. A notice goes away when its cause ends
+- **Bell**: number of notices, red for a fault. It opens the list with the details: the notices above, with the error code
+  and its meaning (see [Error codes](#error-codes)), and the features found by auto-detection, with the buttons to enable or dismiss them. A notice goes away when its cause ends
 - Refreshes every 2 seconds, so changes from the apps or the wired remote are shown too
 - Follows the light/dark theme of the device
 - The **gear** at the top right opens Settings. On every other page the **arrow** at the top left goes back
@@ -418,8 +418,19 @@ refresh by itself: use the button at the top right. Since v3.3.1 it looks like t
 
 The half degree, the technical pause (defrost, oil recovery), the filter notice and the error code are read since v3.3.0. Their
 position in the frames comes from [esphome-fujitsu-halcyon](https://github.com/Omniflux/esphome-fujitsu-halcyon). The half
-degree is confirmed on a real unit, the others are **still to be confirmed**: see [`include/bus_info.h`](include/bus_info.h). Look up the error code in the service
-manual of your unit, because the same code can have a different meaning on another series.
+degree is confirmed on a real unit, the others are **still to be confirmed**: see [`include/bus_info.h`](include/bus_info.h). The meaning of the
+error code is shown only in the list of the notifications: see below.
+
+### Error codes
+
+Since v3.4.5 the notification of a unit error also explains the code, in the language of the web app. The 44 codes come from the
+installation manual of the Fujitsu ARYG30LMLE, the twin of the Fuji Electric RDG30LMLE. Some descriptions are clearer
+than the official ones, and the translations are ours: to repair the unit use its service manual.
+
+- A code that is not in the table is shown as it is, with a note.
+- On units older than the G series the codes from 11 to 38 have another meaning. The Atom cannot tell the series, so a line
+  below the description says it.
+- The descriptions are tested **only with a simulated unit**: no real error has been read yet.
 
 ### HTTP API
 
