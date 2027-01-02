@@ -11,7 +11,8 @@ These boards are kept for reference and are **no longer developed**. For a new b
 | V1_Rev2.0 | 3.3V | MCP2025 (EOL) | [Fuji_HK_V1_R2.0.zip](Fuji_HK_V1_R2.0.zip) |
 | [First prototype](#the-first-prototype) (2022) | 3.3V | MCP2025 (EOL), DIP-8 | [Fuji_HK_1st_ONE.zip](Fuji_HK_1st_ONE.zip) |
 
-* **V2_Rev1.5** is the version tested with the [included firmware](../Firmware/README.md).
+* The [included firmware](../Firmware/README.md) is tested on a real unit with the **first prototype**.
+* **V2_Rev1.5** was tested by other users; the firmware version they used is not known.
 * The **V1_Rev2.5** archive also contains the schematic in PDF, the BOM, the pick and place file, a STEP model and,
 in the `JLCPCB` folder, the BOM and placement (CPL) files ready for JLCPCB's SMT assembly service.
 * When the JLCPCB site prompts you to upload Gerber files, directly upload the archive you have chosen (not valid for the first prototype, see [below](#the-first-prototype)).
@@ -77,7 +78,7 @@ V1_Rev2.0 and V2_Rev1.5 (click to enlarge). The V1_Rev2.5 schematic is in the PD
 
 This is the very first version of the board, the one I shared on the
 [Home Assistant Community](https://community.home-assistant.io/t/fujitsu-ac-heat-pump-integration-via-esphome-esp32/407610/80?u=fosv).
-It is published here to tell where the project started.
+It shows where the project started, and it is still the board used to test the firmware on a real unit.
 
 * Through-hole board: MCP2025 in DIP-8 package and pin headers. Only R1 and C1 are SMD (0805)
 * The 3.3V supply comes from an **external 12V to 3.3V buck module** with 4 pins (SHDN, VIN, GND, VOUT), plugged into J2

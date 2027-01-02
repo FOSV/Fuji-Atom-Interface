@@ -25,7 +25,7 @@ and has a web app that works from any browser, without cloud or bridges.
 
 | What | Tested |
 |---|---|
-| Atom Lite with the V2_Rev1.5 board on a ducted unit, wired remote as master | ✅ |
+| Atom Lite with the [first prototype](../Previous_versions/README.md#the-first-prototype) of the board on a ducted unit, wired remote as master | ✅ |
 | Apple Home (type *Thermostat*) and web app | ✅ |
 | Alexa (types *Thermostat* and *Air conditioner*) | ✅ |
 | Matter library of Home Assistant | Only with an emulated Atom |
